@@ -4,7 +4,9 @@
 
 ## Public release
 
-The public release is being aligned with the AnimaSipar Cloudflare resources. The verified public URL will be listed here after the resource rename and live smoke test are complete.
+Public website: https://animasipar.augies270.workers.dev/  
+API service: https://animasipar-api.augies270.workers.dev/  
+Both existing Workers have been renamed in place and the public site is serving from the new address.
 
 ## Repository structure
 
