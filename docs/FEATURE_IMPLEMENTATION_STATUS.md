@@ -45,8 +45,8 @@
 | Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Siap di PR #10 | Perlu uji alur unggah media saat R2 sudah tersedia. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia dalam PR; integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin tersedia di PR #10; perlu pengujian foreign key dan otorisasi dengan akun nyata di staging. |
-| Komentar pengunjung dan balasan | Siap di PR #10 | Komentar yang belum berstatus verifikasi masuk antrean moderasi. |
-| Like/dislike komentar, satu reaksi aktif per akun per komentar | Belum dikerjakan | Ini termasuk kebutuhan dasar interaksi komunitas yang masih harus dibuat. |
+| Komentar pengunjung dan balasan | Siap di PR #10 | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
+| Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Siap di PR #10 | Ini termasuk kebutuhan dasar interaksi komunitas yang masih harus dibuat. |
 | Kontribusi/koreksi data, profil, dan informasi/jadwal festival dengan antrean review | Siap di PR #10 | Hasil yang belum disetujui tidak boleh ditampilkan sebagai data resmi. |
 
 ## 4. Rating, popularitas, dan pencarian
