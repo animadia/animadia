@@ -38,11 +38,11 @@
 
 | Kebutuhan | Status | Catatan |
 |---|---|---|
-| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode siap di PR #10 | Tabel v8 sudah diterapkan di D1 produksi. Alur belum aktif di website sampai deployment dan uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
-| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode siap di PR #10 | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di main; uji keamanan dan login nyata masih diperlukan setelah deploy. Jangan gunakan localStorage sebagai sumber identitas/password. |
-| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode siap di PR #10 | Tabel perangkat tepercaya sudah tersedia di D1; kode switch account sudah di main dan perlu diuji setelah deploy. Password tidak ditampilkan ke Admin. |
+| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel v8 sudah diterapkan di D1 produksi. Alur belum aktif di website sampai deployment dan uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
+| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di main; uji keamanan dan login nyata masih diperlukan setelah deploy. Jangan gunakan localStorage sebagai sumber identitas/password. |
+| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel perangkat tepercaya sudah tersedia di D1; kode switch account sudah di main dan perlu diuji setelah deploy. Password tidak ditampilkan ke Admin. |
 | Klaim identitas arsip dan badge verifikasi | Sudah di main; menunggu deploy | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
-| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode siap di PR #10 | Tabel profil dan postingan tersedia di D1. Kode profil sudah di main dan perlu diuji setelah deploy; avatar/cover upload menunggu R2. |
+| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel profil dan postingan tersedia di D1. Kode profil sudah di main dan perlu diuji setelah deploy; avatar/cover upload menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia di D1; kode sudah di main, integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di main; perlu pengujian otorisasi dengan akun nyata setelah deploy. |
 | Komentar pengunjung dan balasan | Sudah di main; menunggu deploy | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
