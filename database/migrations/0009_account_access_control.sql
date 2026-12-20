@@ -40,7 +40,7 @@ CREATE TABLE IF NOT EXISTS v8_organization_profile_links (
 CREATE TABLE IF NOT EXISTS v8_organization_profile_posts (
   post_id TEXT PRIMARY KEY,
   organization_id TEXT NOT NULL REFERENCES organizations(organization_id),
-  created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id),
+  created_by_user_id TEXT NOT NULL REFERENCES v8_accounts(account_id),
   body TEXT NOT NULL DEFAULT '',
   media_json TEXT NOT NULL DEFAULT '[]',
   visibility TEXT NOT NULL DEFAULT 'public' CHECK(visibility IN ('public','draft','hidden')),
