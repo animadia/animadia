@@ -17,7 +17,7 @@
     '.ani-date-trigger:hover,.ani-date-trigger[aria-expanded=true]{border-color:#4388db;box-shadow:0 0 0 3px #4388db18}',
     '.ani-date-trigger .ani-date-value{font-size:13px;font-weight:650}',
     '.ani-date-trigger .ani-date-icon{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:#edf4fd;color:#2769bd;font-size:15px}',
-    '.ani-date-popover{position:absolute;top:calc(100% + 8px);left:0;z-index:100050;width:min(340px,calc(100vw - 28px));padding:14px;border:1px solid #e5e9ef;border-radius:13px;background:#fff;color:#252c36;box-shadow:0 16px 42px #182b421f;font-family:Inter,system-ui,sans-serif}',
+    '.ani-date-popover{position:fixed;z-index:100050;width:min(340px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:14px;border:1px solid #e5e9ef;border-radius:13px;background:#fff;color:#252c36;box-shadow:0 16px 42px #182b421f;font-family:Inter,system-ui,sans-serif}',
     '.ani-date-popover[hidden]{display:none}',
     '.ani-date-head{display:grid;grid-template-columns:36px 1fr 36px;align-items:center;gap:6px;margin-bottom:11px}',
     '.ani-date-head strong{text-align:center;font-size:14px;font-weight:750}',
@@ -51,11 +51,36 @@
     trigger.innerHTML='<span class="ani-date-value"></span><span class="ani-date-icon" aria-hidden="true">▦</span>';
     const valueLabel=trigger.querySelector('.ani-date-value');
     const pop=doc.createElement('div');pop.className='ani-date-popover';pop.hidden=true;pop.setAttribute('role','dialog');pop.setAttribute('aria-label','Pilih tanggal');
-    wrap.append(trigger,pop);
+    wrap.appendChild(trigger);
     const selected=()=>fromISO(input.value);
     let viewDate=selected()||new Date();
     viewDate=new Date(viewDate.getFullYear(),viewDate.getMonth(),1);
-    const close=()=>{pop.hidden=true;trigger.setAttribute('aria-expanded','false');};
+    let outsideHandler=null,repositionHandler=null;
+    const close=()=>{
+      if(pop.hidden)return;
+      pop.hidden=true;
+      trigger.setAttribute('aria-expanded','false');
+      if(outsideHandler){doc.removeEventListener('pointerdown',outsideHandler,true);outsideHandler=null;}
+      if(repositionHandler){doc.defaultView.removeEventListener('resize',repositionHandler);doc.defaultView.removeEventListener('scroll',repositionHandler,true);repositionHandler=null;}
+      if(pop.parentNode===doc.body)wrap.appendChild(pop);
+    };
+    const positionPopover=()=>{
+      const rect=trigger.getBoundingClientRect();
+      const width=Math.max(220,Math.min(340,doc.defaultView.innerWidth-28));
+      const maxHeight=Math.max(180,doc.defaultView.innerHeight-24);
+      pop.style.position='fixed';
+      pop.style.width=width+'px';
+      pop.style.maxHeight=maxHeight+'px';
+      pop.style.overflowY='auto';
+      const height=Math.min(pop.scrollHeight||360,maxHeight);
+      const below=doc.defaultView.innerHeight-rect.bottom;
+      const above=rect.top;
+      const placeAbove=below<height+12&&above>below;
+      const top=placeAbove?Math.max(12,rect.top-height-8):Math.min(rect.bottom+8,Math.max(12,doc.defaultView.innerHeight-height-12));
+      const left=Math.max(12,Math.min(rect.left,doc.defaultView.innerWidth-width-12));
+      pop.style.top=top+'px';
+      pop.style.left=left+'px';
+    };
     const updateLabel=()=>{const d=selected();valueLabel.textContent=dateLabel(d);trigger.setAttribute('aria-label',d?'Tanggal '+dateLabel(d):'Pilih tanggal');};
     const setValue=d=>{input.value=toISO(d);input.dispatchEvent(new Event('input',{bubbles:true}));input.dispatchEvent(new Event('change',{bubbles:true}));updateLabel();close();};
     function render(){
@@ -91,12 +116,19 @@
       foot.append(todayButton,clearButton);pop.appendChild(foot);
     }
     trigger.addEventListener('click',()=>{
-      const open=pop.hidden;
-      if(open){const d=selected()||new Date();viewDate=new Date(d.getFullYear(),d.getMonth(),1);render();}
-      pop.hidden=!open;trigger.setAttribute('aria-expanded',String(open));
+      if(!pop.hidden){close();return;}
+      const d=selected()||new Date();viewDate=new Date(d.getFullYear(),d.getMonth(),1);render();
+      doc.body.appendChild(pop);
+      pop.hidden=false;
+      trigger.setAttribute('aria-expanded','true');
+      positionPopover();
+      outsideHandler=event=>{if(!wrap.contains(event.target)&&!pop.contains(event.target))close();};
+      repositionHandler=()=>{if(!pop.hidden)positionPopover();};
+      doc.addEventListener('pointerdown',outsideHandler,true);
+      doc.defaultView.addEventListener('resize',repositionHandler);
+      doc.defaultView.addEventListener('scroll',repositionHandler,true);
     });
     input.addEventListener('change',updateLabel);input.addEventListener('input',updateLabel);
-    doc.addEventListener('pointerdown',event=>{if(!wrap.contains(event.target))close();});
     doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!pop.hidden){close();trigger.focus();}});
     updateLabel();
   }
