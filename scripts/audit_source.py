@@ -130,6 +130,9 @@ v9_sql = (ROOT / "database/migrations/0009_account_access_control.sql").read_tex
 v9_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v9_sql, re.I)
 if len(v9_tables) != 6:
     raise SystemExit(f"FAIL: expected 6 v9 access/profile table declarations, found {len(v9_tables)}")
+v10_sql = (ROOT / "database/migrations/0010_documentation_video_metadata.sql").read_text(encoding="utf-8")
+if len(re.findall(r"ALTER\\s+TABLE\\s+[A-Za-z0-9_]+\\s+ADD\\s+COLUMN", v10_sql, re.I)) != 16:
+    raise SystemExit("FAIL: v10 must add 16 documentation/video metadata columns")
 with sqlite3.connect(":memory:") as db:
     db.executescript(v6_sql)
     db.executescript(v7_sql)
@@ -144,6 +147,21 @@ with sqlite3.connect(":memory:") as db:
     table_count_v9 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
     if table_count_v9 != 48:
         raise SystemExit(f"FAIL: expected 48 tables after additive v9 migration test, found {table_count_v9}")
+    v10_sql = (ROOT / "database/migrations/0010_documentation_video_metadata.sql").read_text(encoding="utf-8")
+    db.executescript(v10_sql)
+    table_count_v10 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if table_count_v10 != 48:
+        raise SystemExit(f"FAIL: v10 must remain additive without adding tables, found {table_count_v10} tables")
+    expected_columns = {
+        "documentation_entries": {"source_url","source_title","author_credit","rights_status","license_name","permission_note"},
+        "documentation_media": {"media_type","alt_text","creator_credit","rights_status","license_name","permission_note"},
+        "film_video_embeds": {"source_title","creator_credit","license_name","permission_note"}
+    }
+    for table_name, required_columns in expected_columns.items():
+        found_columns = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        missing_columns = required_columns - found_columns
+        if missing_columns:
+            raise SystemExit(f"FAIL: v10 missing columns in {table_name}: " + ", ".join(sorted(missing_columns)))
 
 
 # Verify the repository's selected software license and product identity.
