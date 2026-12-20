@@ -499,7 +499,7 @@ function App() {
             e.preventDefault();
             openFilm(f);
         } } },
-        React.createElement("div", { className: "art", style: { '--c1': posterColors[f.id % 7][0], '--c2': posterColors[f.id % 7][1] } },
+        React.createElement("div", { className: "art", "data-ani-scope": "film-" + f.id, style: { '--c1': posterColors[f.id % 7][0], '--c2': posterColors[f.id % 7][1] } },
             posterSrcForFilm(f) ? React.createElement("img", { className: "art-photo", src: posterSrcForFilm(f), alt: posterAltForFilm(f), loading: "lazy" }) : React.createElement(React.Fragment, null,
                 filmLogo(f),
                 React.createElement("span", { className: "artyear" }, yearOf(f) || '—'),
