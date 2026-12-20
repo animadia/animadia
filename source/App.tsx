@@ -1,5 +1,5 @@
 const {useState,useMemo,useEffect,useRef}=React;
-const DB=window.ANIMASIA_DATA;
+const DB=window.ANIMASIPAR_DATA;
 const posterColors=[['#5e2638','#c06a78'],['#344b55','#7896a0'],['#7a4939','#c88b68'],['#51414b','#a67880'],['#31554d','#80a497'],['#762d43','#d17d87'],['#473b34','#b69a73']];
 const orgColors=[['#eee4df','#b98783'],['#e7e2d8','#89949a'],['#e6dfd8','#b28a72'],['#ece2e2','#a77780'],['#e0e9e2','#78978b'],['#eee5dc','#b99a72']];
 const festivalColors=[['#4a1d2d','#b95c6a'],['#293d48','#75949d'],['#5a3d32','#c38a60'],['#2d4d45','#7fa58f'],['#593044','#bd7182']];
