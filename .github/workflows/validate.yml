@@ -1,0 +1,42 @@
+name: Validate Animadia
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-animadia-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Source and integrity checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check API Worker syntax
+        run: node --check api/animasia-api-worker-system-v1.js
+
+      - name: Run repository and archive audit
+        run: python scripts/audit_source.py
