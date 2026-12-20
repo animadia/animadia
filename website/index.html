@@ -323,17 +323,16 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
       const viewWidth=viewport?viewport.width:window.innerWidth;
       const viewHeight=viewport?viewport.height:window.innerHeight;
       const rect=anchor.getBoundingClientRect();
-      const gutter=10;
-      const width=Math.max(0,Math.min(320,viewWidth-gutter*2));
-      const maxHeight=Math.max(120,viewHeight-gutter*2);
+      const gutter=Math.max(2,Math.min(10,Math.min(viewWidth,viewHeight)/20));
+      const width=Math.max(1,Math.min(320,viewWidth-gutter*2));
+      const maxHeight=Math.max(1,viewHeight-gutter*2);
       const measured=popoverRef.current?.scrollHeight||360;
       const height=Math.min(measured,maxHeight);
       const spaceBelow=viewTop+viewHeight-rect.bottom;
       const spaceAbove=rect.top-viewTop;
       const placeAbove=spaceBelow<height+8&&spaceAbove>spaceBelow;
-      const top=placeAbove
-        ? Math.max(viewTop+gutter,rect.top-height-8)
-        : Math.min(rect.bottom+8,viewTop+viewHeight-height-gutter);
+      const candidateTop=placeAbove?rect.top-height-8:rect.bottom+8;
+      const top=Math.max(viewTop+gutter,Math.min(candidateTop,viewTop+viewHeight-height-gutter));
       const left=Math.max(viewLeft+gutter,Math.min(rect.left,viewLeft+viewWidth-width-gutter));
       setPopoverPosition({position:"fixed",top,left,width,maxHeight,overflowY:"auto",overscrollBehavior:"contain",boxSizing:"border-box"});
     };
