@@ -50,3 +50,41 @@ CREATE TABLE IF NOT EXISTS v8_organization_profile_posts (
 
 CREATE INDEX IF NOT EXISTS idx_v8_org_profile_posts_public
   ON v8_organization_profile_posts(organization_id,visibility,created_at DESC);
+
+
+-- Dedicated account-system organization memberships. Keep legacy v6
+-- organization_memberships untouched; new accounts use v8 identity records.
+CREATE TABLE IF NOT EXISTS v8_organization_memberships (
+  membership_id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(organization_id),
+  user_id TEXT NOT NULL REFERENCES v8_accounts(account_id),
+  member_role TEXT NOT NULL CHECK (member_role IN ('owner','admin','editor','member')),
+  membership_status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (membership_status IN ('pending','active','rejected','removed')),
+  granted_by_user_id TEXT REFERENCES v8_accounts(account_id),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(organization_id,user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_v8_org_memberships_user_status
+  ON v8_organization_memberships(user_id,membership_status);
+CREATE INDEX IF NOT EXISTS idx_v8_org_memberships_org_status
+  ON v8_organization_memberships(organization_id,membership_status);
+
+-- Account-scoped permissions do not rename or rewrite legacy v6
+-- film_edit_permissions. They cover all supported archive entity types.
+CREATE TABLE IF NOT EXISTS v8_content_edit_permissions (
+  permission_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES v8_accounts(account_id),
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('film','organization','person','festival')),
+  entity_id TEXT NOT NULL,
+  permission_level TEXT NOT NULL DEFAULT 'edit'
+    CHECK (permission_level IN ('view','edit','manage')),
+  is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0,1)),
+  expires_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id,entity_type,entity_id)
+);
+CREATE INDEX IF NOT EXISTS idx_v8_content_edit_permissions_user
+  ON v8_content_edit_permissions(user_id,entity_type,entity_id,is_active,expires_at);
