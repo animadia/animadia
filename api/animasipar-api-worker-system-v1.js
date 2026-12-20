@@ -1348,7 +1348,10 @@ export default {
     const db = env.DB || env.ID; if (!db) return;
     ctx.waitUntil((async () => {
       await recomputeRatings(db);
-      await ensureV8(db);
+      try { await ensureV8(db); } catch(error) {
+        console.warn("AnimaSipar account/archive migrations are not applied; archive job skipped safely.");
+        return;
+      }
       await db.batch([db.prepare("DELETE FROM v7_view_events WHERE viewed_at < datetime('now','-3 days')"), db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')")]);
       await archiveEligibleMedia(env,db);
     })());
