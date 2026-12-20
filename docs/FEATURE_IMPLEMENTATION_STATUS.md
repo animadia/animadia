@@ -1,12 +1,12 @@
 # AnimaSipar - Status Implementasi Fitur
 
-**Pembaruan:** 20 Desember 2026  
-**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Dokumen ini membedakan kode yang sudah ada, perubahan yang baru berada di PR, dan fitur yang masih belum terhubung. Ini bukan pernyataan bahwa semua fitur sudah aktif di website produksi.
+**Pembaruan:** 21 Desember 2026  
+**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Dokumen ini membedakan kode yang sudah ada, perubahan yang baru berada di PR, dan fitur yang masih belum terhubung. Skema D1 produksi untuk migrasi v6 sampai v10 sudah diterapkan dan diverifikasi pada 21 Desember 2026. Kode fitur PR #10 tetap belum aktif di website sampai PR digabung, Worker dideploy, dan uji end-to-end produksi lulus.
 
 ## Arti status
 
 - **Sudah ada di main:** kode tersedia pada branch produksi saat ini; tetap perlu uji regresi setelah perubahan.
-- **Siap di PR #10:** kode ada di branch fitur dan pemeriksaan otomatis lulus, tetapi belum digabung atau diterapkan ke D1 produksi.
+- **Siap di PR #10:** kode ada di branch fitur dan pemeriksaan otomatis lulus; status merge/deploy tetap dipisahkan dari kesiapan skema D1.
 - **Sebagian:** skema atau sebagian alur tersedia, tetapi UI, API, izin, atau pengujian end-to-end belum lengkap.
 - **Terblokir:** membutuhkan konfigurasi atau keputusan eksternal sebelum dapat aktif.
 - **Belum dikerjakan:** belum ada implementasi yang dapat diverifikasi.
@@ -30,19 +30,19 @@
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
-| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Siap di PR #10 | Tab Admin Video Film, API multi-video, peran/urutan, kredit, lisensi, verifikasi, dan embed YouTube/Vimeo sudah tersambung. File video tetap berada di penyedia asal, bukan diunduh. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10 | Admin dan API mengelola artikel, kredit/sumber/hak penggunaan, dan lampiran HTTPS. Tamu dapat mengusulkan dokumentasi; saat disetujui Admin, kiriman menjadi draft yang belum publik sampai hak penggunaan dan verifikasi dilengkapi. Unggah berkas lokal dan pengelolaan galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
-| Sumber, kredit, izin, dan status publikasi dokumentasi | Siap di PR #10 | Metadata ada di migrasi 0010; API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui. |
+| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Siap di PR #10; skema D1 siap | Tab Admin Video Film dan API multi-video ada di PR #10; migrasi v6/v10 sudah diterapkan di D1. Tetap menunggu merge/deploy dan uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10; skema D1 siap | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Admin/API ada di PR #10. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
+| Sumber, kredit, izin, dan status publikasi dokumentasi | Skema D1 siap; kode siap di PR #10 | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui setelah Worker PR #10 dideploy. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
 
 | Kebutuhan | Status | Catatan |
 |---|---|---|
-| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Siap di PR #10 | Tidak boleh mengembalikan tipe akun Animator sebagai jenis terpisah. |
-| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Siap di PR #10 | Jangan kembali menjadikan localStorage sebagai sumber identitas/password. |
-| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Siap di PR #10 | Password tidak ditampilkan ke Admin. |
+| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode siap di PR #10 | Tabel v8 sudah diterapkan di D1 produksi. Alur belum aktif di website sampai merge/deploy dan uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
+| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode siap di PR #10 | Tabel akun/sesi/kredensial sudah diterapkan di D1. Uji keamanan dan login nyata masih diperlukan setelah deploy. Jangan gunakan localStorage sebagai sumber identitas/password. |
+| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode siap di PR #10 | Tabel perangkat tepercaya sudah tersedia di D1; uji switch account setelah deploy. Password tidak ditampilkan ke Admin. |
 | Klaim identitas arsip dan badge verifikasi | Siap di PR #10 | Persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
-| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Siap di PR #10 | Perlu uji alur unggah media saat R2 sudah tersedia. |
+| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode siap di PR #10 | Tabel profil dan postingan tersedia di D1. Profil publik perlu uji setelah deploy; avatar/cover upload menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia dalam PR; integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin tersedia di PR #10; perlu pengujian foreign key dan otorisasi dengan akun nyata di staging. |
 | Komentar pengunjung dan balasan | Siap di PR #10 | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
@@ -75,7 +75,7 @@
 | CRUD film, organisasi, festival/acara | Sudah ada di main | Pertahankan alur Admin yang berjalan. |
 | Impor Excel dengan preview dan ekspor data | Sudah ada di main | Jangan impor arsip secara massal tanpa rekonsiliasi data dan status review. |
 | Upload media ke R2 | Terblokir | Memerlukan bucket dan binding R2 yang benar. |
-| Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Siap di PR #10 | Memerlukan migrasi v8 dan v9. |
+| Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Skema D1 siap; kode siap di PR #10 | Migrasi v8/v9 sudah diterapkan di D1. Panel Admin menunggu merge/deploy dan uji otorisasi end-to-end. |
 | Visual Editor v5: pilih elemen, navigasi, edit teks/tautan/gambar, crop/alt, warna/ukuran/spacing, drag, hide/show/reset, undo/redo | Sudah ada di main | Scope media per entitas dijaga. |
 | Menyusun ulang DOM bebas atau membuat section kompleks dari editor | Bukan bagian dari kemampuan saat ini | Jangan dipromosikan sebagai fitur yang sudah didukung. |
 
@@ -91,9 +91,9 @@
 
 ## Urutan pengerjaan berikutnya
 
-1. Selesaikan review PR #10, termasuk migrasi aditif v8 dan v9, kompatibilitas tabel lama, otorisasi Admin, dan uji staging. Jangan deploy fitur akun sebelum migrasi siap.
-2. Siapkan bucket R2 dan binding `MEDIA`; setelah itu uji upload, delivery, dan jadwal pengarsipan dengan media uji yang haknya jelas.
-3. Integrasikan pengelolaan multi-video dan dokumentasi film dari Admin sampai halaman detail publik.
+1. Selesaikan review dan merge PR #10 setelah pemeriksaan keamanan/otorisasi final; migrasi v6–v10 sekarang sudah diterapkan di D1 produksi. Lalu deploy Worker dan website.
+2. Aktifkan R2 dan siapkan bucket serta binding `MEDIA` setelah persetujuan pemilik akun/billing; lalu uji upload, delivery, dan jadwal pengarsipan.
+3. Uji pengelolaan multi-video dan dokumentasi dari Admin sampai halaman detail publik setelah deploy.
 4. Buat like/dislike komentar dengan satu reaksi aktif per akun per komentar.
 5. Lengkapi alur snapshot rating eksternal yang diizinkan, serta verifikasi riwayat Terakhir Dilihat dan metadata media di semua slot.
 
