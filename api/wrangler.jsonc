@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
-  "name": "animasia-api",
+  "name": "animasipar-api",
   "main": "animasipar-api-worker-system-v1.js",
   "compatibility_date": "2026-12-20",
   "d1_databases": [
