@@ -79,8 +79,8 @@ if role_values != ["consumer", "creator", "studio", "community"]:
     raise SystemExit(f"FAIL: App.tsx account selector must contain the four canonical types in order, got {role_values}")
 if "accountRoleLabel(a.role)" not in app:
     raise SystemExit("FAIL: App.tsx must display legacy account labels through the compatibility mapper")
-if 'Anima<span>dia</span>' not in app:
-    raise SystemExit("FAIL: React reference still lacks Animadia product branding")
+if "AnimaSipar" not in app or "Animadia" in app:
+    raise SystemExit("FAIL: React reference must use the current AnimaSipar brand")
 
 # Verify migration declarations and syntax by applying them to an in-memory SQLite DB.
 v6_sql = (ROOT / "database/migrations/0006_legacy_v6.sql").read_text(encoding="utf-8")
@@ -109,8 +109,8 @@ if "**Selected software license: MIT License.**" not in policy_text:
 # Worker syntax and system identity.
 worker = ROOT / "api/animasia-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
-if '"Animadia - Sistem v1"' not in worker_text:
-    raise SystemExit("FAIL: API Worker system identity must report Animadia - Sistem v1")
+if '"AnimaSipar - Sistem v1"' not in worker_text:
+    raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
@@ -123,7 +123,7 @@ for relative in ("website/index.html", "website/admin.html", "website/editor.htm
     inline_counts[relative] = check_inline_scripts(ROOT / relative)
 
 print("PASS: MIT software license and licensing policy")
-print("PASS: API Worker reports Animadia - Sistem v1")
+print("PASS: API Worker reports AnimaSipar - Sistem v1")
 print("PASS: API system status reports v7 runtime table readiness")
 print("PASS: Worker JavaScript syntax")
 print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" for k, v in inline_counts.items()))
@@ -131,7 +131,7 @@ print("PASS: v6 migration declares 23 tables")
 print("PASS: v7 Worker runtime migration declares 6 tables")
 print("PASS: v6 + v7 migration scripts execute locally in SQLite (29 total tables)")
 print("PASS: React reference uses exactly four canonical account types and maps legacy labels")
-print("PASS: Animadia brand label in React reference")
+print("PASS: AnimaSipar brand label in React reference")
 print("PASS: embedded static catalogue = 548 records")
 print("WARN: workbook source = 587 records; 40 source titles are absent from embedded site data")
 print("WARN: this audit does not connect to Cloudflare or validate production D1")
