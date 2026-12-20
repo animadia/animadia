@@ -656,8 +656,10 @@ const V8_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_v8_comments_parent ON v8_comments(parent_id)",
   "CREATE TABLE IF NOT EXISTS v8_contributions (contribution_id TEXT PRIMARY KEY, contribution_type TEXT NOT NULL CHECK(contribution_type IN ('data_report','profile_correction','festival_info','festival_schedule','festival_update','film_information','other')), entity_type TEXT NOT NULL DEFAULT '', entity_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', event_date TEXT, source_url TEXT, contributor_name TEXT NOT NULL DEFAULT 'Anonim', account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, review_status TEXT NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','approved','rejected','needs_information')), reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
   "CREATE INDEX IF NOT EXISTS idx_v8_contributions_queue ON v8_contributions(review_status,created_at)",
-  "CREATE TABLE IF NOT EXISTS v8_profile_media (media_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), asset_role TEXT NOT NULL CHECK(asset_role IN ('avatar','cover')), source_url TEXT NOT NULL, public_url TEXT NOT NULL, storage_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account_id,asset_role,source_url))",
-  "CREATE INDEX IF NOT EXISTS idx_v8_profile_media_archive ON v8_profile_media(archive_status,created_at)"
+  "CREATE TABLE IF NOT EXISTS v8_profile_media (media_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), asset_role TEXT NOT NULL CHECK(asset_role IN ('avatar','cover')), source_url TEXT NOT NULL, public_url TEXT NOT NULL, storage_key TEXT NOT NULL DEFAULT '', rights_status TEXT NOT NULL DEFAULT 'unverified' CHECK(rights_status IN ('unverified','approved','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account_id,asset_role,source_url))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_profile_media_archive ON v8_profile_media(archive_status,created_at)",
+  "CREATE TABLE IF NOT EXISTS v8_media_archive_jobs (asset_id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, asset_role TEXT NOT NULL, eligible_after TEXT NOT NULL, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), last_error TEXT, archived_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_archive_queue ON v8_media_archive_jobs(archive_status,eligible_after)"
 ];
 let v8Ready = false;
 async function ensureV8(db) {
@@ -725,6 +727,7 @@ async function v8PublicAccount(db,accountId) {
 async function v8IssueSession(db,accountId,deviceId) {
   if(deviceId.length<16||deviceId.length>160) throw new Error("Perangkat tidak dikenali. Muat ulang halaman dan coba kembali.");
   const deviceHash=await v8Hash(deviceId);
+  await db.prepare("DELETE FROM v8_device_accounts WHERE device_hash=? AND expires_at<=CURRENT_TIMESTAMP").bind(deviceHash).run();
   const existing=await db.prepare("SELECT display_order FROM v8_device_accounts WHERE device_hash=? AND account_id=?").bind(deviceHash,accountId).first();
   const count=await db.prepare("SELECT COUNT(*) AS n FROM v8_device_accounts WHERE device_hash=? AND expires_at>CURRENT_TIMESTAMP").bind(deviceHash).first();
   if(!existing && Number(count?.n||0)>=5) throw new Error("Batas lima akun pada perangkat ini sudah tercapai.");
@@ -915,6 +918,10 @@ async function handleV8(request,env,db,url,origin) {
     await db.prepare("UPDATE v8_profiles SET display_name=?,biography=?,location=?,website=?,avatar_url=?,cover_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
       .bind(displayName,bio,location,website,avatar,cover,id).run();
     await db.prepare("UPDATE v8_accounts SET display_name=?,avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(displayName,avatar||null,id).run();
+    for (const [assetRole,sourceUrl] of [["avatar",avatar],["cover",cover]]) {
+      if (sourceUrl) await db.prepare("INSERT OR IGNORE INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status) VALUES(?,?,?,?,?,'unverified','pending')")
+        .bind("pmedia_"+crypto.randomUUID().replace(/-/g,""),id,assetRole,sourceUrl,sourceUrl).run();
+    }
     if(Array.isArray(body.links)){
       if(body.links.length>7) return json({error:"Maksimal tujuh tautan profil."},400,origin);
       await db.prepare("DELETE FROM v8_profile_links WHERE account_id=?").bind(id).run();
