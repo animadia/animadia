@@ -485,7 +485,7 @@ function App() {
             return null;
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
-            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => setSelectedOrg(org) },
+            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => setSelectedOrg(org) },
                 org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.name, loading: "lazy" }) : React.createElement("span", null, initials(org.name))));
     };
     const filmLogo = f => {
@@ -874,9 +874,9 @@ page === 'profile' && React.createElement(React.Fragment, null,
                 profileView?.loading ? React.createElement("div", { className: "empty-state" }, "Memuat profil…") :
                 profileView?.error ? React.createElement("div", { className: "empty-state" }, profileView.error, React.createElement("button", { className: "action", onClick: () => go('home') }, "Kembali")) :
                 profileView?.profile ? React.createElement("section", { className: "profile-page", "data-ani-entity": "profile:" + String(profileView.profile.username),
-                    React.createElement("div", { className: "profile-cover", style: profileView.profile.cover_url ? { backgroundImage: "url(" + profileView.profile.cover_url + ")" } : {} }),
+                    React.createElement("div", { className: "profile-cover", "data-ani-media-key": "profile:" + String(profileView.profile.username) + ":cover", style: profileView.profile.cover_url ? { backgroundImage: "url(" + profileView.profile.cover_url + ")" } : {} }),
                     React.createElement("div", { className: "profile-page-head" },
-                        profileView.profile.avatar_url ? React.createElement("img", { className: "profile-page-avatar", src: profileView.profile.avatar_url, alt: "Foto profil " + profileView.profile.display_name }) : React.createElement("div", { className: "profile-page-avatar avatar-placeholder" }, initials(profileView.profile.display_name || profileView.profile.full_name)),
+                        profileView.profile.avatar_url ? React.createElement("img", { className: "profile-page-avatar", "data-ani-media-key": "profile:" + String(profileView.profile.username) + ":avatar", src: profileView.profile.avatar_url, alt: "Foto profil " + profileView.profile.display_name }) : React.createElement("div", { className: "profile-page-avatar avatar-placeholder" }, initials(profileView.profile.display_name || profileView.profile.full_name)),
                         React.createElement("div", { className: "profile-page-identity" },
                             React.createElement("div", { className: "eyebrow ink" }, profileView.profile.category_label || accountTypeLabel(profileView.profile.account_type)),
                             React.createElement("h1", null, profileView.profile.display_name || profileView.profile.full_name),
@@ -1148,10 +1148,10 @@ page === 'about' && React.createElement(React.Fragment, null,
                     React.createElement("small", null, yearOf(f) || '—')))),
                 React.createElement("p", { className: "muted small-note" }, "Foto profil asli, role terverifikasi, serta status hijau/kuning/biru real-time memerlukan akun dan layanan server. Avatar inisial hanya placeholder."))),
         selectedFestival && React.createElement("div", { className: "overlay", onClick: () => setSelectedFestival(null) },
-            React.createElement("article", { className: "detail festival-detail", onClick: e => e.stopPropagation() },
+            React.createElement("article", { className: "detail festival-detail", "data-ani-entity": "festival:" + String(selectedFestival.event_id || selectedFestival['Nama Festival / Platform']).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedFestival(null) }, "\u00D7"),
                 React.createElement("div", { className: "festival-detail-hero" },
-                    React.createElement("div", { className: "festival-poster detail-festival-poster", style: { '--f1': festivalColors[(selectedFestival['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(selectedFestival['Nama Festival / Platform'] || '').length % 5][1] } },
+                    React.createElement("div", { className: "festival-poster detail-festival-poster", "data-ani-media-key": "festival:" + String(selectedFestival.event_id || selectedFestival['Nama Festival / Platform']).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":poster", style: { '--f1': festivalColors[(selectedFestival['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(selectedFestival['Nama Festival / Platform'] || '').length % 5][1] } },
                         selectedFestival['Poster URL'] ? React.createElement("img", { className: "festival-photo", src: selectedFestival['Poster URL'], alt: 'Poster ' + selectedFestival['Nama Festival / Platform'] }) : React.createElement("span", { className: "fest-name" }, selectedFestival['Nama Festival / Platform'])),
                     React.createElement("div", null,
                         React.createElement("span", { className: "eyebrow" }, "FESTIVAL / PLATFORM ANIMASI"),
