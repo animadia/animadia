@@ -46,8 +46,8 @@ Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, 
 - R2 belum diaktifkan dan belum ada bucket. Upload file lokal dan arsip biner otomatis belum aktif karena binding Worker `MEDIA` belum dipasang.
 - Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. Snapshot manual bukan refresh otomatis.
 - YouTube/Vimeo tetap berupa embed/tautan sumber; jangan mengunduh video pihak ketiga.
-- CI GitHub Actions run #102 lulus pada branch PR #10 setelah runbook dan status fitur diperbarui. Kode PR belum digabung dan belum dideploy ke Worker produksi.
+- GitHub Actions run #105 lulus. PR #10 sudah digabung ke main melalui squash commit 0e99a68c3fe66b84a9eb29b21663bd5aab625e72. Deployment Worker/website belum diverifikasi.
 
 ## Status deployment dan penyelesaian
 
-Migrasi database selesai, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Tahap selanjutnya: review dan merge PR #10, deploy API Worker serta website, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
+Migrasi database selesai dan PR #10 sudah digabung ke main, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Tahap selanjutnya: deploy API Worker serta website dari main, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
