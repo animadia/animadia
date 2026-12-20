@@ -1190,15 +1190,39 @@ async function handleV8(request,env,db,url,origin) {
   }
   if(p==="/api/v1/contributions"&&method==="POST"){
     const type=String(body.contribution_type||"other");
-    const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","other"]);
-    const title=v8CleanText(body.title,180), detail=v8CleanText(body.body,5000), date=v8CleanText(body.event_date,32);
-    const sectionKey=v8CleanText(body.section_key,60);
-    const source=body.source_url?v8SafeUrl(body.source_url):"";
+    const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","organization_application","other"]);
+    const title=v8CleanText(body.title,180);
+    let detail=v8CleanText(body.body,5000);
+    const date=v8CleanText(body.event_date,32);
+    let sectionKey=v8CleanText(body.section_key,60);
+    let source=body.source_url?v8SafeUrl(body.source_url):"";
+    let contributionEntityType=v8CleanText(body.entity_type,50);
+    let contributionEntityId=v8CleanText(body.entity_id,120);
     const vh=await visitorHash(env,body.vid);
     if(!allowed.has(type)||title.length<2||!vh) return json({error:"Jenis kontribusi, judul, atau pengenal pengunjung tidak valid."},400,origin);
     if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
     if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
     const auth=await v8Session(request,db,false);
+    if(type==="organization_application"){
+      if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Pengajuan profil organisasi hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
+      if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum mengajukan profil organisasi."},403,origin);
+      const group=auth.session.account_type==="studio"?"studio":"community";
+      const organizationType=v8CleanText(body.organization_type,100)|| (group==="studio"?"Studio animasi":"Komunitas animasi");
+      const cityOrBase=v8CleanText(body.city_or_base,180);
+      const address=v8CleanText(body.address,250);
+      const officialWebsite=body.official_website?v8SafeUrl(body.official_website):"";
+      const foundationYear=body.foundation_year?Number(body.foundation_year):null;
+      if(body.official_website&&!officialWebsite) return json({error:"Website resmi harus menggunakan URL HTTPS."},400,origin);
+      if(foundationYear!==null&&(!Number.isInteger(foundationYear)||foundationYear<1900||foundationYear>new Date().getFullYear())) return json({error:"Tahun berdiri tidak valid."},400,origin);
+      const duplicate=await db.prepare("SELECT organization_id FROM organizations WHERE lower(trim(organization_name))=lower(trim(?)) AND organization_group=? AND archived_at IS NULL LIMIT 1").bind(title,group).first();
+      if(duplicate) return json({error:"Organisasi dengan nama tersebut sudah ada. Gunakan fitur klaim profil organisasi."},409,origin);
+      const details={organization_type:organizationType,foundation_year:foundationYear,address,city_or_base:cityOrBase,official_website:officialWebsite,notes:v8CleanText(body.organization_notes,3000)};
+      detail=JSON.stringify(details);
+      sectionKey=group;
+      source=officialWebsite;
+      contributionEntityType="organization";
+      contributionEntityId="";
+    }
     if(type==="film_information"){
       if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Fitur Tambah Judul hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
       if(auth.session.verification_status!=="verified") return json({error:"Akun Studio/Komunitas harus terverifikasi sebelum mengirim judul."},403,origin);
@@ -1214,7 +1238,7 @@ async function handleV8(request,env,db,url,origin) {
     const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.contributor_name,120)||"Anonim";
     const id="con_"+crypto.randomUUID().replace(/-/g,"");
     await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
-      .bind(id,type,v8CleanText(body.entity_type,50),v8CleanText(body.entity_id,120),sectionKey,title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
+      .bind(id,type,contributionEntityType,contributionEntityId,sectionKey,title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
     return json({ok:true,contribution_id:id,review_status:"pending",message:"Usulan berhasil dikirim dan menunggu pemeriksaan admin."},201,origin);
   }
   return null;
