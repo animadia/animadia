@@ -225,10 +225,8 @@ with sqlite3.connect(":memory:") as db:
         CREATE TABLE sources (source_id TEXT PRIMARY KEY);
         CREATE TABLE comments (comment_id TEXT PRIMARY KEY);
         CREATE TABLE film_view_events (
-            view_id TEXT PRIMARY KEY,
-            film_id TEXT NOT NULL REFERENCES films(film_id),
-            visitor_hash TEXT NOT NULL,
-            viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            view_id TEXT PRIMARY KEY, film_id TEXT NOT NULL REFERENCES films(film_id),
+            visitor_hash TEXT NOT NULL, viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE film_popularity_windows (
             popularity_id TEXT PRIMARY KEY, film_id TEXT NOT NULL,
@@ -267,15 +265,30 @@ with sqlite3.connect(":memory:") as db:
         INSERT INTO films(film_id) VALUES ('fixture-film');
         INSERT INTO film_view_events(view_id,film_id,visitor_hash)
             VALUES ('legacy-view-1','fixture-film','legacy-visitor-hash');
+        INSERT INTO film_popularity_windows(popularity_id,film_id,window_start,window_end,view_count,unique_visitor_count)
+            VALUES ('legacy-window-1','fixture-film','2026-01-01','2026-01-01 02:00:00',4,3);
+        INSERT INTO search_query_events(search_id,query_text,normalized_query,visitor_hash)
+            VALUES ('legacy-search-1','animasi','animasi','legacy-searcher');
     """)
     db.executescript(preflight_sql)
-    columns = {row[1] for row in db.execute("PRAGMA table_info(film_view_events)")}
-    required_view_columns = {"visitor_key_hash","dedupe_bucket","referrer_group"}
-    if required_view_columns - columns:
-        raise SystemExit("FAIL: live D1 preflight did not add required film_view_events columns")
-    preserved = db.execute("SELECT visitor_key_hash,dedupe_bucket FROM film_view_events WHERE view_id='legacy-view-1'").fetchone()
-    if preserved != ("legacy-visitor-hash","legacy:legacy-view-1"):
-        raise SystemExit("FAIL: live D1 preflight did not preserve/backfill the legacy view identity")
+    expected_columns = {
+        "film_view_events": {"visitor_key_hash","dedupe_bucket","referrer_group"},
+        "film_popularity_windows": {"unique_viewers","computed_at"},
+        "search_query_events": {"search_event_id","visitor_key_hash"},
+    }
+    for table_name, required in expected_columns.items():
+        found = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})")}
+        if required - found:
+            raise SystemExit(f"FAIL: preflight did not add {table_name} columns: " + ", ".join(sorted(required - found)))
+    view = db.execute("SELECT visitor_key_hash,dedupe_bucket FROM film_view_events WHERE view_id='legacy-view-1'").fetchone()
+    if view != ("legacy-visitor-hash","legacy:legacy-view-1"):
+        raise SystemExit("FAIL: preflight did not backfill legacy view identity")
+    popularity = db.execute("SELECT unique_viewers,computed_at FROM film_popularity_windows WHERE popularity_id='legacy-window-1'").fetchone()
+    if popularity != (3,"2026-01-01 00:00:00"):
+        raise SystemExit("FAIL: preflight did not map legacy popularity fields")
+    search = db.execute("SELECT search_event_id,visitor_key_hash FROM search_query_events WHERE search_id='legacy-search-1'").fetchone()
+    if search != ("legacy-search-1","legacy-searcher"):
+        raise SystemExit("FAIL: preflight did not map legacy search fields")
     try:
         db.executescript(v6_sql)
     except sqlite3.Error as error:
@@ -285,7 +298,11 @@ with sqlite3.connect(":memory:") as db:
         raise SystemExit("FAIL: v6 did not create the view deduplication index after preflight")
     if db.execute("SELECT COUNT(*) FROM film_view_events").fetchone()[0] != 1:
         raise SystemExit("FAIL: existing film view event row was not preserved")
-print("PASS: live D1 preflight preserves existing view rows and allows v6 migration/index creation")
+    if db.execute("SELECT COUNT(*) FROM film_popularity_windows").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing popularity window row was not preserved")
+    if db.execute("SELECT COUNT(*) FROM search_query_events").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing search event row was not preserved")
+print("PASS: live D1 preflight maps inspected legacy schemas and allows v6 migration/index creation")
 
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
