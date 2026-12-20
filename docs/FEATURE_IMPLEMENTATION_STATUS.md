@@ -30,9 +30,9 @@
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
-| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Siap di PR #10; skema D1 siap | Tab Admin Video Film dan API multi-video sudah ada di main; migrasi v6/v10 sudah diterapkan di D1. Menunggu deployment dan uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10; skema D1 siap | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di main; menunggu deployment. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
-| Sumber, kredit, izin, dan status publikasi dokumentasi | Skema D1 siap; kode siap di PR #10 | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui setelah Worker dari main dideploy. |
+| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Sudah di main; skema D1 siap, menunggu deploy | Tab Admin Video Film dan API multi-video sudah ada di main; migrasi v6/v10 sudah diterapkan di D1. Menunggu deployment dan uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian; kode sudah di main dan skema D1 siap, menunggu deploy | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di main; menunggu deployment. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
+| Sumber, kredit, izin, dan status publikasi dokumentasi | Skema D1 siap; kode sudah di main, menunggu deploy | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui setelah Worker dari main dideploy. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
 
@@ -41,7 +41,7 @@
 | Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode siap di PR #10 | Tabel v8 sudah diterapkan di D1 produksi. Alur belum aktif di website sampai deployment dan uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
 | Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode siap di PR #10 | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di main; uji keamanan dan login nyata masih diperlukan setelah deploy. Jangan gunakan localStorage sebagai sumber identitas/password. |
 | Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode siap di PR #10 | Tabel perangkat tepercaya sudah tersedia di D1; kode switch account sudah di main dan perlu diuji setelah deploy. Password tidak ditampilkan ke Admin. |
-| Klaim identitas arsip dan badge verifikasi | Siap di PR #10 | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
+| Klaim identitas arsip dan badge verifikasi | Sudah di main; menunggu deploy | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
 | Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode siap di PR #10 | Tabel profil dan postingan tersedia di D1. Kode profil sudah di main dan perlu diuji setelah deploy; avatar/cover upload menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia di D1; kode sudah di main, integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di main; perlu pengujian otorisasi dengan akun nyata setelah deploy. |
@@ -57,7 +57,7 @@
 | Populer berdasarkan jendela berjalan dua jam | Sudah ada di main | Endpoint runtime v7 menghitung pengunjung unik dalam dua jam terakhir. |
 | Saran pencarian dari kueri agregat | Sudah ada di main | Kueri pendek dan berulang dipakai sebagai saran; data sensitif/URL tidak dicatat sebagai saran. |
 | Terakhir Dilihat terpisah dari Populer | Sebagian | Pastikan riwayat perangkat/pengguna tidak disamakan dengan statistik populer. |
-| Snapshot rating IMDb dan Letterboxd beserta riwayat | Siap di PR #10 untuk input manual | Admin dapat menyimpan snapshot manual, URL sumber, jumlah suara, skala asli, nilai normalisasi /5, dan riwayat; halaman detail menampilkan snapshot eksternal terpisah dari rating AnimaSipar. |
+| Snapshot rating IMDb dan Letterboxd beserta riwayat | Sudah di main; input rating eksternal masih manual | Admin dapat menyimpan snapshot manual, URL sumber, jumlah suara, skala asli, nilai normalisasi /5, dan riwayat; halaman detail menampilkan snapshot eksternal terpisah dari rating AnimaSipar. |
 | Refresh eksternal sekitar lima jam | Terblokir / belum dikerjakan | Kolom interval disiapkan (5 jam), tetapi status tetap `not_configured`. Otomatisasi baru boleh diaktifkan setelah tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. |
 
 ## 5. Kalender dan tanggal
@@ -91,7 +91,7 @@
 
 ## Urutan pengerjaan berikutnya
 
-1. Selesaikan review dan merge PR #10 setelah pemeriksaan keamanan/otorisasi final; migrasi v6–v10 sekarang sudah diterapkan di D1 produksi. Lalu deploy Worker dan website.
+1. Deploy API Worker dan website dari main. Setelah deployment, periksa endpoint /api/v1/system/status dan jalankan uji end-to-end.
 2. Aktifkan R2 dan siapkan bucket serta binding `MEDIA` setelah persetujuan pemilik akun/billing; lalu uji upload, delivery, dan jadwal pengarsipan.
 3. Uji pengelolaan multi-video dan dokumentasi dari Admin sampai halaman detail publik setelah deploy.
 4. Uji like/dislike komentar dengan satu reaksi aktif per akun per komentar.
