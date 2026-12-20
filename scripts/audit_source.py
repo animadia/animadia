@@ -42,7 +42,7 @@ def check_inline_scripts(path: Path):
     parser = InlineScriptParser()
     parser.feed(path.read_text(encoding="utf-8"))
     checked = 0
-    with tempfile.TemporaryDirectory(prefix="animadia-js-check-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="animasipar-js-check-") as tmp:
         for index, script in enumerate(parser.scripts, start=1):
             if not script.strip():
                 continue
