@@ -1080,7 +1080,8 @@ async function handleV8(request,env,db,url,origin) {
     if(!resolvedId) return json({error:"Entitas yang diminta belum memiliki ID."},400,origin);
     const targetTable={film:"films",organization:"organizations",person:"people",festival:"festival_events"}[entityType];
     const targetColumn={film:"film_id",organization:"organization_id",person:"person_id",festival:"event_id"}[entityType];
-    const target=await db.prepare("SELECT "+targetColumn+" AS id FROM "+targetTable+" WHERE "+targetColumn+"=? AND archived_at IS NULL").bind(resolvedId).first();
+    const archiveFilter=entityType==="person"?"":" AND archived_at IS NULL";
+    const target=await db.prepare("SELECT "+targetColumn+" AS id FROM "+targetTable+" WHERE "+targetColumn+"=?"+archiveFilter).bind(resolvedId).first();
     if(!target) return json({error:"Data arsip tidak ditemukan."},404,origin);
     const permission=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityType,resolvedId).first();
     if(permission) return json({ok:true,already_granted:true,message:"Akun ini sudah memiliki izin aktif untuk entri tersebut."},200,origin);
