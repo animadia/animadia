@@ -682,7 +682,7 @@ const V8_DDL = [
   "CREATE TABLE IF NOT EXISTS v8_identity_claim_requests (claim_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('person','organization')), entity_id TEXT NOT NULL, requested_name TEXT NOT NULL, request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','more_information')), requester_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT, reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
   "CREATE INDEX IF NOT EXISTS idx_v8_identity_claim_status ON v8_identity_claim_requests(request_status,created_at)",
   "CREATE TABLE IF NOT EXISTS v8_login_attempts (identifier_hash TEXT PRIMARY KEY, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE TABLE IF NOT EXISTS v8_comments (comment_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, parent_id TEXT, account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, display_name TEXT NOT NULL, body TEXT NOT NULL, moderation_status TEXT NOT NULL DEFAULT 'published' CHECK(moderation_status IN ('published','pending','hidden','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS v8_comments (comment_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, parent_id TEXT, account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, display_name TEXT NOT NULL, body TEXT NOT NULL, moderation_status TEXT NOT NULL DEFAULT 'pending' CHECK(moderation_status IN ('published','pending','hidden','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
   "CREATE INDEX IF NOT EXISTS idx_v8_comments_film ON v8_comments(film_id,moderation_status,created_at)",
   "CREATE INDEX IF NOT EXISTS idx_v8_comments_parent ON v8_comments(parent_id)",
   "CREATE TABLE IF NOT EXISTS v8_contributions (contribution_id TEXT PRIMARY KEY, contribution_type TEXT NOT NULL CHECK(contribution_type IN ('data_report','profile_correction','festival_info','festival_schedule','festival_update','film_information','other')), entity_type TEXT NOT NULL DEFAULT '', entity_id TEXT NOT NULL DEFAULT '', section_key TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', event_date TEXT, source_url TEXT, contributor_name TEXT NOT NULL DEFAULT 'Anonim', account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, review_status TEXT NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','approved','rejected','needs_information')), reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
@@ -1032,9 +1032,10 @@ async function handleV8(request,env,db,url,origin) {
       if(!found) return json({error:"Komentar induk tidak ditemukan."},404,origin);
     }
     const id="cmt_"+crypto.randomUUID().replace(/-/g,"");
-    await db.prepare("INSERT INTO v8_comments(comment_id,film_id,parent_id,account_id,visitor_hash,display_name,body,moderation_status) VALUES(?,?,?,?,?,?,?,'published')")
-      .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody).run();
-    return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,created_at:new Date().toISOString()}},201,origin);
+    const moderationStatus=auth?.session?.verification_status==="verified"?"published":"pending";
+    await db.prepare("INSERT INTO v8_comments(comment_id,film_id,parent_id,account_id,visitor_hash,display_name,body,moderation_status) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody,moderationStatus).run();
+    return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,moderation_status:moderationStatus,created_at:new Date().toISOString()}},201,origin);
   }
   if(p==="/api/v1/contributions"&&method==="GET"){
     const entityType=v8CleanText(url.searchParams.get("entity_type"),40);
