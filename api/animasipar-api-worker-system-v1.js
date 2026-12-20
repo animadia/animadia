@@ -827,16 +827,19 @@ async function v8ArchivePlaceholder(db,username) {
       const colNames=new Set(cols.map(x=>x.name));
       const id=spec.ids.find(x=>colNames.has(x)), name=spec.names.find(x=>colNames.has(x));
       const group=colNames.has("organization_group")?"organization_group":null;
+      const orgType=colNames.has("organization_type")?"organization_type":null;
       if(!id||!name) continue;
-      const rows=await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name"+(group?", "+group+" AS entity_group":"")+" FROM "+spec.table+" ORDER BY "+name+" LIMIT 5000").all();
+      const rows=await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name"+(group?", "+group+" AS entity_group":"")+(orgType?", "+orgType+" AS org_type":"")+" FROM "+spec.table+" ORDER BY "+name+" LIMIT 5000").all();
       const row=(rows.results||[]).find(x=>v8Slug(x.entity_name)===key);
       if(!row) continue;
-      let type=spec.type;
+      let type=spec.type, categoryLabel="";
       if(spec.table==="organizations"){
-        if(row.entity_group==="community") type="community";
-        else if(row.entity_group!=="studio") continue;
+        if(row.entity_group==="studio"){type="studio";categoryLabel="Studio / Rumah Produksi";}
+        else if(row.entity_group==="community"){type="community";categoryLabel="Komunitas";}
+        else if(row.entity_group==="education"){type="community";categoryLabel="Instansi / Pendidikan";}
+        else continue;
       }
-      return {profile:{username:key,full_name:String(row.entity_name),display_name:String(row.entity_name),account_type:type,verification_status:"unclaimed",biography:"",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true},links:[],posts:[]};
+      return {profile:{username:key,full_name:String(row.entity_name),display_name:String(row.entity_name),account_type:type,category_label:categoryLabel||"",organization_type:row.org_type||"",verification_status:"unclaimed",biography:"",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true},links:[],posts:[]};
     }catch{}
   }
   return null;
@@ -927,6 +930,7 @@ async function handleV8(request,env,db,url,origin) {
     const target=String(body.account_id||"");
     const trusted=await db.prepare("SELECT account_id FROM v8_device_accounts WHERE device_hash=? AND account_id=? AND expires_at>CURRENT_TIMESTAMP").bind(auth.deviceHash,target).first();
     if(!trusted) return json({error:"Akun belum terhubung ke perangkat ini. Login kembali untuk menambahkannya."},403,origin);
+    await db.prepare("UPDATE v8_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(auth.session.session_id).run();
     const issued=await v8IssueSession(db,target,v8DeviceId(request,body));
     return v8Json({ok:true,user:await v8PublicAccount(db,target),csrf_token:issued.csrf,device_accounts:await v8DeviceAccounts(db,issued.deviceHash)},200,origin,v8Cookie(issued.token));
   }
@@ -951,10 +955,10 @@ async function handleV8(request,env,db,url,origin) {
       .bind(displayName,bio,location,website,avatar,cover,id).run();
     await db.prepare("UPDATE v8_accounts SET display_name=?,avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(displayName,avatar||null,id).run();
     for (const [assetRole,sourceUrl] of [["avatar",avatar],["cover",cover]]) {
+      await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND asset_role=? AND source_url<>? AND archive_status='pending'")
+        .bind(id,assetRole,sourceUrl).run();
       if (sourceUrl) {
-        await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND asset_role=? AND source_url<>? AND archive_status='pending'")
-          .bind(id,assetRole,sourceUrl).run();
-        await db.prepare("INSERT OR IGNORE INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status) VALUES(?,?,?,?,?,'unverified','pending')")
+        await db.prepare("INSERT INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status,created_at) VALUES(?,?,?,?,?,'unverified','pending',CURRENT_TIMESTAMP) ON CONFLICT(account_id,asset_role,source_url) DO UPDATE SET public_url=excluded.public_url,rights_status='unverified',archive_status='pending',created_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP")
           .bind("pmedia_"+crypto.randomUUID().replace(/-/g,""),id,assetRole,sourceUrl,sourceUrl).run();
       }
     }
@@ -1008,20 +1012,29 @@ async function handleV8(request,env,db,url,origin) {
       .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody).run();
     return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,created_at:new Date().toISOString()}},201,origin);
   }
+  if(p==="/api/v1/contributions"&&method==="GET"){
+    const entityType=v8CleanText(url.searchParams.get("entity_type"),40);
+    const entityId=v8CleanText(url.searchParams.get("entity_id"),180);
+    if(!entityType||!entityId) return json({error:"Jenis dan ID entitas wajib diisi."},400,origin);
+    const rows=await db.prepare("SELECT contribution_id,contribution_type,section_key,title,body,event_date,source_url,contributor_name,created_at FROM v8_contributions WHERE entity_type=? AND entity_id=? AND review_status='approved' ORDER BY created_at DESC LIMIT 100").bind(entityType,entityId).all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
   if(p==="/api/v1/contributions"&&method==="POST"){
     const type=String(body.contribution_type||"other");
     const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","other"]);
     const title=v8CleanText(body.title,180), detail=v8CleanText(body.body,5000), date=v8CleanText(body.event_date,32);
+    const sectionKey=v8CleanText(body.section_key,60);
     const source=body.source_url?v8SafeUrl(body.source_url):"";
     const vh=await visitorHash(env,body.vid);
     if(!allowed.has(type)||title.length<2||!vh) return json({error:"Jenis kontribusi, judul, atau pengenal pengunjung tidak valid."},400,origin);
     if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
     if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
     const auth=await v8Session(request,db,false);
+    if(type==="film_information" && (!auth || !["studio","community"].includes(auth.session.account_type))) return json({error:"Fitur Tambah Judul hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
     const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.contributor_name,120)||"Anonim";
     const id="con_"+crypto.randomUUID().replace(/-/g,"");
-    await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')")
-      .bind(id,type,v8CleanText(body.entity_type,50),v8CleanText(body.entity_id,120),title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
+    await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
+      .bind(id,type,v8CleanText(body.entity_type,50),v8CleanText(body.entity_id,120),sectionKey,title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
     return json({ok:true,contribution_id:id,review_status:"pending",message:"Usulan berhasil dikirim dan menunggu pemeriksaan admin."},201,origin);
   }
   return null;
@@ -1101,7 +1114,9 @@ async function archiveEligibleMedia(env,db) {
   const eligible=await db.prepare("SELECT asset_id,entity_type,entity_id,asset_role,source_url,public_url,created_at FROM media_assets WHERE archived_at IS NULL AND storage_key LIKE 'external:%' AND approval_status='approved' AND license_status IN ('permission_granted','licensed','public_domain') AND ((entity_type='film' AND created_at<=datetime('now','-5 months')) OR (entity_type='organization' AND asset_role='logo' AND created_at<=datetime('now','-3 months'))) ORDER BY created_at ASC LIMIT 20").all();
   let archived=0,skipped=0,failed=0;
   for(const asset of eligible.results||[]){
-    const eligibleAfter=asset.entity_type==="organization"?new Date(new Date(asset.created_at+"Z").getTime()+90*86400000).toISOString():new Date(new Date(asset.created_at+"Z").setUTCMonth(new Date(asset.created_at+"Z").getUTCMonth()+5)).toISOString();
+    const age=asset.entity_type==="organization"?3:5;
+    const eligibleRow=await db.prepare("SELECT datetime(?,'+'||?||' months') AS eligible_after").bind(asset.created_at,age).first();
+    const eligibleAfter=eligibleRow?.eligible_after||asset.created_at;
     await db.prepare("INSERT INTO v8_media_archive_jobs(asset_id,entity_type,entity_id,asset_role,eligible_after,archive_status) VALUES(?,?,?,?,?,'pending') ON CONFLICT(asset_id) DO UPDATE SET eligible_after=excluded.eligible_after,updated_at=CURRENT_TIMESTAMP").bind(asset.asset_id,asset.entity_type,asset.entity_id,asset.asset_role,eligibleAfter).run();
     const source=asset.source_url||asset.public_url;
     const safe=archiveSourceUrl(source);
