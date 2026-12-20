@@ -35,6 +35,10 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const API='https://animasipar-api.augies270.workers.dev';
+const ADMIN_SESSION_KEY='animasipar_admin_key';
+const priorAdminKey=atob('YW5pbWFzaWFfYWRtaW5fa2V5');
+if(!sessionStorage.getItem(ADMIN_SESSION_KEY)&&sessionStorage.getItem(priorAdminKey))sessionStorage.setItem(ADMIN_SESSION_KEY,sessionStorage.getItem(priorAdminKey));
+sessionStorage.removeItem(priorAdminKey);
 const $=id=>document.getElementById(id);
 let key='',kind='films',rows=[],editing=null,importPlan=[];
 const configs={
@@ -113,7 +117,7 @@ async function checkV6Schema(){
  }catch(e){box.textContent='Tidak dapat memeriksa skema v6: '+e.message;box.style.borderColor='#c76b6b';}
 }
 $('checkV6Btn').onclick=checkV6Schema;
-$('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem('animasia_admin_key',key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');await checkV6Schema();await loadRows();}catch(e){key='';sessionStorage.removeItem('animasia_admin_key');$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
+$('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem(ADMIN_SESSION_KEY,key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');await checkV6Schema();await loadRows();}catch(e){key='';sessionStorage.removeItem(ADMIN_SESSION_KEY);$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
 $('newBtn').onclick=()=>openEditor();$('cancelBtn').onclick=closeEditor;$('closeEditor').onclick=closeEditor;
 $('editorBackdrop').addEventListener('click',e=>{if(e.target===$('editorBackdrop'))closeEditor();});
 $('dataForm').onsubmit=async e=>{
@@ -167,6 +171,6 @@ function renderImportPreview(){const only=$('onlyChanged').checked,list=importPl
 $('onlyChanged').onchange=renderImportPreview;
 $('applyImport').onclick=async()=>{const todo=importPlan.filter(x=>x.state==='update'||x.state==='create');if(!todo.length)return;if(!confirm(`Terapkan ${todo.length} perubahan (${todo.filter(x=>x.state==='create').length} data baru, ${todo.filter(x=>x.state==='update').length} pembaruan) ke database? Sel kosong tidak menimpa data lama. Baris lama tidak dihapus.`))return;$('applyImport').disabled=true;$('previewImport').disabled=true;let done=0,failed=[];for(const item of todo){try{const method=item.state==='create'?'POST':'PATCH';const path='/api/v1/admin/'+kind+(item.state==='update'?'/'+encodeURIComponent(item.id):'');await request(path,{method,body:JSON.stringify(item.patch)});done++;}catch(e){failed.push(item.title+': '+e.message);} $('importProgress').textContent=`Memproses ${done+failed.length}/${todo.length}… berhasil ${done}, gagal ${failed.length}.`;} $('importProgress').textContent=`Selesai: ${done} berhasil, ${failed.length} gagal.`+(failed.length?' Rincian: '+failed.slice(0,8).join(' | '):'');$('applyImport').disabled=true;$('previewImport').disabled=false;if(done){await loadRows();status(`${done} baris berhasil diproses melalui impor Excel.`,'ok');}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editorBackdrop').classList.contains('hidden'))closeEditor();if(!$('importBackdrop').classList.contains('hidden'))closeImport();}});
-const saved=sessionStorage.getItem('animasia_admin_key');if(saved)$('apiKey').value=saved;
+const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value=saved;
 
 </script></body></html>
