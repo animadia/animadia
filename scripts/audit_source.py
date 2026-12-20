@@ -120,12 +120,8 @@ if result.returncode:
 
 # Verify the split visible header/footer brand fragments are current.
 public_html = (ROOT / "website/index.html").read_text(encoding="utf-8")
-old_brand_fragments = [
-    'className: "brand", onClick: () => go(\'home\') },\\n                "Anima",\\n                React.createElement("span", null, "Sia")',
-    'className: "footer-brand", onClick: () => go(\'home\') },\\n                        "Anima",\\n                        React.createElement("span", null, "Sia")',
-]
-if any(fragment in public_html for fragment in old_brand_fragments):
-    raise SystemExit("FAIL: public website header/footer still contain the old brand fragments")
+if public_html.count('React.createElement("span", null, "Sia")') != 0:
+    raise SystemExit("FAIL: public website still contains an obsolete split brand fragment")
 if public_html.count('React.createElement("span", null, "Sipar")') < 2:
     raise SystemExit("FAIL: public website header and footer must both display AnimaSipar")
 
