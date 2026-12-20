@@ -1967,10 +1967,15 @@ export default {
       const docsMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/documentation$/);
       if (docsMatch) {
         const blocked = await requireV6(db, origin); if (blocked) return blocked;
+        try { await ensureDocumentationMetadata(db); }
+        catch (error) { return json({error:"Fitur dokumentasi belum siap. "+error.message,code:"documentation_schema_not_ready"},503,origin); }
         const filmId = decodeURIComponent(docsMatch[1]);
         const rows = await db.prepare(`SELECT documentation_id,title,summary,body_markdown,documentation_type,
-          verification_status,published_at,created_at FROM documentation_entries
-          WHERE film_id=? AND publication_status='published' ORDER BY published_at DESC,created_at DESC`).bind(filmId).all();
+          source_url,source_title,author_credit,rights_status,license_name,permission_note,verification_status,published_at,created_at
+          FROM documentation_entries
+          WHERE film_id=? AND publication_status='published' AND verification_status='verified'
+          AND rights_status IN ('permission_granted','licensed','public_domain')
+          ORDER BY published_at DESC,created_at DESC LIMIT 100`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
       }
       if (url.pathname === "/api/v1/popular") {
