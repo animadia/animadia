@@ -2,6 +2,12 @@
 
 **AnimaSipar** is an archive, discovery platform, and community network for animation works and the people and organizations behind them, initially focused on Indonesian animation.
 
+## Public website
+
+**Website publik AnimaSipar:** https://animasia.augies270.workers.dev/
+
+The current public site still uses the existing Cloudflare Worker address. The hostname is intentionally retained as a compatibility identifier; it has not been renamed as part of the AnimaSipar brand update.
+
 ## Project identity
 
 The supplied source package used the name **AnimaSia**, followed by **Animadia** as an intermediate brand. The current product name is **AnimaSipar**. This is a product/brand change, not permission to blindly rename deployed infrastructure. Existing API hostnames, Cloudflare Worker names, D1 identifiers, storage paths, browser storage keys, cookies, and JavaScript globals are retained as compatibility identifiers until a separate migration is tested.
