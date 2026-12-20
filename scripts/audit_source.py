@@ -291,8 +291,12 @@ with sqlite3.connect(":memory:") as db:
         raise SystemExit("FAIL: preflight did not map legacy search fields")
     try:
         db.executescript(v6_sql)
+        db.executescript(v7_sql)
+        db.executescript(v8_sql)
+        db.executescript(v9_sql)
+        db.executescript(v10_sql)
     except sqlite3.Error as error:
-        raise SystemExit(f"FAIL: v6 migration still fails against inspected live D1 layout after preflight: {error}")
+        raise SystemExit(f"FAIL: migration sequence 0006-0010 fails against inspected live D1 layout after preflight: {error}")
     index_names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
     if "idx_film_view_events_dedupe" not in index_names:
         raise SystemExit("FAIL: v6 did not create the view deduplication index after preflight")
@@ -302,7 +306,13 @@ with sqlite3.connect(":memory:") as db:
         raise SystemExit("FAIL: existing popularity window row was not preserved")
     if db.execute("SELECT COUNT(*) FROM search_query_events").fetchone()[0] != 1:
         raise SystemExit("FAIL: existing search event row was not preserved")
-print("PASS: live D1 preflight maps inspected legacy schemas and allows v6 migration/index creation")
+for table_name in v6_tables:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+        raise SystemExit(f"FAIL: production simulation lacks v6 table {table_name}")
+for table_name in v7_tables + v8_tables + v9_tables:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+        raise SystemExit(f"FAIL: production simulation lacks account/runtime table {table_name}")
+print("PASS: live D1 preflight preserves legacy rows and migration sequence 0006-0010 applies to inspected schema")
 
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
