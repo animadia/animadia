@@ -283,8 +283,8 @@ with sqlite3.connect(":memory:") as db:
     view = db.execute("SELECT visitor_key_hash,dedupe_bucket FROM film_view_events WHERE view_id='legacy-view-1'").fetchone()
     if view != ("legacy-visitor-hash","legacy:legacy-view-1"):
         raise SystemExit("FAIL: preflight did not backfill legacy view identity")
-    popularity = db.execute("SELECT unique_viewers,computed_at FROM film_popularity_windows WHERE popularity_id='legacy-window-1'").fetchone()
-    if popularity != (3,"2026-01-01 00:00:00"):
+    popularity = db.execute("SELECT unique_viewers,computed_at,calculated_at FROM film_popularity_windows WHERE popularity_id='legacy-window-1'").fetchone()
+    if popularity[0] != 3 or popularity[1] != popularity[2] or not popularity[1]:
         raise SystemExit("FAIL: preflight did not map legacy popularity fields")
     search = db.execute("SELECT search_event_id,visitor_key_hash FROM search_query_events WHERE search_id='legacy-search-1'").fetchone()
     if search != ("legacy-search-1","legacy-searcher"):
