@@ -777,7 +777,34 @@ async function v8ProfilePayload(db,username) {
     db.prepare("SELECT provider,url,display_order FROM v8_profile_links WHERE account_id=? ORDER BY display_order,provider").bind(profile.account_id).all(),
     db.prepare("SELECT post_id,body,media_json,created_at FROM v8_profile_posts WHERE account_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.account_id).all()
   ]);
-  return {profile,links:links.results||[],posts:(posts.results||[]).map(p=>({...p,media:JSON.parse(p.media_json||"[]"),media_json:undefined}))};
+  const {account_id,...publicProfile}=profile;
+  return {profile:publicProfile,links:links.results||[],posts:(posts.results||[]).map(p=>({...p,media:JSON.parse(p.media_json||"[]"),media_json:undefined}))};
+}
+async function v8ArchivePlaceholder(db,username) {
+  const key=String(username||"").replace(/^@/,"").toLowerCase();
+  const specs=[
+    {table:"people",type:"creator",ids:["person_id","people_id","id"],names:["full_name","person_name","display_name","name"]},
+    {table:"organizations",type:"studio",ids:["organization_id","id"],names:["organization_name","name","display_name"]}
+  ];
+  for(const spec of specs){
+    try{
+      const cols=(await db.prepare("PRAGMA table_info("+spec.table+")").all()).results||[];
+      const colNames=new Set(cols.map(x=>x.name));
+      const id=spec.ids.find(x=>colNames.has(x)), name=spec.names.find(x=>colNames.has(x));
+      const group=colNames.has("organization_group")?"organization_group":null;
+      if(!id||!name) continue;
+      const rows=await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name"+(group?", "+group+" AS entity_group":"")+" FROM "+spec.table+" ORDER BY "+name+" LIMIT 5000").all();
+      const row=(rows.results||[]).find(x=>v8Slug(x.entity_name)===key);
+      if(!row) continue;
+      let type=spec.type;
+      if(spec.table==="organizations"){
+        if(row.entity_group==="community") type="community";
+        else if(row.entity_group!=="studio") continue;
+      }
+      return {profile:{username:key,full_name:String(row.entity_name),display_name:String(row.entity_name),account_type:type,verification_status:"unclaimed",biography:"",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true},links:[],posts:[]};
+    }catch{}
+  }
+  return null;
 }
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
@@ -850,7 +877,9 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/auth/session"&&method==="GET"){
     const auth=await v8Session(request,db,false);
     if(!auth) return v8Json({ok:true,user:null,device_accounts:[]},200,origin,v8Cookie(""));
-    return json({ok:true,user:await v8PublicAccount(db,auth.session.account_id),device_accounts:await v8DeviceAccounts(db,auth.deviceHash)},200,origin);
+    const csrf=v8Random();
+    await db.prepare("UPDATE v8_sessions SET csrf_hash=?,last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(await v8Hash(csrf),auth.session.session_id).run();
+    return json({ok:true,user:await v8PublicAccount(db,auth.session.account_id),device_accounts:await v8DeviceAccounts(db,auth.deviceHash),csrf_token:csrf},200,origin);
   }
   if(p==="/api/v1/auth/device-accounts"&&method==="GET"){
     const auth=await v8Session(request,db,false);
@@ -908,7 +937,7 @@ async function handleV8(request,env,db,url,origin) {
   }
   if(p.startsWith("/api/v1/profiles/")&&method==="GET"){
     const username=decodeURIComponent(p.slice("/api/v1/profiles/".length));
-    const data=await v8ProfilePayload(db,username);
+    const data=await v8ProfilePayload(db,username) || await v8ArchivePlaceholder(db,username);
     return data?json({ok:true,...data},200,origin):json({error:"Profil tidak ditemukan."},404,origin);
   }
   if(p==="/api/v1/comments"&&method==="GET"){
