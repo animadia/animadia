@@ -2,7 +2,7 @@
 
 **Selected software license: MIT License.**
 
-The root \`LICENSE\` file is the authoritative license for Animadia software in this repository. The project is retaining MIT; it is not switching to Apache License 2.0 or Creative Commons.
+The root `LICENSE` file is the authoritative license for Animadia software in this repository. The project is retaining MIT; it is not switching to Apache License 2.0 or Creative Commons.
 
 ## Scope
 
