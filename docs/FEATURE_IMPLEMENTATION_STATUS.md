@@ -57,8 +57,8 @@
 | Populer berdasarkan jendela berjalan dua jam | Sudah ada di main | Endpoint runtime v7 menghitung pengunjung unik dalam dua jam terakhir. |
 | Saran pencarian dari kueri agregat | Sudah ada di main | Kueri pendek dan berulang dipakai sebagai saran; data sensitif/URL tidak dicatat sebagai saran. |
 | Terakhir Dilihat terpisah dari Populer | Sebagian | Pastikan riwayat perangkat/pengguna tidak disamakan dengan statistik populer. |
-| Snapshot rating IMDb dan Letterboxd beserta riwayat | Sebagian | Struktur penyimpanan ada; alur pengambilan dan penyegaran otomatis yang sah belum terverifikasi. |
-| Refresh eksternal sekitar lima jam | Belum dikerjakan / belum terverifikasi | Hanya boleh memakai API atau metode yang diizinkan penyedia. Jangan mengklaim otomatis aktif sebelum scheduler dan sumber datanya diuji. |
+| Snapshot rating IMDb dan Letterboxd beserta riwayat | Siap di PR #10 untuk input manual | Admin dapat menyimpan snapshot manual, URL sumber, jumlah suara, skala asli, nilai normalisasi /5, dan riwayat; halaman detail menampilkan snapshot eksternal terpisah dari rating AnimaSipar. |
+| Refresh eksternal sekitar lima jam | Terblokir / belum dikerjakan | Kolom interval disiapkan (5 jam), tetapi status tetap `not_configured`. Otomatisasi baru boleh diaktifkan setelah tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. |
 
 ## 5. Kalender dan tanggal
 
