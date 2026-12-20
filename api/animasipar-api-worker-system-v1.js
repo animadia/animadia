@@ -805,7 +805,7 @@ async function v8LoginFailure(db,identifierHash) {
 }
 async function v8ProfilePayload(db,username) {
   const key=String(username||"").replace(/^@/,"").toLowerCase();
-  const profile=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,p.biography,p.location,p.website,p.avatar_url,p.cover_url FROM v8_accounts a JOIN v8_profiles p ON p.account_id=a.account_id WHERE lower(a.username)=? AND a.account_status='active'")
+  const profile=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,p.biography,p.location,p.website,p.avatar_url,p.cover_url,p.profile_layout_json FROM v8_accounts a JOIN v8_profiles p ON p.account_id=a.account_id WHERE lower(a.username)=? AND a.account_status='active'")
     .bind(key).first();
   if(!profile) return null;
   const [links,posts]=await Promise.all([
@@ -813,6 +813,9 @@ async function v8ProfilePayload(db,username) {
     db.prepare("SELECT post_id,body,media_json,created_at FROM v8_profile_posts WHERE account_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.account_id).all()
   ]);
   const {account_id,...publicProfile}=profile;
+  let profileLayout={};try{profileLayout=JSON.parse(profile.profile_layout_json||"{}");}catch{}
+  publicProfile.profile_layout=profileLayout;
+  delete publicProfile.profile_layout_json;
   return {profile:publicProfile,links:links.results||[],posts:(posts.results||[]).map(p=>({...p,media:JSON.parse(p.media_json||"[]"),media_json:undefined}))};
 }
 async function v8ArchivePlaceholder(db,username) {
@@ -951,8 +954,24 @@ async function handleV8(request,env,db,url,origin) {
     if(body.website&&!website) return json({error:"Tautan website harus HTTPS."},400,origin);
     if(body.avatar_url&&!avatar) return json({error:"URL foto profil harus HTTPS."},400,origin);
     if(body.cover_url&&!cover) return json({error:"URL cover harus HTTPS."},400,origin);
-    await db.prepare("UPDATE v8_profiles SET display_name=?,biography=?,location=?,website=?,avatar_url=?,cover_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
-      .bind(displayName,bio,location,website,avatar,cover,id).run();
+    const layoutInput=body.profile_layout&&typeof body.profile_layout==="object"?body.profile_layout:{};
+    const sectionsInput=layoutInput.sections&&typeof layoutInput.sections==="object"?layoutInput.sections:{};
+    const profileLayout={
+      sections:{
+        about:sectionsInput.about!==false,
+        links:sectionsInput.links!==false,
+        posts:sectionsInput.posts!==false
+      },
+      customSections:Array.isArray(layoutInput.customSections)?layoutInput.customSections.slice(0,12).map((item,index)=>({
+        id:v8CleanText(item?.id,60)||"section-"+(index+1),
+        title:v8CleanText(item?.title,80),
+        body:v8CleanText(item?.body,5000),
+        display_order:index+1,
+        visible:item?.visible!==false
+      })).filter(item=>item.title&&item.body):[]
+    };
+    await db.prepare("UPDATE v8_profiles SET display_name=?,biography=?,location=?,website=?,avatar_url=?,cover_url=?,profile_layout_json=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
+      .bind(displayName,bio,location,website,avatar,cover,JSON.stringify(profileLayout),id).run();
     await db.prepare("UPDATE v8_accounts SET display_name=?,avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(displayName,avatar||null,id).run();
     for (const [assetRole,sourceUrl] of [["avatar",avatar],["cover",cover]]) {
       await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND asset_role=? AND source_url<>? AND archive_status='pending'")
