@@ -1,4 +1,4 @@
-# Animadia Repository and Production Migration Plan
+# AnimaSipar Repository and Production Migration Plan
 
 ## Phase 1 — Source recovery
 
@@ -9,7 +9,7 @@
 
 ## Phase 2 — Product rename and compatibility
 
-- Update visible product copy to Animadia.
+- Update visible product copy and titles to AnimaSipar.
 - Preserve old Worker hosts, API paths, D1 identifiers, storage prefixes, cookies, localStorage keys, and JS global names until compatibility is planned.
 - Audit every remaining former-name occurrence and label it product text or intentional compatibility identifier.
 - Do not rename Cloudflare resources or change API origins until production references and DNS/deployment flow are confirmed.
