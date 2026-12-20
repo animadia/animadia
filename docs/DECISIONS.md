@@ -1,11 +1,11 @@
-# Animadia Decision Log
+# AnimaSipar Decision Log
 
 This file preserves product decisions that must not disappear during code maintenance. Add dated entries when decisions change. Do not silently rewrite old decisions.
 
 ## Confirmed decisions
 
 ### D-001 — Product name
-The current product name is **Animadia**. The former name AnimaSia was already in use by an entity/project in Malaysia. Use Animadia in all new product-facing UI, documentation, repository labels, and new identifiers. Preserve old infrastructure and compatibility identifiers until a migration plan is tested.
+The current product name is **AnimaSipar**. It supersedes the former product name **AnimaSia** and the intermediate brand **Animadia**. Use AnimaSipar in all new visible titles, labels, website copy, Admin/Editor interfaces, documentation headings, and API system identity. Keep historical names only when describing former source packages or provenance. Preserve infrastructure and compatibility identifiers until a separate migration has been designed and verified.
 
 ### D-002 — Preserve the existing UI
 Do not rebuild or redesign the website from zero during maintenance. Preserve approved layouts, navigation, components, and revisions. Make focused fixes and additions. A redesign requires a separate explicit decision.
