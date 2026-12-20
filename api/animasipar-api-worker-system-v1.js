@@ -67,19 +67,19 @@ function videoReference(sourceUrl,provider){
   if(!validHttps(sourceUrl)) return {error:"Tautan video harus HTTPS yang valid."};
   let url;
   try{url=new URL(sourceUrl);}catch{return {error:"Tautan video tidak valid."};}
-  const host=url.hostname.toLowerCase().replace(/^www\\./,"");
+  const host=url.hostname.toLowerCase().replace(/^www\./,"");
   if(provider==="youtube"){
     let id="";
     if(host==="youtu.be") id=url.pathname.split("/").filter(Boolean)[0]||"";
     else if(host==="youtube.com"||host.endsWith(".youtube.com")){
-      id=url.searchParams.get("v")||url.pathname.match(/\\/(?:embed|shorts|live)\\/([^/]+)/)?.[1]||"";
+      id=url.searchParams.get("v")||url.pathname.match(/\/(?:embed|shorts|live)\/([^/]+)/)?.[1]||"";
     }
     if(!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return {error:"URL YouTube tidak dikenali."};
     return {provider:"youtube",external_video_id:id,embed_url:"https://www.youtube-nocookie.com/embed/"+id};
   }
   if(provider==="vimeo"){
     if(host!=="vimeo.com"&&!host.endsWith(".vimeo.com")) return {error:"Gunakan tautan Vimeo untuk provider Vimeo."};
-    const id=url.pathname.split("/").filter(Boolean).reverse().find(part=>/^\\d{5,14}$/.test(part))||"";
+    const id=url.pathname.split("/").filter(Boolean).reverse().find(part=>/^\d{5,14}$/.test(part))||"";
     if(!id) return {error:"ID video Vimeo tidak dikenali."};
     return {provider:"vimeo",external_video_id:id,embed_url:"https://player.vimeo.com/video/"+id};
   }
@@ -352,7 +352,7 @@ async function handleAdmin(request, env, db, url, origin) {
     const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
     return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
-  const documentMatch=url.pathname.match(/^\\/api\\/v1\\/admin\\/documents(?:\\/([^/]+)(\\/archive)?)?$/);
+  const documentMatch=url.pathname.match(/^\/api\/v1\/admin\/documents(?:\/([^/]+)(\/archive)?)?$/);
   if(documentMatch){
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=documentMatch[1]?decodeURIComponent(documentMatch[1]):null,archive=!!documentMatch[2];
@@ -414,7 +414,7 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({error:"Method not allowed"},405,origin);
   }
 
-  const videoMatch=url.pathname.match(/^\\/api\\/v1\\/admin\\/videos(?:\\/([^/]+)(\\/archive)?)?$/);
+  const videoMatch=url.pathname.match(/^\/api\/v1\/admin\/videos(?:\/([^/]+)(\/archive)?)?$/);
   if(videoMatch){
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
@@ -1774,7 +1774,7 @@ export default {
       const v7 = await handleV7(request,env,db,url,origin); if (v7) return v7;
       const v8 = await handleV8(request,env,db,url,origin); if (v8) return v8;
       if (url.pathname.startsWith("/api/v1/admin/")) return handleAdmin(request,env,db,url,origin);
-      const filmContentMatch=url.pathname.match(/^\\/api\\/v1\\/films\\/([^/]+)\\/content$/);
+      const filmContentMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/content$/);
       if(filmContentMatch&&request.method==="GET"){
         const filmId=decodeURIComponent(filmContentMatch[1]);
         try{await ensureDocumentationMetadata(db);}catch(error){return json({error:"Fitur dokumentasi/video belum siap. "+error.message,code:"documentation_schema_not_ready"},503,origin);}
