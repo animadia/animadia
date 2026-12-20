@@ -1,5 +1,5 @@
--- AnimaSia - Sistem v0
--- Jalankan sebelum AnimaSia_D1_Migration_v6.sql.
+-- AnimaSipar: pemeriksaan tabel dasar D1.
+-- Jalankan sebelum migrasi tambahan v6.
 -- Hasil setiap tabel dasar harus menunjukkan READY.
 WITH required(table_name) AS (
   VALUES ('films'),('people'),('organizations'),('film_credits'),('film_organizations'),
