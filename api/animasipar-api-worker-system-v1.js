@@ -821,8 +821,8 @@ async function v8ProfilePayload(db,username) {
 async function v8ArchivePlaceholder(db,username) {
   const key=String(username||"").replace(/^@/,"").toLowerCase();
   const specs=[
-    {table:"people",type:"creator",ids:["person_id","people_id","id"],names:["full_name","person_name","display_name","name"]},
-    {table:"organizations",type:"studio",ids:["organization_id","id"],names:["organization_name","name","display_name"]}
+    {table:"people",type:"creator",claimType:"person",ids:["person_id","people_id","id"],names:["full_name","person_name","display_name","name"]},
+    {table:"organizations",type:"studio",claimType:"organization",ids:["organization_id","id"],names:["organization_name","name","display_name"]}
   ];
   for(const spec of specs){
     try{
@@ -841,6 +841,11 @@ async function v8ArchivePlaceholder(db,username) {
         else if(row.entity_group==="community"){type="community";categoryLabel="Komunitas";}
         else if(row.entity_group==="education"){type="community";categoryLabel="Instansi / Pendidikan";}
         else continue;
+      }
+      const accepted=await db.prepare("SELECT a.username FROM v8_identity_claim_requests c JOIN v8_accounts a ON a.account_id=c.account_id WHERE c.entity_type=? AND c.entity_id=? AND c.request_status='approved' AND a.account_status='active' ORDER BY c.reviewed_at DESC LIMIT 1").bind(spec.claimType,String(row.entity_id)).first();
+      if(accepted?.username){
+        const claimed=await v8ProfilePayload(db,accepted.username);
+        if(claimed)return {...claimed,profile:{...claimed.profile,archive_username:key,is_claimed_archive:true}};
       }
       return {profile:{username:key,full_name:String(row.entity_name),display_name:String(row.entity_name),account_type:type,category_label:categoryLabel||"",organization_type:row.org_type||"",verification_status:"unclaimed",biography:"",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true},links:[],posts:[]};
     }catch{}
