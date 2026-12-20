@@ -276,9 +276,13 @@ async function loadReview(){
   return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject);
  }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
  $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
-  const detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
+  let detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
+  if(x.contribution_type==='organization_application'){
+   try{const data=JSON.parse(x.body||'{}');detail=['Jenis: '+(data.organization_type||x.section_key),'Tahun berdiri: '+(data.foundation_year||'—'),'Alamat: '+(data.address||'—'),'Kota: '+(data.city_or_base||'—'),'Website: '+(data.official_website||'—'),'Catatan: '+(data.notes||'—')].join('\n');}catch{}
+  }
+  const approveLabel=x.contribution_type==='organization_application'?'Setujui & buat profil':'Setujui';
   return reviewCard(x.title,detail,x.contribution_type+' · '+x.contributor_name+' · '+x.created_at,
-   reviewButton('Setujui','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="approved"')+
+   reviewButton(approveLabel,'data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="approved"')+
    reviewButton('Perlu info','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="needs_information"',true)+
    reviewButton('Tolak','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="rejected"',true));
  }).join(''):(failure(2)?'<div class="review-empty">'+escapeHtml(failure(2))+'</div>':'<div class="review-empty">Tidak ada kiriman baru.</div>');
