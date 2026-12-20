@@ -122,12 +122,20 @@ v7_sql = (ROOT / "database/migrations/0007_worker_v1_runtime_tables.sql").read_t
 v7_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v7_sql, re.I)
 if len(v7_tables) != 6:
     raise SystemExit(f"FAIL: expected 6 v7 runtime table declarations, found {len(v7_tables)}")
+v8_sql = (ROOT / "database/migrations/0008_accounts_profiles_contributions_media.sql").read_text(encoding="utf-8")
+v8_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v8_sql, re.I)
+if len(v8_tables) != 13:
+    raise SystemExit(f"FAIL: expected 13 v8 account/profile/media table declarations, found {len(v8_tables)}")
 with sqlite3.connect(":memory:") as db:
     db.executescript(v6_sql)
     db.executescript(v7_sql)
     table_count = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
     if table_count != 29:
         raise SystemExit(f"FAIL: expected 29 tables after v6+v7 local migration test, found {table_count}")
+    db.executescript(v8_sql)
+    table_count_v8 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if table_count_v8 != 42:
+        raise SystemExit(f"FAIL: expected 42 tables after additive v8 migration test, found {table_count_v8}")
 
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
@@ -181,6 +189,7 @@ print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" f
 print("PASS: v6 migration declares 23 tables")
 print("PASS: v7 Worker runtime migration declares 6 tables")
 print("PASS: v6 + v7 migration scripts execute locally in SQLite (29 total tables)")
+print("PASS: additive v8 account/profile/media migration executes locally in SQLite (42 total tables)")
 print("PASS: React reference uses exactly four canonical account types and maps legacy labels")
 print("PASS: AnimaSipar brand label in React reference")
 print("PASS: embedded static catalogue = 548 records")
