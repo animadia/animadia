@@ -542,9 +542,9 @@ function App() {
       if (full_name.length < 2) { setAuthNameMatch(false); return; }
       try {
         const data = await authRequest('/api/v1/auth/name-check', { method: 'POST', body: JSON.stringify({ full_name }) });
-        setAuthNameMatch(!!data.requires_claim_consent);
-        if(data.already_verified) setAuthMessage({type:'verified',text:'Akun telah terverifikasi. Silahkan Login.'});
-        else if(data.already_registered) setAuthMessage({type:'info',text:'Akun dengan nama ini sudah pernah dibuat. Silahkan Login.'});
+        setAuthNameMatch(!data.already_registered && !!data.requires_claim_consent);
+        if(data.already_verified) { setAuthMode('login'); setAuthMessage({type:'verified',text:'Akun telah terverifikasi. Silahkan Login.'}); }
+        else if(data.already_registered) { setAuthMode('login'); setAuthMessage({type:'info',text:'Akun sudah pernah dibuat. Silahkan Login.'}); }
         else if(data.requires_claim_consent) setAuthMessage({type:'info',text:'Nama sudah ada pada database arsip. Centang persetujuan untuk meminta izin klaim profil.'});
       } catch { setAuthNameMatch(false); }
     };
@@ -569,7 +569,7 @@ function App() {
         } else if (info.code === 'account_exists') {
           setAuthMode('login'); setAuthMessage({ type: 'info', text: info.message || 'Akun sudah tersedia. Silahkan Login.' });
         } else if (info.code === 'login_failed') {
-          setAuthMessage({ type: 'info', text: 'Akun belum ditemukan atau nama/password tidak cocok. Belum punya akun? Pilih Buat Akun.' });
+          setAuthMessage({ type: 'info', text: 'Akun belum terverifikasi atau belum memiliki password. Silahkan Buat Akun terlebih dahulu.' });
         } else {
           setAuthMessage({ type: 'error', text: error.message });
         }
