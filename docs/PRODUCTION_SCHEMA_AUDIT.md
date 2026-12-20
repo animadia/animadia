@@ -4,9 +4,14 @@
 
 ## Deployment target
 
-Cloudflare production resources are being aligned to AnimaSipar. The target names and migration sequence are documented in [Deployment Identity](DEPLOYMENT_IDENTITY.md).
+The public and API Workers have been renamed in place in the existing Cloudflare account:
 
-The website and API source have been updated to display the AnimaSipar identity. The Cloudflare resource rename and fresh public-URL smoke test remain pending.
+- Website: https://animasipar.augies270.workers.dev/
+- API: https://animasipar-api.augies270.workers.dev/
+
+The existing deployments, API secret, and D1 binding ID were preserved. A fresh source deployment after the repository cleanup is still required to apply the new API CORS origin and health-service label.
+
+The D1 resource itself has not been renamed or migrated. Its data and ID remain intact. A separately backed-up export/import is required before replacing its resource name. See [Deployment Identity](DEPLOYMENT_IDENTITY.md).
 
 ## Live D1 observations
 
