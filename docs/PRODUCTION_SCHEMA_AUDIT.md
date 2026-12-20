@@ -35,7 +35,7 @@ The production /api/v1/db-check endpoint previously reported a connected databas
 - search_query_events
 - comment_reactions
 
-The production /api/v1/system/status response observed before the latest successful build reported v6 as **partial: 6 of 23 required tables**, with 17 missing. The live endpoint must be re-queried after deployment before treating that count as the current status.
+The production /api/v1/system/status response observed before the latest successful build reported v6 as **partial: 6 of 23 required tables**, with 17 missing. The current repository-readiness change also adds a separate read-only `v7_runtime` readiness summary for the six runtime tables. Re-query the live endpoint after the new build to obtain the actual result; the code change does not create or migrate any tables.
 
 The database also contains names that may represent earlier versions or related concepts:
 
