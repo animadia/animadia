@@ -193,6 +193,16 @@ if '"documentation_submission"' not in worker_text or "document:'documentation_s
     raise SystemExit("FAIL: guest documentation submissions must be accepted by the API and public form")
 if 'contribution_type==="documentation_submission"' not in worker_text or "VALUES(?,?,?,?,?,'article','draft','needs_review'" not in worker_text:
     raise SystemExit("FAIL: approved guest documentation must become a non-public draft until rights and verification are completed")
+admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
+public_index = (ROOT / "website/index.html").read_text(encoding="utf-8")
+if 'data-kind="external-ratings"' not in admin_html or "'external-ratings':{title:" not in admin_html:
+    raise SystemExit("FAIL: Admin must expose external rating snapshot management")
+if "externalAdminMatch" not in worker_text or "external_film_rating_snapshots" not in worker_text:
+    raise SystemExit("FAIL: external rating snapshot API/history is missing")
+if "refresh_status='not_configured'" not in worker_text:
+    raise SystemExit("FAIL: manual external rating snapshots must not claim automatic refresh is configured")
+if "renderExternalRatings" not in public_index or "externalRatingsResponse" not in public_index:
+    raise SystemExit("FAIL: public film pages must show external rating snapshots")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
 if result.returncode:
     print(result.stderr)
