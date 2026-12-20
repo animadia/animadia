@@ -118,6 +118,17 @@ if result.returncode:
     print(result.stderr)
     raise SystemExit("FAIL: Worker JavaScript syntax check")
 
+# Verify the public-facing document titles use the current product name.
+title_expectations = {
+    "website/index.html": "<title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>",
+    "website/admin.html": "<title>Admin AnimaSipar - Sistem v1</title>",
+    "website/editor.html": "<title>Editor Website · AnimaSipar</title>",
+}
+for relative, expected_title in title_expectations.items():
+    page_text = (ROOT / relative).read_text(encoding="utf-8")
+    if expected_title not in page_text or "Animadia" in page_text:
+        raise SystemExit(f"FAIL: {relative} must use the AnimaSipar page title and contain no old visible brand")
+
 inline_counts = {}
 for relative in ("website/index.html", "website/admin.html", "website/editor.html"):
     inline_counts[relative] = check_inline_scripts(ROOT / relative)
@@ -125,6 +136,7 @@ for relative in ("website/index.html", "website/admin.html", "website/editor.htm
 print("PASS: MIT software license and licensing policy")
 print("PASS: API Worker reports AnimaSipar - Sistem v1")
 print("PASS: API system status reports v7 runtime table readiness")
+print("PASS: public website, Admin, and Editor titles use AnimaSipar")
 print("PASS: Worker JavaScript syntax")
 print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" for k, v in inline_counts.items()))
 print("PASS: v6 migration declares 23 tables")
