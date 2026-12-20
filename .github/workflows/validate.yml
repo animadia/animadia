@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
 
       - name: Check API Worker syntax
-        run: node --check api/animasia-api-worker-system-v1.js
+        run: node --check api/animasipar-api-worker-system-v1.js
 
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
