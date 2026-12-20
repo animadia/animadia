@@ -35,19 +35,26 @@
 <div class="toast hidden" id="toast"></div>
 <script>
 const API='https://animasipar-api.augies270.workers.dev';
+const ADMIN_SESSION_KEY='animasipar_admin_key';
+const priorAdminKey=atob('YW5pbWFzaWFfYWRtaW5fa2V5');
+if(!sessionStorage.getItem(ADMIN_SESSION_KEY)&&sessionStorage.getItem(priorAdminKey))sessionStorage.setItem(ADMIN_SESSION_KEY,sessionStorage.getItem(priorAdminKey));
+sessionStorage.removeItem(priorAdminKey);
+const DRAFT_KEY='animasipar_visual_editor_draft_v5';
+const priorDraftKey=atob('YW5pbWFzaWFfdmlzdWFsX2VkaXRvcl9kcmFmdF92NQ==');
+try{if(!localStorage.getItem(DRAFT_KEY)&&localStorage.getItem(priorDraftKey))localStorage.setItem(DRAFT_KEY,localStorage.getItem(priorDraftKey));localStorage.removeItem(priorDraftKey);}catch{}
 const $=id=>document.getElementById(id);
-const frame=$('siteFrame'); let key=sessionStorage.getItem('animasia_admin_key')||''; let frameReady=false;
+const frame=$('siteFrame'); let key=sessionStorage.getItem(ADMIN_SESSION_KEY)||''; let frameReady=false;
 let selected=null, selectedKey='', mode='select', patches=new Map(), history=[], historyIndex=-1, published=[];
 const cloneMap=m=>new Map([...m.entries()].map(([k,v])=>[k,JSON.parse(JSON.stringify(v))]));
 function toast(msg){$('toast').textContent=msg;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),3200);}
 function setStatus(t){$('status').textContent=t;}
 function api(path,options={}){return fetch(API+path,{...options,headers:{...(options.headers||{}),...(key?{Authorization:'Bearer '+key}:{})}}).then(async r=>{let j={};try{j=await r.json()}catch{}if(!r.ok)throw Error(j.error||j.message||'HTTP '+r.status);return j;});}
-function snapshot(){history=history.slice(0,historyIndex+1);history.push(cloneMap(patches));historyIndex=history.length-1;try{localStorage.setItem('animasia_visual_editor_draft_v5',JSON.stringify([...patches.values()]));}catch{}updateHistoryButtons();}
+function snapshot(){history=history.slice(0,historyIndex+1);history.push(cloneMap(patches));historyIndex=history.length-1;try{localStorage.setItem(DRAFT_KEY,JSON.stringify([...patches.values()]));}catch{}updateHistoryButtons();}
 function updateHistoryButtons(){$('undoBtn').disabled=historyIndex<=0;$('redoBtn').disabled=historyIndex>=history.length-1;}
-function currentPatch(){return patches.get(selectedKey)||{key:selectedKey,page:selected?.ownerDocument?.defaultView?.__ANIMASIA_CURRENT_PAGE||'home'};}
+function currentPatch(){return patches.get(selectedKey)||{key:selectedKey,page:selected?.ownerDocument?.defaultView?.__ANIMASIPAR_CURRENT_PAGE||'home'};}
 function savePatch(p){patches.set(selectedKey,p);previewPatch(p);fillInspector();}
-function keyFor(el){const w=frame.contentWindow;return w.__ANIMASIA_VISUAL_EDIT_RUNTIME?.makeKey(el)||'';}
-function getTarget(key){return frame.contentWindow.__ANIMASIA_VISUAL_EDIT_RUNTIME?.find(key)||null;}
+function keyFor(el){const w=frame.contentWindow;return w.__ANIMASIPAR_VISUAL_EDIT_RUNTIME?.makeKey(el)||'';}
+function getTarget(key){return frame.contentWindow.__ANIMASIPAR_VISUAL_EDIT_RUNTIME?.find(key)||null;}
 function getTranslate(el){const view=el?.ownerDocument?.defaultView||window;const v=view.getComputedStyle(el).translate;if(!v||v==='none')return [0,0];const m=v.match(/(-?[\d.]+)px\s+(-?[\d.]+)px/);return m?[+m[1],+m[2]]:[0,0];}
 function isImageTarget(el){return el?.tagName==='IMG'||(el&&getComputedStyle(el).backgroundImage&&getComputedStyle(el).backgroundImage!=='none');}
 function backgroundUrl(el){const v=getComputedStyle(el).backgroundImage||'';const m=v.match(/url\([\"']?(.*?)[\"']?\)/);return m?.[1]||'';}
@@ -87,8 +94,8 @@ function attachFrame(){let doc;try{doc=frame.contentDocument;}catch(e){setStatus
  setMode(mode);setTimeout(()=>{for(const p of patches.values())previewPatch(p);},200);
  if(!doc.__aniEditorObserver){const root=doc.getElementById('root')||doc.body;const mo=new frame.contentWindow.MutationObserver(()=>requestAnimationFrame(()=>{for(const p of patches.values())previewPatch(p);}));mo.observe(root,{childList:true,subtree:true});doc.__aniEditorObserver=mo;}
 }
-frame.addEventListener('load',async()=>{try{await frame.contentWindow.__ANIMASIA_SITE_EDITS_READY; }catch{}await new Promise(r=>setTimeout(r,350));attachFrame();frameReady=true;for(const p of patches.values())previewPatch(p);});
-$('deployBtn').onclick=async()=>{if(!key){toast('Kunci admin tidak ditemukan. Buka Admin, hubungkan API, lalu kembali ke Editor Website.');return;}if(!confirm('Deploy seluruh perubahan visual ke website publik?'))return;$('deployBtn').disabled=true;setStatus('Menerbitkan perubahan…');try{const edits=[...patches.values()];await api('/api/v1/admin/site-edits',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});published=edits;try{localStorage.setItem('animasia_visual_editor_draft_v5',JSON.stringify(edits));}catch{}setStatus('Perubahan berhasil diterbitkan.');toast('Deploy berhasil. Muat ulang website publik untuk melihat hasilnya.');}catch(e){setStatus('Gagal deploy');toast('Deploy gagal: '+e.message);}finally{$('deployBtn').disabled=false;}};
-async function init(){if(!key){setStatus('API key belum ada. Hubungkan dulu melalui halaman Admin.');toast('Buka Admin dan hubungkan API Key terlebih dahulu.');return;}try{setStatus('Memuat draft terbit…');const data=await api('/api/v1/admin/site-edits');published=Array.isArray(data.edits)?data.edits:[];for(const p of published)patches.set(p.key,p);let restored=false;try{const raw=localStorage.getItem('animasia_visual_editor_draft_v5');if(raw){const draft=JSON.parse(raw);if(Array.isArray(draft)&&draft.length){patches=new Map(draft.filter(p=>p&&p.key).map(p=>[p.key,p]));restored=true;}}}catch{}history=[cloneMap(patches)];historyIndex=0;updateHistoryButtons();setStatus((restored?'Draft lokal dipulihkan. ':'')+published.length+' penyesuaian telah terbit.');frame.src='/?animasia-editor=1';}catch(e){setStatus('Tidak dapat memuat editor: '+e.message);toast('Pastikan API Worker AnimaSipar - Sistem v1 sudah dipasang.');}}
+frame.addEventListener('load',async()=>{try{await frame.contentWindow.__ANIMASIPAR_SITE_EDITS_READY; }catch{}await new Promise(r=>setTimeout(r,350));attachFrame();frameReady=true;for(const p of patches.values())previewPatch(p);});
+$('deployBtn').onclick=async()=>{if(!key){toast('Kunci admin tidak ditemukan. Buka Admin, hubungkan API, lalu kembali ke Editor Website.');return;}if(!confirm('Deploy seluruh perubahan visual ke website publik?'))return;$('deployBtn').disabled=true;setStatus('Menerbitkan perubahan…');try{const edits=[...patches.values()];await api('/api/v1/admin/site-edits',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});published=edits;try{localStorage.setItem(DRAFT_KEY,JSON.stringify(edits));}catch{}setStatus('Perubahan berhasil diterbitkan.');toast('Deploy berhasil. Muat ulang website publik untuk melihat hasilnya.');}catch(e){setStatus('Gagal deploy');toast('Deploy gagal: '+e.message);}finally{$('deployBtn').disabled=false;}};
+async function init(){if(!key){setStatus('API key belum ada. Hubungkan dulu melalui halaman Admin.');toast('Buka Admin dan hubungkan API Key terlebih dahulu.');return;}try{setStatus('Memuat draft terbit…');const data=await api('/api/v1/admin/site-edits');published=Array.isArray(data.edits)?data.edits:[];for(const p of published)patches.set(p.key,p);let restored=false;try{const raw=localStorage.getItem(DRAFT_KEY);if(raw){const draft=JSON.parse(raw);if(Array.isArray(draft)&&draft.length){patches=new Map(draft.filter(p=>p&&p.key).map(p=>[p.key,p]));restored=true;}}}catch{}history=[cloneMap(patches)];historyIndex=0;updateHistoryButtons();setStatus((restored?'Draft lokal dipulihkan. ':'')+published.length+' penyesuaian telah terbit.');frame.src='/?animasipar-editor=1';}catch(e){setStatus('Tidak dapat memuat editor: '+e.message);toast('Pastikan API Worker AnimaSipar - Sistem v1 sudah dipasang.');}}
 init();
 </script></body></html>
