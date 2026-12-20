@@ -803,6 +803,13 @@ const V7_TABLES = [
   "v7_external_ratings", "v7_rating_summary", "v7_film_media"
 ];
 
+const V8_REQUIRED_TABLES = [
+  "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
+  "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
+  "v8_comments","v8_comment_reactions","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
+  "v8_organization_profile_links","v8_organization_profile_posts","v8_organization_memberships","v8_content_edit_permissions"
+];
+
 async function getSystemStatus(db) {
   const rows = await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
   const presentSet = new Set((rows.results || []).map(x => x.name));
@@ -830,6 +837,9 @@ async function getSystemStatus(db) {
   const runtimePresent = V7_TABLES.filter(name => presentSet.has(name));
   const runtimeMissing = V7_TABLES.filter(name => !presentSet.has(name));
   const runtimeStatus = runtimeMissing.length === 0 ? "ready" : (runtimePresent.length === 0 ? "pending" : "partial");
+  const accountPresent = V8_REQUIRED_TABLES.filter(name => presentSet.has(name));
+  const accountMissing = V8_REQUIRED_TABLES.filter(name => !presentSet.has(name));
+  const accountStatus = accountMissing.length === 0 ? "ready" : (accountPresent.length === 0 ? "pending" : "partial");
   const documentationColumns={
     documentation_entries:["source_url","source_title","author_credit","rights_status","license_name","permission_note"],
     documentation_media:["media_type","alt_text","creator_credit","rights_status","license_name","permission_note"],
@@ -850,6 +860,7 @@ async function getSystemStatus(db) {
     database: "connected",
     migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, missing_columns: missingColumns, tables: present },
     v7_runtime: { status: runtimeStatus, present: runtimePresent.length, required: V7_TABLES.length, missing: runtimeMissing, tables: runtimePresent },
+    migration_v8: { status: accountStatus, present: accountPresent.length, required: V8_REQUIRED_TABLES.length, missing: accountMissing, tables: accountPresent },
     migration_v10: { status: documentationStatus, present: documentationPresent, required: documentationRequired, missing: documentationMissing }
   };
 }
@@ -1074,12 +1085,6 @@ const V8_DDL = [
   "CREATE INDEX IF NOT EXISTS idx_v8_org_memberships_org_status ON v8_organization_memberships(organization_id,membership_status)",
   "CREATE TABLE IF NOT EXISTS v8_content_edit_permissions (permission_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('film','organization','person','festival')), entity_id TEXT NOT NULL, permission_level TEXT NOT NULL DEFAULT 'edit' CHECK(permission_level IN ('view','edit','manage')), is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)), expires_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,entity_type,entity_id))",
   "CREATE INDEX IF NOT EXISTS idx_v8_content_edit_permissions_user ON v8_content_edit_permissions(user_id,entity_type,entity_id,is_active,expires_at)"
-];
-const V8_REQUIRED_TABLES = [
-  "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
-  "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
-  "v8_comments","v8_comment_reactions","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
-  "v8_organization_profile_links","v8_organization_profile_posts","v8_organization_memberships","v8_content_edit_permissions"
 ];
 let v8Ready = false;
 async function ensureV8(db) {
