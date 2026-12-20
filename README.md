@@ -60,6 +60,6 @@ Read [AGENTS.md](AGENTS.md) for project-wide implementation rules and [CONTRIBUT
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
 - [Licensing policy](docs/LICENSING_POLICY.md)
-- [Deployment identity](docs/LEGACY_IDENTIFIER_MAP.md)
+- [Deployment identity](docs/DEPLOYMENT_IDENTITY.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)
