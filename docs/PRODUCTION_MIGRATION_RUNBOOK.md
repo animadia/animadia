@@ -2,40 +2,52 @@
 
 Pembaruan: 21 Desember 2026
 
-Dokumen ini adalah urutan operasional untuk menyelesaikan migrasi database produksi. **Belum ada migrasi dalam runbook ini yang dijalankan pada database produksi.** Semua hasil audit produksi yang menjadi dasar dokumen ini dikumpulkan dengan SELECT dan PRAGMA saja.
+Dokumen ini mencatat hasil migrasi produksi yang benar-benar dijalankan dan diverifikasi, serta urutan pemulihan bila migrasi perlu diulang pada lingkungan lain.
 
-## Target yang diaudit
+## Target produksi
 
-- D1: database produksi yang ID-nya tercantum di bawah.
-- Database ID: `f57550ac-a369-4c0e-9ff5-4c1a602f380c`
-- Hasil inventaris: 46 tabel aplikasi (48 tabel jika dua tabel internal SQLite dihitung).
-- Migrasi v6: 6 dari 23 tabel target sudah tersedia.
-- Tabel dokumentasi `documentation_entries` dan `documentation_media` belum tersedia.
-- Beberapa tabel dengan nama target sudah ada dari generasi skema sebelumnya dan memiliki nama kolom berbeda. Jangan menghapus atau menggantinya.
+- D1 database ID: `f57550ac-a369-4c0e-9ff5-4c1a602f380c`
+- Time Travel: aktif, retensi 7 hari.
+- Bookmark sebelum preflight/migrasi: `000000aa-00000000-00005147-505463f1aa59ff9c654cd2e0c9232044`
+- R2: belum diaktifkan dan belum ada bucket pada saat audit.
 
-## Urutan yang wajib dipertahankan
+## Hasil migrasi produksi 21 Desember 2026
 
-1. **Siapkan pemulihan.** Ambil dan verifikasi backup / Time Travel restore point D1 sebelum menjalankan SQL. Pastikan restore point dapat dipilih pada database yang benar.
-2. **Jalankan preflight satu kali.** Hanya pada D1 ID di atas dan hanya sebelum migrasi 0006: `database/migrations/LIVE_D1_PREPARE_0006.sql`. Script ini menambahkan kolom kompatibilitas ke tiga tabel lama (`film_view_events`, `film_popularity_windows`, `search_query_events`) dan menyalin nilai dari kolom legacy. Script ini tidak idempotent karena memakai `ALTER TABLE ADD COLUMN`; jangan jalankan ulang setelah berhasil.
-3. **Jalankan migrasi 0006** (`database/migrations/0006_legacy_v6.sql`). Tabel yang belum ada akan dibuat; tabel lama dengan nama yang sama dipertahankan dan diperiksa kolomnya.
-4. **Jalankan 0007, 0008, dan 0009** sesuai urutan nomor file.
-5. **Jalankan 0010** terakhir. Migrasi ini membuat tabel dokumentasi dasar bila belum ada, kemudian menambahkan metadata dokumentasi dan video.
-6. **Verifikasi setelah tiap tahap.** Gunakan `sqlite_master`, `PRAGMA table_info`, `PRAGMA foreign_key_check`, jumlah baris tabel penting, dan endpoint status Worker. Jangan melanjutkan tahap berikutnya jika ada error atau data count berubah tidak semestinya.
-7. **Deploy Worker** hanya setelah semua migrasi lulus dan endpoint status menyatakan v6, v7, v8, serta metadata dokumentasi siap.
+| Tahap | Hasil | Catatan |
+|---|---|---|
+| Preflight kompatibilitas | Berhasil | 13 statement; kolom kompatibilitas ditambahkan pada `film_view_events`, `film_popularity_windows`, `search_query_events`. Ketiga tabel berisi 0 baris sebelum/sesudah. |
+| 0006 legacy v6 | Berhasil | 23/23 tabel target tersedia; 17 tabel aplikasi baru dibuat; total tabel aplikasi 46 menjadi 63. |
+| 0007 runtime v7 | Berhasil | 6/6 tabel v7 tersedia. Semuanya sudah ada sebelum migrasi ini, sehingga `CREATE IF NOT EXISTS` tidak membuat duplikat. |
+| 0008 akun/profil/kontribusi | Berhasil | 13 tabel v8 dibuat. |
+| 0009 hak akses/organisasi/reaksi | Berhasil | 6 tabel v8/v9 dibuat. |
+| 0010 dokumentasi/video | Berhasil | 16 kolom metadata dan 2 indeks dibuat/terverifikasi; jumlah baris tiga tabel tetap 0. |
+
+Hasil akhir setelah 0009/0010: 84 tabel total (82 tabel aplikasi + 2 tabel sistem). Seluruh 4 tabel inti `films`, `organizations`, `app_users`, `people` tetap tersedia. Tidak ada tabel lama yang dihapus. Tidak ada deploy Worker yang dilakukan oleh rangkaian migrasi ini.
+
+## Urutan migrasi untuk lingkungan lain
+
+Untuk lingkungan staging/baru, jangan gunakan preflight produksi khusus. Audit skema terlebih dahulu dan terapkan migrasi standar sesuai urutan:
+
+1. Verifikasi backup/restore point yang dapat dipulihkan.
+2. Pada database produksi target yang diaudit saja, `LIVE_D1_PREPARE_0006.sql` sudah dijalankan satu kali. **Jangan jalankan ulang** dan jangan terapkan file ini pada database baru/lingkungan lain.
+3. Terapkan `0006_legacy_v6.sql`.
+4. Terapkan `0007_worker_v1_runtime_tables.sql`.
+5. Terapkan `0008_accounts_profiles_contributions_media.sql`.
+6. Terapkan `0009_account_access_control.sql`.
+7. Terapkan `0010_documentation_video_metadata.sql`.
+8. Verifikasi dengan `sqlite_master`, `PRAGMA table_info`, `PRAGMA foreign_key_check`, jumlah baris tabel penting, dan endpoint `/api/v1/system/status`.
 
 ## Perhatian terhadap tabel lama
 
-Ditemukan nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, `organization_members`, `film_external_ratings`, dan `v7_external_ratings`. Migrasi baru menggunakan tabel lain seperti `user_sessions`, `trusted_device_accounts`, `organization_memberships`, dan `external_film_ratings`. Tabel lama tidak dihapus. Pemindahan atau penggabungan akun, izin, dan rating tidak boleh dilakukan dengan menyalin data secara buta; perlu pemetaan identitas dan aturan konflik yang disetujui.
+Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, `organization_members`, `organization_memberships`, `film_external_ratings`, `external_film_ratings`, `profile_access_grants`, `user_sessions`, dan `trusted_device_accounts` tetap dipertahankan. Tabel legacy tidak otomatis dipindahkan atau digabung ke tabel v8. Jangan menyalin akun, sesi, izin, atau rating secara buta; perlu pemetaan identitas dan aturan konflik yang disetujui.
 
 ## Status fitur eksternal
 
-- R2 bucket dan binding Worker `MEDIA` belum terkonfigurasi pada audit terakhir. Upload langsung serta arsip biner otomatis tidak boleh dianggap aktif sebelum bucket dibuat, binding dipasang, dan uji upload/download lulus.
-- Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai ada API/feed/mitra yang mengizinkan akses, kredensial, dan scheduler yang sah. Input snapshot manual bukan refresh otomatis.
-- YouTube/Vimeo harus tetap sebagai embed/tautan sumber; jangan mengunduh video pihak ketiga.
+- R2 belum diaktifkan dan belum ada bucket. Upload file lokal dan arsip biner otomatis belum aktif karena binding Worker `MEDIA` belum dipasang.
+- Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. Snapshot manual bukan refresh otomatis.
+- YouTube/Vimeo tetap berupa embed/tautan sumber; jangan mengunduh video pihak ketiga.
+- CI GitHub Actions run #101 lulus pada branch PR #10. Kode PR belum digabung dan belum dideploy ke Worker produksi.
 
-## Aturan keselamatan
+## Status deployment dan penyelesaian
 
-- Jangan pernah menjalankan script preflight pada database baru, database lain, atau setelah kolomnya sudah ditambahkan.
-- Jangan menjalankan migrasi saat backup belum tersedia.
-- Jangan deploy fitur akun baru saat endpoint v8 masih melaporkan skema belum siap.
-- Jangan menandai proyek SIAP sampai uji end-to-end produksi berhasil untuk empat tipe akun, izin studio/komunitas, komentar dan reaksi, kontribusi, review Admin, dokumentasi/video, kalender, serta alur media.
+Migrasi database selesai, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Tahap selanjutnya: review dan merge PR #10, deploy API Worker serta website, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
