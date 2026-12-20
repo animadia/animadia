@@ -36,6 +36,8 @@
     <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Media film / logo</h3><div id="reviewMedia" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
   </div>
   <p class="note">Admin hanya melihat metadata akun. Password dan hash kredensial tidak disediakan oleh API ini.</p>
 </div>
@@ -251,14 +253,16 @@ async function reviewAction(path,payload,success){
  catch(e){status('Gagal memproses review: '+e.message,'bad');}
 }
 async function loadReview(){
- ['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
+ ['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia','reviewMemberships','reviewPermissions'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
  const jobs=await Promise.allSettled([
   request('/api/v1/admin/accounts?status=pending'),
   request('/api/v1/admin/accounts?status=unverified'),
   request('/api/v1/admin/contributions?status=pending'),
   request('/api/v1/admin/comments'),
   request('/api/v1/admin/media'),
-  request('/api/v1/admin/profile-media')
+  request('/api/v1/admin/profile-media'),
+  request('/api/v1/admin/memberships?status=pending'),
+  request('/api/v1/admin/permission-requests?status=pending')
  ]);
  const val=i=>jobs[i].status==='fulfilled'?unwrap(jobs[i].value):[];
  const failure=i=>jobs[i].status==='rejected'?jobs[i].reason.message:'';
@@ -301,7 +305,32 @@ async function loadReview(){
   const license=select?select.value:'unverified';
   reviewAction('/api/v1/admin/media/'+encodeURIComponent(b.dataset.reviewMedia),{approval_status:b.dataset.approval,license_status:b.dataset.approval==='approved'?license:(license==='unverified'?'rejected':license)},'Status hak media diperbarui.');
  });
- $('reviewPanel').querySelectorAll('[data-review-profile-media]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/profile-media/'+encodeURIComponent(b.dataset.reviewProfileMedia),{rights_status:b.dataset.rights},'Status hak foto profil diperbarui.'));
+ $('reviewMemberships').innerHTML=val(6).length?val(6).map(x=>reviewCard(
+  x.full_name+' (@'+(x.username||'akun lama')+')',
+  x.organization_name,
+  x.account_type+' · '+x.member_role+' · '+x.created_at,
+  reviewButton('Setujui sebagai anggota','data-review-membership="'+escapeHtml(x.membership_id)+'" data-role="member"')+
+  reviewButton('Jadikan editor','data-review-membership="'+escapeHtml(x.membership_id)+'" data-role="editor"')+
+  reviewButton('Tolak','data-review-membership="'+escapeHtml(x.membership_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(6)?'<div class="review-empty">'+escapeHtml(failure(6))+'</div>':'<div class="review-empty">Tidak ada permintaan keanggotaan.</div>');
+ $('reviewPermissions').innerHTML=val(7).length?val(7).map(x=>reviewCard(
+  x.full_name+' (@'+x.username+')',
+  x.entity_type+' · '+x.entity_id+' · '+x.requester_note,
+  x.account_type+' · '+x.permission_level+' · '+x.created_at,
+  reviewButton('Setujui izin','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="approved"')+
+  reviewButton('Perlu info','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="needs_information"',true)+
+  reviewButton('Tolak','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(7)?'<div class="review-empty">'+escapeHtml(failure(7))+'</div>':'<div class="review-empty">Tidak ada permintaan izin edit.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-membership]').forEach(b=>b.onclick=()=>reviewAction(
+  '/api/v1/admin/memberships/'+encodeURIComponent(b.dataset.reviewMembership),
+  {membership_status:b.dataset.status||'active',member_role:b.dataset.role||'member'},
+  b.dataset.status==='rejected'?'Permintaan anggota ditolak.':'Keanggotaan organisasi disetujui.'
+ ));
+ $('reviewPanel').querySelectorAll('[data-review-permission]').forEach(b=>b.onclick=()=>reviewAction(
+  '/api/v1/admin/permission-requests/'+encodeURIComponent(b.dataset.reviewPermission),
+  {request_status:b.dataset.status},
+  'Permintaan izin edit diproses.'
+ ));
 }
 $('refreshReview').onclick=loadReview;
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
