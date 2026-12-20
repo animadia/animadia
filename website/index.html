@@ -197,7 +197,7 @@ function App() {
     const [sysDark, setSysDark] = useState(window.matchMedia('(prefers-color-scheme: dark)').matches);
     const effTheme = theme === 'system' ? (sysDark ? 'dark' : 'light') : theme;
     useEffect(() => { const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = e => setSysDark(e.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
-    const [page, setPage] = useState('home'), [query, setQuery] = useState('');
+    const [page, setPage] = useState(() => new URLSearchParams(window.location.search).has('profile') ? 'profile' : 'home'), [query, setQuery] = useState('');
     window.__ANIMASIPAR_CURRENT_PAGE = page;
     const [filmCategory, setFilmCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
@@ -400,6 +400,8 @@ function App() {
           setAuthNameMatch(true); setAuthMessage({ type: 'info', text: 'Nama ini sudah tercatat di arsip. Centang persetujuan untuk mengirim permintaan klaim profil.' });
         } else if (info.code === 'account_exists') {
           setAuthMode('login'); setAuthMessage({ type: 'info', text: info.message || 'Akun sudah tersedia. Silahkan Login.' });
+        } else if (info.code === 'login_failed') {
+          setAuthMessage({ type: 'info', text: 'Akun belum ditemukan atau nama/password tidak cocok. Belum punya akun? Pilih Buat Akun.' });
         } else {
           setAuthMessage({ type: 'error', text: error.message });
         }
@@ -421,6 +423,10 @@ function App() {
       catch(error) { setProfileView({ error:error.message }); }
       window.scrollTo({top:0,behavior:'smooth'});
     };
+    useEffect(() => {
+      const key=new URLSearchParams(window.location.search).get('profile');
+      if(key) openProfile(key);
+    }, []);
     const saveProfile = async e => {
       e.preventDefault(); const fields=new FormData(e.currentTarget);
       const providers=['website','instagram','x','facebook','letterboxd','imdb','linkedin'];
@@ -684,7 +690,62 @@ function App() {
                     React.createElement("b", null, "Riwayat masih kosong."),
                     React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
-            page === 'about' && React.createElement(React.Fragment, null,
+            
+page === 'profile' && React.createElement(React.Fragment, null,
+                profileView?.loading ? React.createElement("div", { className: "empty-state" }, "Memuat profil…") :
+                profileView?.error ? React.createElement("div", { className: "empty-state" }, profileView.error, React.createElement("button", { className: "action", onClick: () => go('home') }, "Kembali")) :
+                profileView?.profile ? React.createElement("section", { className: "profile-page", "data-ani-scope": "profile-" + profileView.profile.username },
+                    React.createElement("div", { className: "profile-cover", style: profileView.profile.cover_url ? { backgroundImage: "url(" + profileView.profile.cover_url + ")" } : {} }),
+                    React.createElement("div", { className: "profile-page-head" },
+                        profileView.profile.avatar_url ? React.createElement("img", { className: "profile-page-avatar", src: profileView.profile.avatar_url, alt: "Foto profil " + profileView.profile.display_name }) : React.createElement("div", { className: "profile-page-avatar avatar-placeholder" }, initials(profileView.profile.display_name || profileView.profile.full_name)),
+                        React.createElement("div", { className: "profile-page-identity" },
+                            React.createElement("div", { className: "eyebrow ink" }, accountTypeLabel(profileView.profile.account_type)),
+                            React.createElement("h1", null, profileView.profile.display_name || profileView.profile.full_name),
+                            React.createElement("span", null, "@" + profileView.profile.username),
+                            profileView.profile.verification_status === 'verified' && React.createElement("span", { className: "verified-pill" }, "✓ Terverifikasi")),
+                        authUser && authUser.username === profileView.profile.username && React.createElement("button", { className: "action", onClick: () => setProfileEditMode(!profileEditMode) }, profileEditMode ? "Tutup editor" : "Edit Profile")),
+                    profileView.profile.is_placeholder && React.createElement("div", { className: "placeholder-notice" },
+                        React.createElement("b", null, "Profil arsip belum diklaim"),
+                        React.createElement("p", null, "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
+                        React.createElement("button", { className: "action", onClick: () => { setAuthMode('signup'); setAuthNameMatch(true); setModal('account'); } }, "Klaim profil / Buat Akun")),
+                    profileEditMode && authUser && authUser.username === profileView.profile.username && React.createElement("form", { className: "profile-edit-form", onSubmit: saveProfile },
+                        React.createElement("h2", null, "Edit Profile"),
+                        React.createElement("div", { className: "profile-edit-grid" },
+                            React.createElement("label", null, "Nama tampilan", React.createElement("input", { className: "field", name: "display_name", defaultValue: profileView.profile.display_name || '' })),
+                            React.createElement("label", null, "Lokasi", React.createElement("input", { className: "field", name: "location", defaultValue: profileView.profile.location || '' })),
+                            React.createElement("label", null, "Website", React.createElement("input", { className: "field", name: "website", type: "url", defaultValue: profileView.profile.website || '' })),
+                            React.createElement("label", null, "URL Foto Profil", React.createElement("input", { className: "field", name: "avatar_url", type: "url", defaultValue: profileView.profile.avatar_url || '' })),
+                            React.createElement("label", null, "URL Cover", React.createElement("input", { className: "field", name: "cover_url", type: "url", defaultValue: profileView.profile.cover_url || '' }))),
+                        React.createElement("label", null, "Bio / Deskripsi", React.createElement("textarea", { className: "field", name: "biography", rows: 4, defaultValue: profileView.profile.biography || '' })),
+                        React.createElement("h3", null, "Tautan sosial"),
+                        React.createElement("div", { className: "profile-edit-grid" },
+                            ['website','instagram','x','facebook','letterboxd','imdb','linkedin'].map(provider => React.createElement("label", { key: provider }, provider === 'x' ? "X" : provider[0].toUpperCase() + provider.slice(1),
+                                React.createElement("input", { className: "field", type: "url", name: "link_" + provider, defaultValue: profileView.links?.find(link=>link.provider===provider)?.url || (provider==='website'?profileView.profile.website||'':'') }))),
+                        React.createElement("button", { className: "action" }, "Simpan perubahan"),
+                        profileNotice && React.createElement("p", { className: "auth-message info" }, profileNotice)),
+                    React.createElement("section", { className: "profile-bio" },
+                        React.createElement("h2", null, "Tentang"),
+                        React.createElement("p", null, profileView.profile.biography || "Belum ada deskripsi profil."),
+                        profileView.profile.location && React.createElement("span", null, "⌖ " + profileView.profile.location)),
+                    React.createElement("section", { className: "profile-social" },
+                        React.createElement("h2", null, "Tautan"),
+                        (profileView.links || []).length ? profileView.links.map(link=>React.createElement("a",{key:link.provider,href:link.url,target:"_blank",rel:"noreferrer"},link.provider==="x"?"X":link.provider[0].toUpperCase()+link.provider.slice(1)+" ↗")) : React.createElement("p",{className:"muted"},"Belum ada tautan sosial.")),
+                    authUser && authUser.username === profileView.profile.username && React.createElement("form", { className: "profile-post-form", onSubmit: submitProfilePost },
+                        React.createElement("h2", null, "Buat Postingan"),
+                        React.createElement("textarea", { className: "field", name: "body", rows: 3, placeholder: "Bagikan proses, karya, kabar produksi, atau pembaruan…" }),
+                        React.createElement("input", { className: "field", type: "url", name: "media_url", placeholder: "Tautan gambar / video (opsional)" }),
+                        React.createElement("input", { className: "field", name: "media_alt", placeholder: "Keterangan media (opsional)" }),
+                        React.createElement("button", { className: "action" }, "Terbitkan postingan")),
+                    React.createElement("section", { className: "profile-posts" },
+                        React.createElement("h2", null, "Postingan"),
+                        (profileView.posts || []).length ? profileView.posts.map(post=>React.createElement("article",{className:"profile-post",key:post.post_id},
+                            React.createElement("small",null,new Date(post.created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})),
+                            post.body && React.createElement("p",null,post.body),
+                            (post.media||[]).map(media=>React.createElement("a",{key:media.url,href:media.url,target:"_blank",rel:"noreferrer"},
+                                /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(media.url) ? React.createElement("img",{src:media.url,alt:media.alt||"Media postingan"}) : "Buka media ↗")))) :
+                            React.createElement("div",{className:"section-empty compact-empty"},"Belum ada postingan."))) :
+                React.createElement("div", { className: "empty-state" }, "Profil belum tersedia.")),
+page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
                     React.createElement("div", { className: "hero-copy" },
                         React.createElement("div", { className: "eyebrow" }, "TENTANG ANIMASIPAR"),
@@ -967,8 +1028,8 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                 React.createElement("label", { className: "fieldlabel" }, "Password"),
                 React.createElement("input", { className: "field", name: "password", type: "password", required: true, minLength: 10, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
                 React.createElement("div", { className: "auth-actions" },
-                    React.createElement("button", { type: "button", className: "action secondary-action", onClick: () => { setAuthMode(authMode === 'signup' ? 'login' : 'signup'); setAuthMessage(null); setAuthNameMatch(false); } }, "Buat Akun"),
-                    React.createElement("button", { className: "action", disabled: authBusy }, authBusy ? "Memproses..." : "Login" )),
+                    React.createElement("button", { type: authMode === 'signup' ? "submit" : "button", className: "action secondary-action", onClick: () => { if(authMode === 'login'){setAuthMode('signup');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, "Buat Akun"),
+                    React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, authBusy ? "Memproses..." : "Login")),
                 authMessage && React.createElement("div", { className: "auth-message " + (authMessage.type || "info") },
                     authMessage.text,
                     authMessage.type === "verified" && React.createElement("button", { type: "button", onClick: () => { setAuthMode('login'); setAuthMessage(null); } }, "Login")),
