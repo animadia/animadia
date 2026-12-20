@@ -107,7 +107,7 @@ if "**Selected software license: MIT License.**" not in policy_text:
     raise SystemExit("FAIL: licensing policy must identify MIT as the selected software license")
 
 # Worker syntax and system identity.
-worker = ROOT / "api/animasia-api-worker-system-v1.js"
+worker = ROOT / "api/animasipar-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
