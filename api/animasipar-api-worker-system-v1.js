@@ -758,6 +758,8 @@ const V8_DDL = [
   "CREATE TABLE IF NOT EXISTS v8_comments (comment_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, parent_id TEXT, account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, display_name TEXT NOT NULL, body TEXT NOT NULL, moderation_status TEXT NOT NULL DEFAULT 'pending' CHECK(moderation_status IN ('published','pending','hidden','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
   "CREATE INDEX IF NOT EXISTS idx_v8_comments_film ON v8_comments(film_id,moderation_status,created_at)",
   "CREATE INDEX IF NOT EXISTS idx_v8_comments_parent ON v8_comments(parent_id)",
+  "CREATE TABLE IF NOT EXISTS v8_comment_reactions (reaction_id TEXT PRIMARY KEY, comment_id TEXT NOT NULL REFERENCES v8_comments(comment_id) ON DELETE CASCADE, actor_key TEXT NOT NULL, account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, reaction_type TEXT NOT NULL CHECK(reaction_type IN ('like','dislike')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(comment_id,actor_key))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_comment_reactions_comment ON v8_comment_reactions(comment_id,reaction_type)",
   "CREATE TABLE IF NOT EXISTS v8_contributions (contribution_id TEXT PRIMARY KEY, contribution_type TEXT NOT NULL CHECK(contribution_type IN ('data_report','profile_correction','festival_info','festival_schedule','festival_update','film_information','organization_application','other')), entity_type TEXT NOT NULL DEFAULT '', entity_id TEXT NOT NULL DEFAULT '', section_key TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', event_date TEXT, source_url TEXT, contributor_name TEXT NOT NULL DEFAULT 'Anonim', account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, review_status TEXT NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','approved','rejected','needs_information')), reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
   "CREATE INDEX IF NOT EXISTS idx_v8_contributions_queue ON v8_contributions(review_status,created_at)",
   "CREATE TABLE IF NOT EXISTS v8_profile_media (media_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), asset_role TEXT NOT NULL CHECK(asset_role IN ('avatar','cover')), source_url TEXT NOT NULL, public_url TEXT NOT NULL, storage_key TEXT NOT NULL DEFAULT '', rights_status TEXT NOT NULL DEFAULT 'unverified' CHECK(rights_status IN ('unverified','approved','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account_id,asset_role,source_url))",
@@ -780,7 +782,7 @@ const V8_DDL = [
 const V8_REQUIRED_TABLES = [
   "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
   "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
-  "v8_comments","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
+  "v8_comments","v8_comment_reactions","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
   "v8_organization_profile_links","v8_organization_profile_posts","v8_organization_memberships","v8_content_edit_permissions"
 ];
 let v8Ready = false;
@@ -987,7 +989,7 @@ async function v8ArchivePlaceholder(db,username) {
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
   const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p.startsWith("/api/v1/profiles/")||
-    p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/contributions"||
+    p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/comment-reactions"||p==="/api/v1/contributions"||
     p==="/api/v1/account/access"||p==="/api/v1/organization-memberships"||p.startsWith("/api/v1/organization-memberships/")||p==="/api/v1/permission-requests";
   if(!isV8) return null;
   try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
@@ -1275,6 +1277,36 @@ async function handleV8(request,env,db,url,origin) {
       await v8OrganizationProfilePayload(db,username,auth?.session?.account_id||null) ||
       await v8ArchivePlaceholder(db,username);
     return data?json({ok:true,...data},200,origin):json({error:"Profil tidak ditemukan."},404,origin);
+  }
+  if(p==="/api/v1/comment-reactions"&&method==="GET"){
+    const filmId=v8CleanText(url.searchParams.get("film_id"),120);
+    if(!filmId) return json({error:"film_id wajib diisi."},400,origin);
+    const vh=await visitorHash(env,url.searchParams.get("vid")||"");
+    const auth=await v8Session(request,db,false);
+    const actorKey=auth?"account:"+auth.session.account_id:(vh?"visitor:"+vh:"");
+    const rows=await db.prepare("SELECT r.comment_id, COALESCE(SUM(CASE WHEN r.reaction_type='like' THEN 1 ELSE 0 END),0) AS like_count, COALESCE(SUM(CASE WHEN r.reaction_type='dislike' THEN 1 ELSE 0 END),0) AS dislike_count, MAX(CASE WHEN r.actor_key=? THEN r.reaction_type END) AS my_reaction FROM v8_comment_reactions r JOIN v8_comments c ON c.comment_id=r.comment_id WHERE c.film_id=? AND c.moderation_status='published' GROUP BY r.comment_id").bind(actorKey,filmId).all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
+  if(p==="/api/v1/comment-reactions"&&method==="POST"){
+    const commentId=v8CleanText(body.comment_id,100), reaction=String(body.reaction_type||"");
+    const vh=await visitorHash(env,body.vid);
+    if(!commentId||!vh||!["like","dislike"].includes(reaction)) return json({error:"Komentar, pengenal pengunjung, atau jenis reaksi tidak valid."},400,origin);
+    const auth=await v8Session(request,db,true);
+    if(!auth){
+      const sessionWithoutCsrf=await v8Session(request,db,false);
+      if(sessionWithoutCsrf) return json({error:"Token keamanan tidak valid. Muat ulang halaman sebelum memberi reaksi."},403,origin);
+    }
+    const actorKey=auth?"account:"+auth.session.account_id:"visitor:"+vh;
+    const comment=await db.prepare("SELECT comment_id FROM v8_comments WHERE comment_id=? AND moderation_status='published'").bind(commentId).first();
+    if(!comment) return json({error:"Komentar tidak ditemukan atau belum dipublikasikan."},404,origin);
+    const existing=await db.prepare("SELECT reaction_type FROM v8_comment_reactions WHERE comment_id=? AND actor_key=?").bind(commentId,actorKey).first();
+    if(existing?.reaction_type===reaction){
+      await db.prepare("DELETE FROM v8_comment_reactions WHERE comment_id=? AND actor_key=?").bind(commentId,actorKey).run();
+    }else{
+      await db.prepare("INSERT INTO v8_comment_reactions(reaction_id,comment_id,actor_key,account_id,visitor_hash,reaction_type) VALUES(?,?,?,?,?,?) ON CONFLICT(comment_id,actor_key) DO UPDATE SET reaction_type=excluded.reaction_type,account_id=excluded.account_id,visitor_hash=excluded.visitor_hash,updated_at=CURRENT_TIMESTAMP").bind("react_"+crypto.randomUUID().replace(/-/g,""),commentId,actorKey,auth?.session.account_id||null,vh,reaction).run();
+    }
+    const summary=await db.prepare("SELECT COALESCE(SUM(CASE WHEN reaction_type='like' THEN 1 ELSE 0 END),0) AS like_count, COALESCE(SUM(CASE WHEN reaction_type='dislike' THEN 1 ELSE 0 END),0) AS dislike_count, MAX(CASE WHEN actor_key=? THEN reaction_type END) AS my_reaction FROM v8_comment_reactions WHERE comment_id=?").bind(actorKey,commentId).first();
+    return json({ok:true,comment_id:commentId,summary},200,origin);
   }
   if(p==="/api/v1/comments"&&method==="GET"){
     const filmId=v8CleanText(url.searchParams.get("film_id"),120);
