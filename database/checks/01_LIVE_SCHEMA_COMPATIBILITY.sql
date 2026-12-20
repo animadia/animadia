@@ -1,4 +1,4 @@
--- Animadia: read-only live schema compatibility inspection.
+-- AnimaSipar: read-only live schema compatibility inspection.
 -- Run this as ONE statement in the D1 Console.
 -- This returns table definitions only; it does not read or modify user records.
 -- Do NOT run migration 0006 until these definitions have been reviewed.
