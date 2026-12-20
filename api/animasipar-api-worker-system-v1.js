@@ -469,6 +469,66 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({error:"Method not allowed"},405,origin);
   }
 
+  const externalAdminMatch=url.pathname.match(/^\/api\/v1\/admin\/external-ratings(?:\/([^/]+)(\/archive)?)?$/);
+  if(externalAdminMatch){
+    const blocked=await requireV6(db,origin);if(blocked)return blocked;
+    const id=externalAdminMatch[1]?decodeURIComponent(externalAdminMatch[1]):null;
+    const archive=!!externalAdminMatch[2];
+    if(request.method==="GET"&&!id){
+      const rows=await db.prepare(\`SELECT r.*,f.title AS film_title,
+        (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at,
+        (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
+        (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
+        FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
+        ORDER BY f.title,r.provider LIMIT 500\`).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object") return json({error:"JSON body tidak valid."},400,origin);
+      const current=id?await db.prepare("SELECT * FROM external_film_ratings WHERE source_rating_id=?").bind(id).first():null;
+      if(id&&!current) return json({error:"Snapshot rating tidak ditemukan."},404,origin);
+      const filmId=String(body.film_id??current?.film_id??"").trim();
+      const provider=String(body.provider??current?.provider??"");
+      const allowedProviders=["imdb","letterboxd","official_site","other"];
+      if(!filmId||!allowedProviders.includes(provider)) return json({error:"Film dan penyedia rating wajib dipilih."},400,origin);
+      const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(filmId).first();
+      if(!film) return json({error:"Film tidak ditemukan."},404,origin);
+      const ratingScale=Number(body.rating_scale_max??current?.rating_scale_max??(provider==="imdb"?10:5));
+      const average=Number(body.average_rating??current?.average_rating);
+      const voteCountRaw=body.vote_count??current?.vote_count??null;
+      const voteCount=voteCountRaw===null||voteCountRaw===""?null:Number(voteCountRaw);
+      if(!Number.isFinite(ratingScale)||ratingScale<=0||ratingScale>100||!Number.isFinite(average)||average<0||average>ratingScale) return json({error:"Rating dan skala rating tidak valid."},400,origin);
+      if(voteCount!==null&&(!Number.isInteger(voteCount)||voteCount<0||voteCount>1000000000)) return json({error:"Jumlah suara harus bilangan bulat non-negatif."},400,origin);
+      const externalUrl=String(body.external_url??current?.external_url??"").trim();
+      if(externalUrl&&!validHttps(externalUrl)) return json({error:"URL sumber eksternal harus HTTPS."},400,origin);
+      const accessStatus=String(body.access_permission_status??current?.access_permission_status??"manual_only");
+      if(!["approved","application_pending","not_available","manual_only","unknown"].includes(accessStatus)) return json({error:"Status izin akses tidak valid."},400,origin);
+      const externalTitleId=String(body.external_title_id??current?.external_title_id??"").trim().slice(0,180)||null;
+      const note=String(body.collection_note||"Catatan dimasukkan manual oleh Admin.").slice(0,1000);
+      const normalized=Math.round((average/ratingScale)*5*1000)/1000;
+      const ratingId=current?.source_rating_id||"ext_"+crypto.randomUUID().replace(/-/g,"");
+      const duplicate=await db.prepare("SELECT source_rating_id FROM external_film_ratings WHERE film_id=? AND provider=? AND source_rating_id<>?").bind(filmId,provider,ratingId).first();
+      if(duplicate) return json({error:"Film tersebut sudah memiliki entri untuk penyedia rating ini. Edit entri yang sudah ada."},409,origin);
+      if(current){
+        await db.prepare("UPDATE external_film_ratings SET film_id=?,provider=?,external_title_id=?,external_url=?,average_rating=?,rating_scale_max=?,normalized_rating_5=?,vote_count=?,collection_method='manual_entry',access_permission_status=?,collected_at=CURRENT_TIMESTAMP,refresh_interval_hours=5,next_refresh_at=NULL,refresh_status='not_configured',refresh_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE source_rating_id=?")
+          .bind(filmId,provider,externalTitleId,externalUrl||null,average,ratingScale,normalized,voteCount,accessStatus,ratingId).run();
+      }else{
+        await db.prepare("INSERT INTO external_film_ratings(source_rating_id,film_id,provider,external_title_id,external_url,average_rating,rating_scale_max,normalized_rating_5,vote_count,collection_method,access_permission_status,collected_at,refresh_interval_hours,next_refresh_at,refresh_status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,'manual_entry',?,CURRENT_TIMESTAMP,5,NULL,'not_configured',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+          .bind(ratingId,filmId,provider,externalTitleId,externalUrl||null,average,ratingScale,normalized,voteCount,accessStatus).run();
+      }
+      const saved=await db.prepare("SELECT source_rating_id FROM external_film_ratings WHERE film_id=? AND provider=?").bind(filmId,provider).first();
+      await db.prepare("INSERT INTO external_film_rating_snapshots(snapshot_id,source_rating_id,average_rating,rating_scale_max,normalized_rating_5,vote_count,captured_at,collection_note) VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP,?)")
+        .bind("extsnap_"+crypto.randomUUID().replace(/-/g,""),saved.source_rating_id,average,ratingScale,normalized,voteCount,note).run();
+      return json({ok:true,id:saved.source_rating_id,source_rating_id:saved.source_rating_id,normalized_rating_5:normalized,refresh_status:"not_configured",message:"Snapshot manual tersimpan. Refresh otomatis belum diaktifkan."},current?200:201,origin);
+    }
+    if(request.method==="POST"&&id&&archive){
+      const result=await db.prepare("UPDATE external_film_ratings SET refresh_status='paused',next_refresh_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE source_rating_id=?").bind(id).run();
+      return result.meta?.changes?json({ok:true,paused:true},200,origin):json({error:"Entri rating tidak ditemukan."},404,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
+
   if (url.pathname === "/api/v1/admin/profile-media" && request.method === "GET") {
     try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     const rows=await db.prepare("SELECT media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status,created_at FROM v8_profile_media ORDER BY created_at DESC LIMIT 300").all();
@@ -1897,7 +1957,12 @@ export default {
           r.collected_at,r.refresh_interval_hours,r.next_refresh_at,r.refresh_status,
           (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at
           FROM external_film_ratings r WHERE r.film_id=? ORDER BY r.provider`).bind(filmId).all();
-        return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
+        const enriched=[];
+        for(const row of (rows.results||[])){
+          const history=await db.prepare("SELECT snapshot_id,average_rating,rating_scale_max,normalized_rating_5,vote_count,captured_at,collection_note FROM external_film_rating_snapshots WHERE source_rating_id=? ORDER BY captured_at DESC LIMIT 5").bind(row.source_rating_id).all();
+          enriched.push({...row,history:history.results||[]});
+        }
+        return json({ok:true,film_id:filmId,count:enriched.length,results:enriched},200,origin);
       }
       const docsMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/documentation$/);
       if (docsMatch) {
