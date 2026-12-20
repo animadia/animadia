@@ -25,3 +25,28 @@ CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_queue
 CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique
   ON v8_permission_requests(account_id,entity_type,entity_id)
   WHERE request_status='pending';
+
+
+CREATE TABLE IF NOT EXISTS v8_organization_profile_links (
+  organization_id TEXT NOT NULL REFERENCES organizations(organization_id),
+  provider TEXT NOT NULL CHECK(provider IN ('website','instagram','x','facebook','letterboxd','imdb','linkedin')),
+  url TEXT NOT NULL,
+  display_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY(organization_id,provider)
+);
+
+CREATE TABLE IF NOT EXISTS v8_organization_profile_posts (
+  post_id TEXT PRIMARY KEY,
+  organization_id TEXT NOT NULL REFERENCES organizations(organization_id),
+  created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id),
+  body TEXT NOT NULL DEFAULT '',
+  media_json TEXT NOT NULL DEFAULT '[]',
+  visibility TEXT NOT NULL DEFAULT 'public' CHECK(visibility IN ('public','draft','hidden')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_v8_org_profile_posts_public
+  ON v8_organization_profile_posts(organization_id,visibility,created_at DESC);
