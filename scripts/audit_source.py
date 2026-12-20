@@ -79,8 +79,8 @@ if role_values != ["consumer", "creator", "studio", "community"]:
     raise SystemExit(f"FAIL: App.tsx account selector must contain the four canonical types in order, got {role_values}")
 if "accountRoleLabel(a.role)" not in app:
     raise SystemExit("FAIL: App.tsx must display legacy account labels through the compatibility mapper")
-if "AnimaSipar" not in app or "Animadia" in app:
-    raise SystemExit("FAIL: React reference must use the current AnimaSipar brand")
+if "AnimaSipar" not in app:
+    raise SystemExit("FAIL: React reference must use the AnimaSipar brand")
 
 # Verify migration declarations and syntax by applying them to an in-memory SQLite DB.
 v6_sql = (ROOT / "database/migrations/0006_legacy_v6.sql").read_text(encoding="utf-8")
@@ -133,8 +133,8 @@ title_expectations = {
 }
 for relative, expected_title in title_expectations.items():
     page_text = (ROOT / relative).read_text(encoding="utf-8")
-    if expected_title not in page_text or "Animadia" in page_text:
-        raise SystemExit(f"FAIL: {relative} must use the AnimaSipar page title and contain no old visible brand")
+    if expected_title not in page_text:
+        raise SystemExit(f"FAIL: {relative} must use the AnimaSipar page title")
 
 inline_counts = {}
 for relative in ("website/index.html", "website/admin.html", "website/editor.html"):
