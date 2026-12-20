@@ -1,4 +1,4 @@
-name: Validate Animadia
+name: Validate AnimaSipar
 
 on:
   push:
