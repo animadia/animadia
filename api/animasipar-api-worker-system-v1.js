@@ -737,12 +737,27 @@ async function getSystemStatus(db) {
   const runtimePresent = V7_TABLES.filter(name => presentSet.has(name));
   const runtimeMissing = V7_TABLES.filter(name => !presentSet.has(name));
   const runtimeStatus = runtimeMissing.length === 0 ? "ready" : (runtimePresent.length === 0 ? "pending" : "partial");
+  const documentationColumns={
+    documentation_entries:["source_url","source_title","author_credit","rights_status","license_name","permission_note"],
+    documentation_media:["media_type","alt_text","creator_credit","rights_status","license_name","permission_note"],
+    film_video_embeds:["source_title","creator_credit","license_name","permission_note"]
+  };
+  const documentationMissing=[];
+  for(const [table,columns] of Object.entries(documentationColumns)){
+    const info=(await db.prepare("PRAGMA table_info("+table+")").all()).results||[];
+    const names=new Set(info.map(row=>row.name));
+    for(const column of columns) if(!names.has(column)) documentationMissing.push(table+"."+column);
+  }
+  const documentationRequired=Object.values(documentationColumns).reduce((total,columns)=>total+columns.length,0);
+  const documentationPresent=documentationRequired-documentationMissing.length;
+  const documentationStatus=documentationMissing.length===0?"ready":(documentationPresent===0?"pending":"partial");
   return {
     system: "AnimaSipar - Sistem v1",
     api_version: "system-v1.0.0",
     database: "connected",
     migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, tables: present },
-    v7_runtime: { status: runtimeStatus, present: runtimePresent.length, required: V7_TABLES.length, missing: runtimeMissing, tables: runtimePresent }
+    v7_runtime: { status: runtimeStatus, present: runtimePresent.length, required: V7_TABLES.length, missing: runtimeMissing, tables: runtimePresent },
+    migration_v10: { status: documentationStatus, present: documentationPresent, required: documentationRequired, missing: documentationMissing }
   };
 }
 
