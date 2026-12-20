@@ -539,8 +539,13 @@ function App() {
     const authCheckName = async value => {
       const full_name = String(value || '').trim();
       if (full_name.length < 2) { setAuthNameMatch(false); return; }
-      try { const data = await authRequest('/api/v1/auth/name-check', { method: 'POST', body: JSON.stringify({ full_name }) }); setAuthNameMatch(!!data.requires_claim_consent); }
-      catch { setAuthNameMatch(false); }
+      try {
+        const data = await authRequest('/api/v1/auth/name-check', { method: 'POST', body: JSON.stringify({ full_name }) });
+        setAuthNameMatch(!!data.requires_claim_consent);
+        if(data.already_verified) setAuthMessage({type:'verified',text:'Akun telah terverifikasi. Silahkan Login.'});
+        else if(data.already_registered) setAuthMessage({type:'info',text:'Akun dengan nama ini sudah pernah dibuat. Silahkan Login.'});
+        else if(data.requires_claim_consent) setAuthMessage({type:'info',text:'Nama sudah ada pada database arsip. Centang persetujuan untuk meminta izin klaim profil.'});
+      } catch { setAuthNameMatch(false); }
     };
     const submitAuthForm = async e => {
       e.preventDefault(); if (authBusy) return;
@@ -642,7 +647,7 @@ function App() {
                     React.createElement("input", { value: query, onChange: e => { setQuery(e.target.value); if (page !== 'films')
                             setPage('films'); }, placeholder: "Cari judul, kreator, studio...", "aria-label": "Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if (e.key === 'Enter' && query.trim().length > 1) post('/api/v1/track/search', { q: query }); } }), showSugg && suggList.length > 0 && React.createElement("div", { className: "suggest" }, suggList.map(t => React.createElement("button", { key: t, type: "button", onMouseDown: e => e.preventDefault(), onClick: () => { setQuery(t); setPage('films'); setShowSugg(false); post('/api/v1/track/search', { q: t }); } }, "\u2315 " + t)))),
                 React.createElement("button", { className: "iconbtn theme-toggle", title: "Mode terang / gelap", onClick: () => setTheme(effTheme === 'light' ? 'dark' : 'light') }, effTheme === 'light' ? '☾' : '☀'),
-                React.createElement("button", { className: "userbtn account-trigger", onClick: () => { setAuthMessage(null); setAccountAddMode(false); setModal(authUser ? 'account-menu' : 'account'); } },
+                React.createElement("button", { className: "userbtn account-trigger", onClick: () => { setAuthMessage(null); setAccountAddMode(false); if(!authUser) setAuthMode('signup'); setModal(authUser ? 'account-menu' : 'account'); } },
                     authUser?.avatar_url ? React.createElement("img", { src: authUser.avatar_url, alt: "Profil" }) : authUser ? React.createElement("span", { className: "account-trigger-avatar" }, initials(authUser.display_name || authUser.full_name)) : React.createElement("span", { className: "anonymous-avatar" }, "♙"),
                     authUser ? React.createElement("span", null, authUser.display_name || authUser.full_name) : React.createElement("span", null, "Signup")))),
         React.createElement("main", { className: "wrap" },
