@@ -1,3 +1,4 @@
+import { argon2id, argon2Verify } from "hash-wasm";
 const SITE_ORIGIN = "https://animasipar.augies270.workers.dev";
 const API_ORIGIN = "https://animasipar-api.augies270.workers.dev";
 
@@ -32,7 +33,8 @@ function corsHeaders(origin) {
   if (origin === SITE_ORIGIN) {
     h.set("Access-Control-Allow-Origin", origin);
     h.set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,OPTIONS");
-    h.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
+    h.set("Access-Control-Allow-Headers", "Content-Type,Authorization,X-Device-ID,X-CSRF-Token");
+    h.set("Access-Control-Allow-Credentials", "true");
     h.set("Access-Control-Max-Age", "86400");
   }
   return h;
@@ -577,6 +579,329 @@ async function saveV7Film(db, filmId, body) {
   await recomputeRatings(db, key);
 }
 
+
+/* ===== v8 account, profile, comment and contribution runtime ===== */
+const V8_DDL = [
+  "CREATE TABLE IF NOT EXISTS v8_accounts (account_id TEXT PRIMARY KEY, account_type TEXT NOT NULL CHECK(account_type IN ('consumer','creator','studio','community')), full_name TEXT NOT NULL, username TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, account_status TEXT NOT NULL DEFAULT 'active' CHECK(account_status IN ('active','suspended','closed')), verification_status TEXT NOT NULL DEFAULT 'unverified' CHECK(verification_status IN ('unverified','pending','verified','rejected')), avatar_url TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_accounts_name ON v8_accounts(lower(full_name))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_accounts_verification ON v8_accounts(verification_status,created_at)",
+  "CREATE TABLE IF NOT EXISTS v8_account_credentials (account_id TEXT PRIMARY KEY REFERENCES v8_accounts(account_id), password_hash TEXT NOT NULL, hash_algorithm TEXT NOT NULL DEFAULT 'argon2id' CHECK(hash_algorithm='argon2id'), password_changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS v8_profiles (account_id TEXT PRIMARY KEY REFERENCES v8_accounts(account_id), username TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, biography TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '', website TEXT NOT NULL DEFAULT '', avatar_url TEXT, cover_url TEXT, profile_layout_json TEXT NOT NULL DEFAULT '{}', updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS v8_profile_links (account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), provider TEXT NOT NULL CHECK(provider IN ('website','instagram','x','facebook','letterboxd','imdb','linkedin')), url TEXT NOT NULL, display_order INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(account_id,provider))",
+  "CREATE TABLE IF NOT EXISTS v8_profile_posts (post_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), body TEXT NOT NULL DEFAULT '', media_json TEXT NOT NULL DEFAULT '[]', visibility TEXT NOT NULL DEFAULT 'public' CHECK(visibility IN ('public','unlisted','private')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_profile_posts_account ON v8_profile_posts(account_id,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS v8_sessions (session_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), token_hash TEXT NOT NULL UNIQUE, device_hash TEXT NOT NULL, csrf_hash TEXT NOT NULL, expires_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_sessions_account ON v8_sessions(account_id,expires_at,revoked_at)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_sessions_device ON v8_sessions(device_hash,expires_at)",
+  "CREATE TABLE IF NOT EXISTS v8_device_accounts (device_hash TEXT NOT NULL, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), display_order INTEGER NOT NULL CHECK(display_order BETWEEN 1 AND 5), last_authenticated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, expires_at TEXT NOT NULL, PRIMARY KEY(device_hash,account_id), UNIQUE(device_hash,display_order))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_device_accounts_expiry ON v8_device_accounts(device_hash,expires_at)",
+  "CREATE TABLE IF NOT EXISTS v8_identity_claim_requests (claim_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('person','organization')), entity_id TEXT NOT NULL, requested_name TEXT NOT NULL, request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','more_information')), requester_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT, reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_identity_claim_status ON v8_identity_claim_requests(request_status,created_at)",
+  "CREATE TABLE IF NOT EXISTS v8_login_attempts (identifier_hash TEXT PRIMARY KEY, failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE TABLE IF NOT EXISTS v8_comments (comment_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, parent_id TEXT, account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, display_name TEXT NOT NULL, body TEXT NOT NULL, moderation_status TEXT NOT NULL DEFAULT 'published' CHECK(moderation_status IN ('published','pending','hidden','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_comments_film ON v8_comments(film_id,moderation_status,created_at)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_comments_parent ON v8_comments(parent_id)",
+  "CREATE TABLE IF NOT EXISTS v8_contributions (contribution_id TEXT PRIMARY KEY, contribution_type TEXT NOT NULL CHECK(contribution_type IN ('data_report','profile_correction','festival_info','festival_schedule','festival_update','film_information','other')), entity_type TEXT NOT NULL DEFAULT '', entity_id TEXT NOT NULL DEFAULT '', title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '', event_date TEXT, source_url TEXT, contributor_name TEXT NOT NULL DEFAULT 'Anonim', account_id TEXT REFERENCES v8_accounts(account_id), visitor_hash TEXT NOT NULL, review_status TEXT NOT NULL DEFAULT 'pending' CHECK(review_status IN ('pending','approved','rejected','needs_information')), reviewer_note TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_contributions_queue ON v8_contributions(review_status,created_at)",
+  "CREATE TABLE IF NOT EXISTS v8_profile_media (media_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), asset_role TEXT NOT NULL CHECK(asset_role IN ('avatar','cover')), source_url TEXT NOT NULL, public_url TEXT NOT NULL, storage_key TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account_id,asset_role,source_url))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_profile_media_archive ON v8_profile_media(archive_status,created_at)"
+];
+let v8Ready = false;
+async function ensureV8(db) {
+  if (v8Ready) return;
+  await db.batch(V8_DDL.map(sql => db.prepare(sql)));
+  v8Ready = true;
+}
+const V8_COOKIE = "__Host-animasipar_session";
+const V8_LINKS = new Set(["website","instagram","x","facebook","letterboxd","imdb","linkedin"]);
+const V8_TYPES = new Set(["consumer","creator","studio","community"]);
+const v8Json = (data,status,origin,cookie) => {
+  const h = corsHeaders(origin);
+  if (cookie) h.append("Set-Cookie",cookie);
+  return new Response(JSON.stringify(data),{status,headers:h});
+};
+const v8Cookie = token => V8_COOKIE+"="+(token||"")+"; Path=/; Max-Age="+(token?2592000:0)+"; HttpOnly; Secure; SameSite=None; Partitioned";
+const v8Random = () => {
+  const bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
+  return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
+};
+async function v8Hash(value) {
+  const d = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value||"")));
+  return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function v8CookieValue(request,name) {
+  const raw=request.headers.get("Cookie")||"";
+  for(const part of raw.split(";")){const p=part.trim();if(p.startsWith(name+"="))return p.slice(name.length+1);}
+  return "";
+}
+function v8DeviceId(request,body) {
+  return String(request.headers.get("X-Device-ID")||body?.device_id||"").trim();
+}
+function v8Slug(value) {
+  const base=String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
+  return base.length>=3?base:"user-"+(base||"baru");
+}
+function v8CleanText(value,max=1000) {
+  return String(value??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g," ").trim().slice(0,max);
+}
+function v8SafeUrl(value) {
+  try { const u=new URL(String(value||"")); return u.protocol==="https:" && u.hostname.length>0 && String(value).length<=2048 ? u.toString() : ""; }
+  catch { return ""; }
+}
+async function v8ArchiveIdentity(db,fullName) {
+  const specs=[
+    {table:"people",type:"person",ids:["person_id","people_id","id"],names:["full_name","person_name","display_name","name"]},
+    {table:"organizations",type:"organization",ids:["organization_id","id"],names:["organization_name","name","display_name"]}
+  ];
+  for(const spec of specs){
+    try{
+      const columns=(await db.prepare("PRAGMA table_info("+spec.table+")").all()).results||[];
+      const names=new Set(columns.map(x=>x.name));
+      const id=spec.ids.find(x=>names.has(x)), name=spec.names.find(x=>names.has(x));
+      if(!id||!name) continue;
+      const row=await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name FROM "+spec.table+" WHERE lower(trim("+name+"))=lower(trim(?)) LIMIT 1").bind(fullName).first();
+      if(row?.entity_id) return {entity_type:spec.type,entity_id:String(row.entity_id),name:String(row.entity_name||fullName)};
+    }catch{}
+  }
+  return null;
+}
+async function v8PublicAccount(db,accountId) {
+  return await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url,p.cover_url,p.biography,p.location,p.website FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE a.account_id=?")
+    .bind(accountId).first();
+}
+async function v8IssueSession(db,accountId,deviceId) {
+  if(deviceId.length<16||deviceId.length>160) throw new Error("Perangkat tidak dikenali. Muat ulang halaman dan coba kembali.");
+  const deviceHash=await v8Hash(deviceId);
+  const existing=await db.prepare("SELECT display_order FROM v8_device_accounts WHERE device_hash=? AND account_id=?").bind(deviceHash,accountId).first();
+  const count=await db.prepare("SELECT COUNT(*) AS n FROM v8_device_accounts WHERE device_hash=? AND expires_at>CURRENT_TIMESTAMP").bind(deviceHash).first();
+  if(!existing && Number(count?.n||0)>=5) throw new Error("Batas lima akun pada perangkat ini sudah tercapai.");
+  const order=existing?.display_order || (Number(count?.n||0)+1);
+  await db.prepare("INSERT INTO v8_device_accounts(device_hash,account_id,display_order,last_authenticated_at,expires_at) VALUES(?,?,?,CURRENT_TIMESTAMP,datetime('now','+90 days')) ON CONFLICT(device_hash,account_id) DO UPDATE SET last_authenticated_at=CURRENT_TIMESTAMP,expires_at=datetime('now','+90 days')")
+    .bind(deviceHash,accountId,order).run();
+  const token=v8Random(), csrf=v8Random();
+  await db.prepare("INSERT INTO v8_sessions(session_id,account_id,token_hash,device_hash,csrf_hash,expires_at,last_used_at) VALUES(?,?,?,?,?,datetime('now','+30 days'),CURRENT_TIMESTAMP)")
+    .bind("sess_"+crypto.randomUUID().replace(/-/g,""),accountId,await v8Hash(token),deviceHash,await v8Hash(csrf)).run();
+  return {token,csrf,deviceHash};
+}
+async function v8Session(request,db,requireCsrf=false) {
+  const token=v8CookieValue(request,V8_COOKIE), deviceId=v8DeviceId(request);
+  if(!token||deviceId.length<16) return null;
+  const tokenHash=await v8Hash(token), deviceHash=await v8Hash(deviceId);
+  const row=await db.prepare("SELECT s.session_id,s.account_id,s.device_hash,s.csrf_hash,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url,p.cover_url,p.biography,p.location,p.website FROM v8_sessions s JOIN v8_accounts a ON a.account_id=s.account_id LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE s.token_hash=? AND s.device_hash=? AND s.revoked_at IS NULL AND s.expires_at>CURRENT_TIMESTAMP AND a.account_status='active'")
+    .bind(tokenHash,deviceHash).first();
+  if(!row) return null;
+  if(requireCsrf){
+    const supplied=request.headers.get("X-CSRF-Token")||"";
+    if(!supplied || await v8Hash(supplied)!==row.csrf_hash) return null;
+  }
+  await db.prepare("UPDATE v8_sessions SET last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(row.session_id).run();
+  return {session:row,deviceHash};
+}
+async function v8DeviceAccounts(db,deviceHash) {
+  const r=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url,d.display_order FROM v8_device_accounts d JOIN v8_accounts a ON a.account_id=d.account_id LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE d.device_hash=? AND d.expires_at>CURRENT_TIMESTAMP AND a.account_status='active' ORDER BY d.display_order LIMIT 5")
+    .bind(deviceHash).all();
+  return r.results||[];
+}
+async function v8UniqueUsername(db,requested,fullName) {
+  const base=v8Slug(requested||fullName);
+  let candidate=base, n=2;
+  while(await db.prepare("SELECT account_id FROM v8_accounts WHERE username=? LIMIT 1").bind(candidate).first()){
+    if(requested) throw new Error("Username sudah digunakan. Pilih username lain.");
+    candidate=(base.slice(0,26)+"-"+n++).slice(0,30);
+  }
+  return candidate;
+}
+async function v8LoginFailure(db,identifierHash) {
+  await db.prepare("INSERT INTO v8_login_attempts(identifier_hash,failed_attempts,locked_until,updated_at) VALUES(?,1,NULL,CURRENT_TIMESTAMP) ON CONFLICT(identifier_hash) DO UPDATE SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts+1>=5 THEN datetime('now','+15 minutes') ELSE locked_until END,updated_at=CURRENT_TIMESTAMP")
+    .bind(identifierHash).run();
+}
+async function v8ProfilePayload(db,username) {
+  const key=String(username||"").replace(/^@/,"").toLowerCase();
+  const profile=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,p.biography,p.location,p.website,p.avatar_url,p.cover_url FROM v8_accounts a JOIN v8_profiles p ON p.account_id=a.account_id WHERE lower(a.username)=? AND a.account_status='active'")
+    .bind(key).first();
+  if(!profile) return null;
+  const [links,posts]=await Promise.all([
+    db.prepare("SELECT provider,url,display_order FROM v8_profile_links WHERE account_id=? ORDER BY display_order,provider").bind(profile.account_id).all(),
+    db.prepare("SELECT post_id,body,media_json,created_at FROM v8_profile_posts WHERE account_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.account_id).all()
+  ]);
+  return {profile,links:links.results||[],posts:(posts.results||[]).map(p=>({...p,media:JSON.parse(p.media_json||"[]"),media_json:undefined}))};
+}
+async function handleV8(request,env,db,url,origin) {
+  const p=url.pathname, method=request.method;
+  const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p.startsWith("/api/v1/profiles/")||
+    p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/contributions";
+  if(!isV8) return null;
+  await ensureV8(db);
+  const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
+  if(p==="/api/v1/auth/name-check"&&method==="POST"){
+    const fullName=v8CleanText(body.full_name,120);
+    if(fullName.length<2) return json({error:"Nama lengkap belum valid."},400,origin);
+    const account=await db.prepare("SELECT account_id,username,verification_status FROM v8_accounts WHERE lower(full_name)=lower(?) LIMIT 1").bind(fullName).first();
+    const archive=await v8ArchiveIdentity(db,fullName);
+    return json({ok:true,already_registered:!!account,already_verified:account?.verification_status==="verified",
+      archive_match:!!archive,requires_claim_consent:!!archive,username:account?.username||v8Slug(body.username||fullName)},200,origin);
+  }
+  if(p==="/api/v1/auth/signup"&&method==="POST"){
+    const fullName=v8CleanText(body.full_name,120), role=String(body.account_type||"");
+    const password=String(body.password||""), nickname=v8CleanText(body.username,40);
+    const deviceId=v8DeviceId(request,body);
+    if(fullName.length<2) return json({error:"Nama lengkap minimal dua karakter."},400,origin);
+    if(!V8_TYPES.has(role)) return json({error:"Jenis akun tidak valid."},400,origin);
+    if(password.length<10||password.length>128) return json({error:"Password harus terdiri dari 10 sampai 128 karakter."},400,origin);
+    const existing=await db.prepare("SELECT account_id,username,verification_status FROM v8_accounts WHERE lower(full_name)=lower(?) OR lower(username)=lower(?) LIMIT 1").bind(fullName,nickname.replace(/^@/,"").toLowerCase()).first();
+    if(existing?.verification_status==="verified") return json({ok:false,code:"already_verified",message:"Akun telah terverifikasi, silahkan Login.",username:existing.username},409,origin);
+    if(existing) return json({ok:false,code:"account_exists",message:"Akun dengan nama atau username tersebut sudah ada. Silakan Login atau hubungi admin.",username:existing.username},409,origin);
+    const archive=await v8ArchiveIdentity(db,fullName);
+    if(archive && body.existing_identity_consent!==true) return json({ok:false,code:"existing_identity_requires_consent",message:"Nama ini sudah tercatat pada arsip. Centang persetujuan untuk meminta izin klaim profil.",archive_match:true},409,origin);
+    if(deviceId.length<16) return json({error:"Pengenal perangkat tidak tersedia. Muat ulang halaman."},400,origin);
+    const deviceHash=await v8Hash(deviceId);
+    const n=await db.prepare("SELECT COUNT(*) AS n FROM v8_device_accounts WHERE device_hash=? AND expires_at>CURRENT_TIMESTAMP").bind(deviceHash).first();
+    if(Number(n?.n||0)>=5) return json({error:"Batas lima akun pada perangkat ini sudah tercapai."},409,origin);
+    let username;
+    try{username=await v8UniqueUsername(db,nickname,fullName);}catch(e){return json({error:e.message},409,origin);}
+    const passwordHash=await argon2id({password,salt:v8Random(),parallelism:1,iterations:3,memorySize:19456,hashLength:32,outputType:"encoded"});
+    const accountId="usr_"+crypto.randomUUID().replace(/-/g,"");
+    const verification=archive?"pending":"unverified";
+    await db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification).run();
+    await db.prepare("INSERT INTO v8_account_credentials(account_id,password_hash,hash_algorithm) VALUES(?,?,'argon2id')").bind(accountId,passwordHash).run();
+    await db.prepare("INSERT INTO v8_profiles(account_id,username,display_name) VALUES(?,?,?)").bind(accountId,username,nickname||fullName).run();
+    if(archive){
+      await db.prepare("INSERT INTO v8_identity_claim_requests(claim_id,account_id,entity_type,entity_id,requested_name,request_status) VALUES(?,?,?,?,?,'pending')")
+        .bind("claim_"+crypto.randomUUID().replace(/-/g,""),accountId,archive.entity_type,archive.entity_id,fullName).run();
+    }
+    let issued;
+    try{issued=await v8IssueSession(db,accountId,deviceId);}catch(e){return json({error:e.message},409,origin);}
+    return v8Json({ok:true,user:await v8PublicAccount(db,accountId),csrf_token:issued.csrf,device_accounts:await v8DeviceAccounts(db,issued.deviceHash),
+      claim_pending:!!archive,message:archive?"Akun dibuat. Klaim nama arsip menunggu persetujuan admin.":"Akun berhasil dibuat."},201,origin,v8Cookie(issued.token));
+  }
+  if(p==="/api/v1/auth/login"&&method==="POST"){
+    const identifier=v8CleanText(body.identifier,120).replace(/^@/,""),password=String(body.password||"");
+    const deviceId=v8DeviceId(request,body);
+    if(identifier.length<2||!password) return json({error:"Nama lengkap/username dan password wajib diisi."},400,origin);
+    const identifierHash=await v8Hash(identifier.toLowerCase());
+    const attempts=await db.prepare("SELECT failed_attempts,locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
+    if(attempts?.locked_until && new Date(attempts.locked_until+"Z").getTime()>Date.now()) return json({error:"Login sementara dikunci. Coba lagi 15 menit kemudian."},429,origin);
+    const row=await db.prepare("SELECT a.account_id,a.account_status,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) LIMIT 1")
+      .bind(identifier,identifier).first();
+    let valid=false;
+    if(row?.password_hash){try{valid=await argon2Verify({password,hash:row.password_hash});}catch{valid=false;}}
+    if(!valid||row.account_status!=="active"){
+      await v8LoginFailure(db,identifierHash);
+      return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    }
+    await db.prepare("DELETE FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).run();
+    let issued;
+    try{issued=await v8IssueSession(db,row.account_id,deviceId);}catch(e){return json({error:e.message},409,origin);}
+    return v8Json({ok:true,user:await v8PublicAccount(db,row.account_id),csrf_token:issued.csrf,device_accounts:await v8DeviceAccounts(db,issued.deviceHash)},200,origin,v8Cookie(issued.token));
+  }
+  if(p==="/api/v1/auth/session"&&method==="GET"){
+    const auth=await v8Session(request,db,false);
+    if(!auth) return v8Json({ok:true,user:null,device_accounts:[]},200,origin,v8Cookie(""));
+    return json({ok:true,user:await v8PublicAccount(db,auth.session.account_id),device_accounts:await v8DeviceAccounts(db,auth.deviceHash)},200,origin);
+  }
+  if(p==="/api/v1/auth/device-accounts"&&method==="GET"){
+    const auth=await v8Session(request,db,false);
+    if(!auth) return json({error:"Login diperlukan."},401,origin);
+    return json({ok:true,results:await v8DeviceAccounts(db,auth.deviceHash)},200,origin);
+  }
+  if(p==="/api/v1/auth/switch"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Sesi atau token keamanan tidak valid. Login kembali."},401,origin);
+    const target=String(body.account_id||"");
+    const trusted=await db.prepare("SELECT account_id FROM v8_device_accounts WHERE device_hash=? AND account_id=? AND expires_at>CURRENT_TIMESTAMP").bind(auth.deviceHash,target).first();
+    if(!trusted) return json({error:"Akun belum terhubung ke perangkat ini. Login kembali untuk menambahkannya."},403,origin);
+    const issued=await v8IssueSession(db,target,v8DeviceId(request,body));
+    return v8Json({ok:true,user:await v8PublicAccount(db,target),csrf_token:issued.csrf,device_accounts:await v8DeviceAccounts(db,issued.deviceHash)},200,origin,v8Cookie(issued.token));
+  }
+  if(p==="/api/v1/auth/logout"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(auth) await db.prepare("UPDATE v8_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(auth.session.session_id).run();
+    return v8Json({ok:true},200,origin,v8Cookie(""));
+  }
+  if(p==="/api/v1/profile"&&method==="PATCH"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    const id=auth.session.account_id;
+    const displayName=v8CleanText(body.display_name,120)||auth.session.display_name;
+    const bio=v8CleanText(body.biography,2000), location=v8CleanText(body.location,160);
+    const website=body.website?v8SafeUrl(body.website):"";
+    const avatar=body.avatar_url?v8SafeUrl(body.avatar_url):"";
+    const cover=body.cover_url?v8SafeUrl(body.cover_url):"";
+    if(body.website&&!website) return json({error:"Tautan website harus HTTPS."},400,origin);
+    if(body.avatar_url&&!avatar) return json({error:"URL foto profil harus HTTPS."},400,origin);
+    if(body.cover_url&&!cover) return json({error:"URL cover harus HTTPS."},400,origin);
+    await db.prepare("UPDATE v8_profiles SET display_name=?,biography=?,location=?,website=?,avatar_url=?,cover_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
+      .bind(displayName,bio,location,website,avatar,cover,id).run();
+    await db.prepare("UPDATE v8_accounts SET display_name=?,avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(displayName,avatar||null,id).run();
+    if(Array.isArray(body.links)){
+      if(body.links.length>7) return json({error:"Maksimal tujuh tautan profil."},400,origin);
+      await db.prepare("DELETE FROM v8_profile_links WHERE account_id=?").bind(id).run();
+      for(let i=0;i<body.links.length;i++){
+        const item=body.links[i]||{}, provider=String(item.provider||"").toLowerCase(), link=v8SafeUrl(item.url);
+        if(V8_LINKS.has(provider)&&link) await db.prepare("INSERT INTO v8_profile_links(account_id,provider,url,display_order) VALUES(?,?,?,?)").bind(id,provider,link,i).run();
+      }
+    }
+    return json({ok:true,profile:await v8PublicAccount(db,id)},200,origin);
+  }
+  if(p==="/api/v1/profile/posts"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    const text=v8CleanText(body.body,4000);
+    const media=Array.isArray(body.media)?body.media.slice(0,8).map(x=>({url:v8SafeUrl(x?.url),alt:v8CleanText(x?.alt,300)})).filter(x=>x.url):[];
+    if(!text&&!media.length) return json({error:"Isi postingan atau lampirkan tautan media."},400,origin);
+    const postId="post_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_profile_posts(post_id,account_id,body,media_json) VALUES(?,?,?,?)").bind(postId,auth.session.account_id,text,JSON.stringify(media)).run();
+    return json({ok:true,post:{post_id:postId,body:text,media,created_at:new Date().toISOString()}},201,origin);
+  }
+  if(p.startsWith("/api/v1/profiles/")&&method==="GET"){
+    const username=decodeURIComponent(p.slice("/api/v1/profiles/".length));
+    const data=await v8ProfilePayload(db,username);
+    return data?json({ok:true,...data},200,origin):json({error:"Profil tidak ditemukan."},404,origin);
+  }
+  if(p==="/api/v1/comments"&&method==="GET"){
+    const filmId=v8CleanText(url.searchParams.get("film_id"),120);
+    if(!filmId) return json({error:"film_id wajib diisi."},400,origin);
+    const rows=await db.prepare("SELECT c.comment_id,c.film_id,c.parent_id,c.display_name,c.body,c.created_at,c.account_id,a.username,a.verification_status FROM v8_comments c LEFT JOIN v8_accounts a ON a.account_id=c.account_id WHERE c.film_id=? AND c.moderation_status='published' ORDER BY c.created_at ASC LIMIT 250")
+      .bind(filmId).all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
+  if(p==="/api/v1/comments"&&method==="POST"){
+    const filmId=v8CleanText(body.film_id,120), commentBody=v8CleanText(body.body,2000);
+    const vh=await visitorHash(env,body.vid);
+    if(!filmId||commentBody.length<1||!vh) return json({error:"Film, komentar, dan pengenal pengunjung wajib valid."},400,origin);
+    const recent=await db.prepare("SELECT comment_id FROM v8_comments WHERE visitor_hash=? AND created_at>datetime('now','-20 seconds') LIMIT 1").bind(vh).first();
+    if(recent) return json({error:"Tunggu sebentar sebelum mengirim komentar lagi."},429,origin);
+    const auth=await v8Session(request,db,false);
+    const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.display_name,120)||"Anonim";
+    const parent=body.parent_id?v8CleanText(body.parent_id,100):null;
+    if(parent){
+      const found=await db.prepare("SELECT comment_id FROM v8_comments WHERE comment_id=? AND film_id=? AND moderation_status='published'").bind(parent,filmId).first();
+      if(!found) return json({error:"Komentar induk tidak ditemukan."},404,origin);
+    }
+    const id="cmt_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_comments(comment_id,film_id,parent_id,account_id,visitor_hash,display_name,body,moderation_status) VALUES(?,?,?,?,?,?,?,'published')")
+      .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody).run();
+    return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,created_at:new Date().toISOString()}},201,origin);
+  }
+  if(p==="/api/v1/contributions"&&method==="POST"){
+    const type=String(body.contribution_type||"other");
+    const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","other"]);
+    const title=v8CleanText(body.title,180), detail=v8CleanText(body.body,5000), date=v8CleanText(body.event_date,32);
+    const source=body.source_url?v8SafeUrl(body.source_url):"";
+    const vh=await visitorHash(env,body.vid);
+    if(!allowed.has(type)||title.length<2||!vh) return json({error:"Jenis kontribusi, judul, atau pengenal pengunjung tidak valid."},400,origin);
+    if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
+    if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
+    const auth=await v8Session(request,db,false);
+    const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.contributor_name,120)||"Anonim";
+    const id="con_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,'pending')")
+      .bind(id,type,v8CleanText(body.entity_type,50),v8CleanText(body.entity_id,120),title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
+    return json({ok:true,contribution_id:id,review_status:"pending",message:"Usulan berhasil dikirim dan menunggu pemeriksaan admin."},201,origin);
+  }
+  return null;
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const db = env.DB || env.ID; if (!db) return;
@@ -609,6 +934,7 @@ export default {
         return new Response(object.body,{headers:h});
       }
       const v7 = await handleV7(request,env,db,url,origin); if (v7) return v7;
+      const v8 = await handleV8(request,env,db,url,origin); if (v8) return v8;
       if (url.pathname.startsWith("/api/v1/admin/")) return handleAdmin(request,env,db,url,origin);
       if (request.method !== "GET") return json({error:"Method not allowed"},405,origin);
       if (url.pathname === "/api/v1/films") return json(await listPublicFilms(db,url),200,origin);
