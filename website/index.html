@@ -202,7 +202,12 @@ function App() {
     const [filmCategory, setFilmCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
     const [slide, setSlide] = useState(0), [selectedFilm, setSelectedFilm] = useState(null), [selectedOrg, setSelectedOrg] = useState(null), [selectedCreator, setSelectedCreator] = useState(null), [selectedFestival, setSelectedFestival] = useState(null), [modal, setModal] = useState('');
-    const [accounts, setAccounts] = useState(readStore('animasipar.v3.accounts', [])), [activeAccount, setActiveAccount] = useState(readStore('animasipar.v3.activeAccount', 0));
+    const [accounts, setAccounts] = useState([]), [activeAccount, setActiveAccount] = useState(0);
+    const [authUser, setAuthUser] = useState(null), [authCsrf, setAuthCsrf] = useState('');
+    const [authMode, setAuthMode] = useState('signup'), [authMessage, setAuthMessage] = useState(null);
+    const [authNameMatch, setAuthNameMatch] = useState(false), [authBusy, setAuthBusy] = useState(false);
+    const [profileView, setProfileView] = useState(null), [profileEditMode, setProfileEditMode] = useState(false), [profileNotice, setProfileNotice] = useState('');
+    const [accountAddMode, setAccountAddMode] = useState(false);
     const [ratings, setRatings] = useState(readStore('animasipar.v3.ratings', {})), [comments, setComments] = useState(readStore('animasipar.v3.comments', {}));
     const [history, setHistory] = useState(readStore('animasipar.v3.history', [])), [views, setViews] = useState(readStore('animasipar.v3.views', {}));
     const [submissions, setSubmissions] = useState(readStore('animasipar.v3.submissions', []));
@@ -210,7 +215,22 @@ function App() {
     const API = 'https://animasipar-api.augies270.workers.dev';
     const fkey = t => norm(t).replace(/ /g, '-').slice(0, 120);
     const vid = (() => { let v = readStore('animasipar.vid', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.vid', v); } return v; })();
-    const post = (p, b) => fetch(API + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...b, vid }) }).then(r => r.json()).catch(() => null);
+    const deviceId = (() => { let v = readStore('animasipar.device-id', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.device-id', v); } return v; })();
+    const post = (p, b) => fetch(API + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Device-ID': deviceId }, body: JSON.stringify({ ...b, vid }) }).then(r => r.json()).catch(() => null);
+    const authRequest = async (path, options = {}) => {
+      const headers = { 'Content-Type': 'application/json', 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}), ...(options.headers || {}) };
+      const response = await fetch(API + path, { ...options, credentials: 'include', headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) { const error = new Error(data.error || data.message || 'Permintaan akun gagal.'); error.data = data; error.status = response.status; throw error; }
+      return data;
+    };
+    useEffect(() => {
+      let active = true;
+      fetch(API + '/api/v1/auth/session', { credentials: 'include', headers: { 'X-Device-ID': deviceId } })
+        .then(r => r.json()).then(data => { if (!active) return; setAuthUser(data.user || null); setAccounts(data.device_accounts || []); setAuthCsrf(data.csrf_token || ''); })
+        .catch(() => {});
+      return () => { active = false; };
+    }, []);
     const [srv, setSrv] = useState({ pop: [], rat: {}, media: {} });
     const [sugg, setSugg] = useState([]), [showSugg, setShowSugg] = useState(false);
     const popCount = useMemo(() => Object.fromEntries(srv.pop.map(x => [x.film_key, x.views])), [srv.pop]);
@@ -240,10 +260,8 @@ function App() {
     const films = DB.films;
     const posterSrcForFilm = film => String(film?.posterUrl || "").trim();
     const posterAltForFilm = film => String(film?.posterAlt || ("Poster " + (film?.title || "film")));
-    const currentAccount = accounts[activeAccount] || null;
+    const currentAccount = authUser ? { ...authUser, name: authUser.display_name || authUser.full_name, role: authUser.account_type } : null;
     useEffect(() => { document.documentElement.dataset.theme = effTheme; if (theme !== 'system') document.cookie = 'animasipar_theme=' + theme + ';path=/;max-age=31536000;SameSite=Lax'; }, [theme, effTheme]);
-    useEffect(() => saveStore('animasipar.v3.accounts', accounts), [accounts]);
-    useEffect(() => saveStore('animasipar.v3.activeAccount', activeAccount), [activeAccount]);
     useEffect(() => saveStore('animasipar.v3.ratings', ratings), [ratings]);
     useEffect(() => saveStore('animasipar.v3.comments', comments), [comments]);
     useEffect(() => saveStore('animasipar.v3.history', history), [history]);
@@ -291,7 +309,7 @@ function App() {
     const findOrg = name => directory.find(x => norm(name) === norm(x.name)) || directory.find(x => norm(name).includes(norm(x.name)) || norm(x.name).includes(norm(name)));
     const youtube = url => { if (!url || url === '—')
         return ''; const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{6,})/); return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&mute=1&rel=0' : ''; };
-    const presence = name => accounts.some(a => norm(a.name) === norm(name)) ? 'connected' : 'offline';
+    const presence = name => accounts.some(a => norm(a.full_name || a.name) === norm(name)) ? 'connected' : 'offline';
     const addComment = (id, parentId, text, name) => { if (!String(text || '').trim())
         return; let arr = [...(comments[id] || [])]; const node = { id: Date.now() + Math.random(), name: name || 'Anonim', text: String(text).trim(), replies: [] }; if (parentId) {
         const attach = list => list.map(c => c.id === parentId ? { ...c, replies: [...c.replies, node] } : { ...c, replies: attach(c.replies || []) });
@@ -356,9 +374,82 @@ function App() {
         'Konsumen': 'Penonton', 'Animator': 'Kreator (Animator / Kreator)',
         'Kreator': 'Kreator (Animator / Kreator)', 'Studio': 'Studio / Rumah Produksi'
     })[role] || role || 'Jenis akun belum tercatat';
-    const submitAccount = e => { e.preventDefault(); const fields = e.currentTarget.elements; const name = fields.namedItem('name').value.trim(); if (!name)
-        return; const role = fields.namedItem('role').value; let next = [...accounts.filter(x => norm(x.name) !== norm(name)), { name, role }].slice(-5); setAccounts(next); setActiveAccount(next.length - 1); setModal(''); };
-    const submitForm = e => { e.preventDefault(); const fields = e.currentTarget.elements; const item = { kind: modal, title: fields.namedItem('title').value, detail: fields.namedItem('detail').value, name: fields.namedItem('name').value || currentAccount?.name || 'Anonim', date: fields.namedItem('date')?.value || '', createdAt: Date.now() }; setSubmissions(old => [item, ...old]); setModal(''); };
+    const authCheckName = async value => {
+      const full_name = String(value || '').trim();
+      if (full_name.length < 2) { setAuthNameMatch(false); return; }
+      try { const data = await authRequest('/api/v1/auth/name-check', { method: 'POST', body: JSON.stringify({ full_name }) }); setAuthNameMatch(!!data.requires_claim_consent); }
+      catch { setAuthNameMatch(false); }
+    };
+    const submitAuthForm = async e => {
+      e.preventDefault(); if (authBusy) return;
+      const form = e.currentTarget, fields = new FormData(form);
+      const signup = authMode === 'signup';
+      const payload = signup
+        ? { full_name: String(fields.get('full_name') || '').trim(), username: String(fields.get('username') || '').trim(), account_type: String(fields.get('account_type') || 'consumer'), password: String(fields.get('password') || ''), existing_identity_consent: fields.get('existing_identity_consent') === 'on', device_id: deviceId }
+        : { identifier: String(fields.get('identifier') || '').trim(), password: String(fields.get('password') || ''), device_id: deviceId };
+      setAuthBusy(true); setAuthMessage(null);
+      try {
+        const data = await authRequest(signup ? '/api/v1/auth/signup' : '/api/v1/auth/login', { method: 'POST', body: JSON.stringify(payload) });
+        setAuthUser(data.user); setAccounts(data.device_accounts || []); setActiveAccount(Math.max(0,(data.device_accounts || []).findIndex(a=>a.account_id===data.user?.account_id)));
+        setAuthCsrf(data.csrf_token || ''); setAccountAddMode(false); setAuthMessage(null); setModal('');
+      } catch (error) {
+        const info = error.data || {};
+        if (info.code === 'already_verified') {
+          setAuthMode('login'); setAuthMessage({ type: 'verified', text: 'Akun telah terverifikasi. Silahkan Login.' });
+        } else if (info.code === 'existing_identity_requires_consent') {
+          setAuthNameMatch(true); setAuthMessage({ type: 'info', text: 'Nama ini sudah tercatat di arsip. Centang persetujuan untuk mengirim permintaan klaim profil.' });
+        } else if (info.code === 'account_exists') {
+          setAuthMode('login'); setAuthMessage({ type: 'info', text: info.message || 'Akun sudah tersedia. Silahkan Login.' });
+        } else {
+          setAuthMessage({ type: 'error', text: error.message });
+        }
+      } finally { setAuthBusy(false); }
+    };
+    const switchDeviceAccount = async accountId => {
+      try { const data = await authRequest('/api/v1/auth/switch', { method: 'POST', body: JSON.stringify({ account_id: accountId, device_id: deviceId }) }); setAuthUser(data.user); setAccounts(data.device_accounts || []); setActiveAccount(Math.max(0,(data.device_accounts || []).findIndex(a=>a.account_id===accountId))); setAuthCsrf(data.csrf_token || ''); setModal(''); }
+      catch (error) { setAuthMessage({ type: 'error', text: error.message }); setModal('account'); setAuthMode('login'); }
+    };
+    const logoutAccount = async () => {
+      try { await authRequest('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({}) }); } catch {}
+      setAuthUser(null); setAccounts([]); setActiveAccount(0); setAuthCsrf(''); setModal(''); setProfileView(null); setPage('home');
+    };
+    const openProfile = async username => {
+      const key=String(username||'').replace(/^@/,'').trim(); if(!key) return;
+      setModal(''); setProfileEditMode(false); setProfileNotice(''); setProfileView({ loading: true }); setPage('profile');
+      try { window.history.pushState({ profile: key }, '', '/?profile=%40' + encodeURIComponent(key)); } catch {}
+      try { const response=await fetch(API + '/api/v1/profiles/@' + encodeURIComponent(key), { credentials:'include', headers:{'X-Device-ID':deviceId} }); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Profil tidak ditemukan.'); setProfileView(data); }
+      catch(error) { setProfileView({ error:error.message }); }
+      window.scrollTo({top:0,behavior:'smooth'});
+    };
+    const saveProfile = async e => {
+      e.preventDefault(); const fields=new FormData(e.currentTarget);
+      const providers=['website','instagram','x','facebook','letterboxd','imdb','linkedin'];
+      const links=providers.map(provider=>({provider,url:String(fields.get('link_'+provider)||'').trim()})).filter(item=>item.url);
+      const payload={display_name:fields.get('display_name'),biography:fields.get('biography'),location:fields.get('location'),website:fields.get('website'),avatar_url:fields.get('avatar_url'),cover_url:fields.get('cover_url'),links};
+      try { const data=await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)}); setProfileNotice('Perubahan profil berhasil disimpan.'); await openProfile(authUser.username); setProfileEditMode(false); }
+      catch(error) { setProfileNotice(error.message); }
+    };
+    const submitProfilePost = async e => {
+      e.preventDefault(); const fields=new FormData(e.currentTarget);
+      const url=String(fields.get('media_url')||'').trim();
+      const media=url?[{url,alt:String(fields.get('media_alt')||'').trim()}]:[];
+      try { await authRequest('/api/v1/profile/posts',{method:'POST',body:JSON.stringify({body:fields.get('body'),media})}); await openProfile(authUser.username); }
+      catch(error) { setProfileNotice(error.message); }
+    };
+    const submitForm = async e => {
+      e.preventDefault(); const fields=e.currentTarget.elements;
+      const title=fields.namedItem('title').value.trim(), detail=fields.namedItem('detail').value;
+      const name=fields.namedItem('name').value || currentAccount?.name || 'Anonim', date=fields.namedItem('date')?.value || '';
+      const kindMap={event:'festival_info',cinema:'festival_schedule',feedback:'data_report',document:'film_information','profile-correction':'profile_correction','festival-update':'festival_update','festival-info':'festival_info','festival-schedule':'festival_schedule','film-submit':'film_information'};
+      const contribution_type=kindMap[modal]||'other';
+      const source=fields.namedItem('source_url')?.value || '';
+      const item={kind:modal,title,detail,name,date,createdAt:Date.now()};
+      try {
+        const result=await post('/api/v1/contributions',{contribution_type,title,body:detail,contributor_name:name,event_date:date,source_url:source,entity_type:modal==='document'?'film':modal.includes('festival')||modal==='event'||modal==='cinema'?'festival':'',entity_id:selectedFilm?.serverFilmId||selectedFestival?.event_id||''});
+        if(!result?.ok) throw new Error(result?.error||'Kontribusi belum berhasil dikirim.');
+        setSubmissions(old=>[item,...old]); setModal(''); setProfileNotice('Usulan terkirim dan menunggu pemeriksaan admin.');
+      } catch(error) { setAuthMessage({type:'error',text:error.message}); }
+    };
     const renderComments = (list, id, depth = 0) => (list || []).map(c => React.createElement("div", { className: 'comment ' + (depth ? 'reply' : ''), key: c.id },
         React.createElement("b", null, c.name),
         React.createElement("p", null, c.text),
