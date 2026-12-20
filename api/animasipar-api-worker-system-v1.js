@@ -297,8 +297,47 @@ async function handleAdmin(request, env, db, url, origin) {
   }
 
 
-  if (url.pathname === "/api/v1/admin/accounts" || url.pathname === "/api/v1/admin/contributions" || url.pathname === "/api/v1/admin/comments" || url.pathname.startsWith("/api/v1/admin/accounts/") || url.pathname.startsWith("/api/v1/admin/contributions/") || url.pathname.startsWith("/api/v1/admin/comments/")) {
+  if (url.pathname === "/api/v1/admin/accounts" || url.pathname === "/api/v1/admin/contributions" || url.pathname === "/api/v1/admin/comments" || url.pathname === "/api/v1/admin/memberships" || url.pathname === "/api/v1/admin/permission-requests" || url.pathname.startsWith("/api/v1/admin/accounts/") || url.pathname.startsWith("/api/v1/admin/contributions/") || url.pathname.startsWith("/api/v1/admin/comments/") || url.pathname.startsWith("/api/v1/admin/memberships/") || url.pathname.startsWith("/api/v1/admin/permission-requests/")) {
     try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
+    if (url.pathname === "/api/v1/admin/memberships" && request.method === "GET") {
+      const status=String(url.searchParams.get("status")||"pending");
+      const rows=await db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,COALESCE(a.full_name,u.display_name,'Akun lama') AS full_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status=? ORDER BY m.created_at ASC LIMIT 300").bind(status).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if (url.pathname.startsWith("/api/v1/admin/memberships/") && request.method === "PATCH") {
+      const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/memberships/".length));
+      const body=await request.json().catch(()=>({}));
+      const status=String(body.membership_status||"");
+      const role=String(body.member_role||"member");
+      if(!["active","rejected","removed"].includes(status)||!["owner","admin","editor","member"].includes(role)) return json({error:"Status atau peran anggota tidak valid."},400,origin);
+      const exists=await db.prepare("SELECT membership_id FROM organization_members WHERE membership_id=?").bind(id).first();
+      if(!exists) return json({error:"Keanggotaan tidak ditemukan."},404,origin);
+      await db.prepare("UPDATE organization_members SET membership_status=?,member_role=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(status,status==="active"?role:"member",id).run();
+      return json({ok:true,membership_id:id,membership_status:status,member_role:status==="active"?role:"member"},200,origin);
+    }
+    if (url.pathname === "/api/v1/admin/permission-requests" && request.method === "GET") {
+      const status=String(url.searchParams.get("status")||"pending");
+      const rows=await db.prepare("SELECT r.request_id,r.account_id,r.entity_type,r.entity_id,r.permission_level,r.requester_note,r.request_status,r.created_at,a.full_name,a.username,a.account_type FROM v8_permission_requests r JOIN v8_accounts a ON a.account_id=r.account_id WHERE r.request_status=? ORDER BY r.created_at ASC LIMIT 300").bind(status).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if (url.pathname.startsWith("/api/v1/admin/permission-requests/") && request.method === "PATCH") {
+      const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/permission-requests/".length));
+      const body=await request.json().catch(()=>({}));
+      const status=String(body.request_status||"");
+      if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status izin tidak valid."},400,origin);
+      const requestRow=await db.prepare("SELECT request_id,account_id,entity_type,entity_id,permission_level FROM v8_permission_requests WHERE request_id=? AND request_status='pending'").bind(id).first();
+      if(!requestRow) return json({error:"Permintaan izin tidak ditemukan atau sudah diproses."},404,origin);
+      if(status==="approved"){
+        const current=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? LIMIT 1").bind(requestRow.account_id,requestRow.entity_type,requestRow.entity_id).first();
+        if(current){
+          await db.prepare("UPDATE content_edit_permissions SET permission_level=?,is_active=1,expires_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE permission_id=?").bind(requestRow.permission_level,current.permission_id).run();
+        }else{
+          await db.prepare("INSERT INTO content_edit_permissions(permission_id,user_id,entity_type,entity_id,permission_level,is_active) VALUES(?,?,?,?,?,1)").bind("acl_"+crypto.randomUUID().replace(/-/g,""),requestRow.account_id,requestRow.entity_type,requestRow.entity_id,requestRow.permission_level).run();
+        }
+      }
+      await db.prepare("UPDATE v8_permission_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=?").bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
+      return json({ok:true,request_id:id,request_status:status},200,origin);
+    }
     if (url.pathname === "/api/v1/admin/accounts" && request.method === "GET") {
       const status = String(url.searchParams.get("status") || "");
       const where = status ? "WHERE a.verification_status=?" : "";
@@ -315,8 +354,17 @@ async function handleAdmin(request, env, db, url, origin) {
       if(!account) return json({error:"Akun tidak ditemukan."},404,origin);
       await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(status,id).run();
       if(body.claim_id){
+        const claim=await db.prepare("SELECT entity_type,entity_id FROM v8_identity_claim_requests WHERE claim_id=? AND account_id=?").bind(String(body.claim_id),id).first();
         const claimStatus=status==="verified"?"approved":status==="rejected"?"rejected":"pending";
         await db.prepare("UPDATE v8_identity_claim_requests SET request_status=?,reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=?").bind(claimStatus,String(body.reviewer_note||"").slice(0,1000),String(body.claim_id),id).run();
+        if(status==="verified"&&claim?.entity_type==="organization"&&claim.entity_id){
+          await db.prepare("UPDATE organizations SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(claim.entity_id).run();
+          await db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active') ON CONFLICT(organization_id,user_id) DO UPDATE SET member_role='owner',membership_status='active',updated_at=CURRENT_TIMESTAMP").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),claim.entity_id,id).run();
+        }
+        if(status==="verified"&&claim?.entity_type==="person"&&claim.entity_id){
+          await db.prepare("UPDATE people SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE person_id=?").bind(claim.entity_id).run();
+          await db.prepare("UPDATE public_profiles SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE linked_person_id=?").bind(claim.entity_id).run();
+        }
       }
       return json({ok:true,account:await v8PublicAccount(db,id),credentials_exposed:false},200,origin);
     }
