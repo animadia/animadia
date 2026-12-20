@@ -266,6 +266,59 @@ async function handleAdmin(request, env, db, url, origin) {
     return uploadMedia(request, env, db, origin);
   }
 
+
+  if (url.pathname === "/api/v1/admin/accounts" || url.pathname === "/api/v1/admin/contributions" || url.pathname === "/api/v1/admin/comments" || url.pathname.startsWith("/api/v1/admin/accounts/") || url.pathname.startsWith("/api/v1/admin/contributions/") || url.pathname.startsWith("/api/v1/admin/comments/")) {
+    await ensureV8(db);
+    if (url.pathname === "/api/v1/admin/accounts" && request.method === "GET") {
+      const status = String(url.searchParams.get("status") || "");
+      const where = status ? "WHERE a.verification_status=?" : "";
+      const binds = status ? [status] : [];
+      const rows = await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,a.created_at,c.claim_id,c.entity_type,c.entity_id,c.request_status AS claim_status FROM v8_accounts a LEFT JOIN v8_identity_claim_requests c ON c.account_id=a.account_id " + where + " ORDER BY a.created_at DESC LIMIT 250").bind(...binds).all();
+      return json({ok:true,results:rows.results||[],credentials_exposed:false},200,origin);
+    }
+    if (url.pathname.startsWith("/api/v1/admin/accounts/") && request.method === "PATCH") {
+      const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/accounts/".length));
+      const body=await request.json().catch(()=>({}));
+      const status=String(body.verification_status||"");
+      if (!["pending","verified","rejected","unverified"].includes(status)) return json({error:"Status verifikasi tidak valid."},400,origin);
+      const account=await db.prepare("SELECT account_id FROM v8_accounts WHERE account_id=?").bind(id).first();
+      if(!account) return json({error:"Akun tidak ditemukan."},404,origin);
+      await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(status,id).run();
+      if(body.claim_id){
+        const claimStatus=status==="verified"?"approved":status==="rejected"?"rejected":"pending";
+        await db.prepare("UPDATE v8_identity_claim_requests SET request_status=?,reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=?").bind(claimStatus,String(body.reviewer_note||"").slice(0,1000),String(body.claim_id),id).run();
+      }
+      return json({ok:true,account:await v8PublicAccount(db,id),credentials_exposed:false},200,origin);
+    }
+    if (url.pathname === "/api/v1/admin/contributions" && request.method === "GET") {
+      const status=String(url.searchParams.get("status")||"pending");
+      const rows=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,title,body,event_date,source_url,contributor_name,review_status,reviewer_note,created_at FROM v8_contributions WHERE review_status=? ORDER BY created_at ASC LIMIT 300").bind(status).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if (url.pathname.startsWith("/api/v1/admin/contributions/") && request.method === "PATCH") {
+      const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/contributions/".length));
+      const body=await request.json().catch(()=>({}));
+      const status=String(body.review_status||"");
+      if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status kontribusi tidak valid."},400,origin);
+      await db.prepare("UPDATE v8_contributions SET review_status=?,reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
+        .bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
+      return json({ok:true,contribution_id:id,review_status:status},200,origin);
+    }
+    if (url.pathname === "/api/v1/admin/comments" && request.method === "GET") {
+      const rows=await db.prepare("SELECT comment_id,film_id,parent_id,display_name,body,moderation_status,created_at FROM v8_comments WHERE moderation_status IN ('pending','published') ORDER BY created_at DESC LIMIT 300").all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if (url.pathname.startsWith("/api/v1/admin/comments/") && request.method === "PATCH") {
+      const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/comments/".length));
+      const body=await request.json().catch(()=>({}));
+      const status=String(body.moderation_status||"");
+      if(!["published","pending","hidden","rejected"].includes(status)) return json({error:"Status komentar tidak valid."},400,origin);
+      await db.prepare("UPDATE v8_comments SET moderation_status=? WHERE comment_id=?").bind(status,id).run();
+      return json({ok:true,comment_id:id,moderation_status:status},200,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
+
   if (url.pathname === "/api/v1/admin/site-edits") {
     if (request.method === "GET") return json({ ok: true, ...(await readSiteEdits(db)) }, 200, origin);
     if (request.method === "PUT") {
