@@ -1,6 +1,6 @@
 # Legacy Identifier Map
 
-The former project name appears inside values that are not safe to rename blindly. This file distinguishes product copy from compatibility identifiers.
+Former project spellings **AnimaSia** and **Animadia** can appear in source history. This file distinguishes the current product name, **AnimaSipar**, from technical compatibility identifiers that are not safe to rename blindly.
 
 | Identifier | Where used | Action | Reason |
 |---|---|---|---|
@@ -26,4 +26,4 @@ The former project name appears inside values that are not safe to rename blindl
 5. Update CORS origins and DNS/deploy configuration in a controlled order.
 6. Remove legacy aliases only after telemetry and verification show no remaining clients depend on them.
 
-The current source import changes visible brand copy to **Animadia**, but intentionally retains the identifiers above.
+The current product-facing brand is **AnimaSipar**. Historical source snapshots may still contain the former product names; technical identifiers above remain intentionally unchanged.
