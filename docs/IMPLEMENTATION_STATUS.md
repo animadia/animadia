@@ -43,6 +43,8 @@
 
 ## Production D1 state and caution
 
+The API system-status route is being extended in the current readiness PR to report the six v7 runtime tables separately from the 23 v6 migration tables. This is a read-only sqlite_master check and does not create or alter tables.
+
 The production /api/v1/db-check endpoint previously reported a connected database and the six v6 tables film_media_assignments, film_video_embeds, film_view_events, film_popularity_windows, search_query_events, and comment_reactions.
 
 Before the latest successful API build, /api/v1/system/status reported v6 as **partial: 6 of 23**, with 17 missing. Re-query the endpoint after deployment to confirm current status.
