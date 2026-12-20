@@ -161,6 +161,14 @@ if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
+if re.search(r"\\borganization_members\\b", worker_text):
+    raise SystemExit("FAIL: account runtime must not target a missing organization_members table")
+if re.search(r"\\bcontent_edit_permissions\\b", worker_text):
+    raise SystemExit("FAIL: account runtime must use the dedicated v8_content_edit_permissions table")
+for table in ("v8_organization_memberships", "v8_content_edit_permissions"):
+    if table not in worker_text or table not in v9_sql:
+        raise SystemExit(f"FAIL: {table} must exist in the Worker contract and v9 migration")
+
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
 if result.returncode:
     print(result.stderr)
