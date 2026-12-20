@@ -131,7 +131,7 @@ v9_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", 
 if len(v9_tables) != 6:
     raise SystemExit(f"FAIL: expected 6 v9 access/profile table declarations, found {len(v9_tables)}")
 v10_sql = (ROOT / "database/migrations/0010_documentation_video_metadata.sql").read_text(encoding="utf-8")
-if len(re.findall(r"ALTER\\s+TABLE\\s+[A-Za-z0-9_]+\\s+ADD\\s+COLUMN", v10_sql, re.I)) != 16:
+if len(re.findall(r"ALTER\s+TABLE\s+[A-Za-z0-9_]+\s+ADD\s+COLUMN", v10_sql, re.I)) != 16:
     raise SystemExit("FAIL: v10 must add 16 documentation/video metadata columns")
 with sqlite3.connect(":memory:") as db:
     db.executescript(v6_sql)
