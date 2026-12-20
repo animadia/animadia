@@ -767,12 +767,16 @@ const V8_DDL = [
   "CREATE TABLE IF NOT EXISTS v8_permission_requests (request_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('film','organization','person','festival')), entity_id TEXT NOT NULL, permission_level TEXT NOT NULL DEFAULT 'edit' CHECK(permission_level IN ('view','edit','manage')), requester_note TEXT NOT NULL DEFAULT '', request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','withdrawn','needs_information')), reviewer_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
   "CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_account ON v8_permission_requests(account_id,created_at DESC)",
   "CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_queue ON v8_permission_requests(request_status,created_at)",
-  "CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique ON v8_permission_requests(account_id,entity_type,entity_id) WHERE request_status='pending'"
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique ON v8_permission_requests(account_id,entity_type,entity_id) WHERE request_status='pending'",
+  "CREATE TABLE IF NOT EXISTS v8_organization_profile_links (organization_id TEXT NOT NULL REFERENCES organizations(organization_id), provider TEXT NOT NULL CHECK(provider IN ('website','instagram','x','facebook','letterboxd','imdb','linkedin')), url TEXT NOT NULL, display_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(organization_id,provider))",
+  "CREATE TABLE IF NOT EXISTS v8_organization_profile_posts (post_id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(organization_id), created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id), body TEXT NOT NULL DEFAULT '', media_json TEXT NOT NULL DEFAULT '[]', visibility TEXT NOT NULL DEFAULT 'public' CHECK(visibility IN ('public','draft','hidden')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_org_profile_posts_public ON v8_organization_profile_posts(organization_id,visibility,created_at DESC)"
 ];
 const V8_REQUIRED_TABLES = [
   "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
   "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
-  "v8_comments","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests"
+  "v8_comments","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
+  "v8_organization_profile_links","v8_organization_profile_posts"
 ];
 let v8Ready = false;
 async function ensureV8(db) {
@@ -904,6 +908,42 @@ async function v8ProfilePayload(db,username) {
   publicProfile.profile_layout=profileLayout;
   delete publicProfile.profile_layout_json;
   return {profile:publicProfile,links:links.results||[],posts:(posts.results||[]).map(p=>({...p,media:JSON.parse(p.media_json||"[]"),media_json:undefined}))};
+}
+async function v8OrganizationProfilePayload(db,username,accountId=null) {
+  const key=String(username||"").replace(/^@/,"").toLowerCase();
+  const profile=await db.prepare("SELECT pp.public_profile_id,pp.display_name,pp.profile_type,pp.slug,pp.bio_public,pp.verification_status,o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.verification_status AS organization_verification_status,(SELECT m.public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS avatar_url FROM public_profiles pp JOIN organizations o ON o.organization_id=pp.linked_organization_id WHERE lower(pp.slug)=? AND pp.profile_visibility='public' AND o.archived_at IS NULL LIMIT 1")
+    .bind(key).first();
+  if(!profile) return null;
+  const [links,posts,manager]=await Promise.all([
+    db.prepare("SELECT provider,url,display_order FROM v8_organization_profile_links WHERE organization_id=? ORDER BY display_order,provider").bind(profile.organization_id).all(),
+    db.prepare("SELECT post_id,body,media_json,created_at FROM v8_organization_profile_posts WHERE organization_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.organization_id).all(),
+    accountId
+      ? db.prepare("SELECT 1 AS allowed FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin') LIMIT 1").bind(profile.organization_id,accountId).first()
+      : Promise.resolve(null)
+  ]);
+  const accountPermission=accountId&&!manager
+    ? await db.prepare("SELECT 1 AS allowed FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(accountId,profile.organization_id).first()
+    : null;
+  const accountType=profile.organization_group==="education"?"community":profile.organization_group;
+  const category=profile.organization_group==="studio"?"Studio / Rumah Produksi":profile.organization_group==="community"?"Komunitas":"Instansi / Pendidikan";
+  return {
+    profile:{
+      username:profile.slug,full_name:profile.organization_name,display_name:profile.display_name||profile.organization_name,
+      account_type:accountType,category_label:category,
+      verification_status:profile.organization_verification_status||profile.verification_status||"unverified",
+      biography:profile.bio_public||"",location:profile.city_or_base||"",website:profile.official_website||"",
+      avatar_url:profile.avatar_url||null,cover_url:null,is_organization_profile:true,
+      organization_id:profile.organization_id,organization_type:profile.organization_type||"",
+      foundation_year:profile.foundation_year||"",address:profile.address||"",
+      can_manage:!!(manager||accountPermission),
+      profile_layout:{sections:{about:true,links:true,posts:true},customSections:[]}
+    },
+    links:links.results||[],
+    posts:(posts.results||[]).map(p=>{
+      let media=[];try{media=JSON.parse(p.media_json||"[]");}catch{}
+      return {...p,media,media_json:undefined};
+    })
+  };
 }
 async function v8ArchivePlaceholder(db,username) {
   const key=String(username||"").replace(/^@/,"").toLowerCase();
@@ -1116,6 +1156,44 @@ async function handleV8(request,env,db,url,origin) {
     await db.prepare("INSERT INTO v8_permission_requests(request_id,account_id,entity_type,entity_id,permission_level,requester_note) VALUES(?,?,?,?,?,?)").bind(requestId,auth.session.account_id,entityType,resolvedId,permissionLevel,note).run();
     return json({ok:true,request_id:requestId,request_status:"pending",message:"Permintaan izin edit dikirim dan menunggu pemeriksaan admin."},201,origin);
   }
+  const orgProfileMatch=p.match(/^\/api\/v1\/organizations\/([^/]+)\/profile$/);
+  if(orgProfileMatch&&method==="PATCH"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum mengelola profil organisasi."},403,origin);
+    const organizationId=decodeURIComponent(orgProfileMatch[1]);
+    const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND archived_at IS NULL").bind(organizationId).first();
+    if(!organization) return json({error:"Organisasi tidak ditemukan."},404,origin);
+    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin') LIMIT 1").bind(organizationId,auth.session.account_id).first();
+    const permission=manager?null:await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
+    if(!manager&&!permission) return json({error:"Hanya pemilik/admin organisasi atau pemegang izin edit yang dapat mengubah profil ini."},403,origin);
+    const name=v8CleanText(body.display_name,180),type=v8CleanText(body.organization_type,100);
+    const city=v8CleanText(body.location,180),address=v8CleanText(body.address,250);
+    const website=body.website?v8SafeUrl(body.website):"";
+    const biography=v8CleanText(body.biography,3000);
+    const foundationYear=body.foundation_year?Number(body.foundation_year):null;
+    if(!name) return json({error:"Nama organisasi wajib diisi."},400,origin);
+    if(body.website&&!website) return json({error:"Website resmi harus menggunakan URL HTTPS."},400,origin);
+    if(foundationYear!==null&&(!Number.isInteger(foundationYear)||foundationYear<1900||foundationYear>new Date().getFullYear())) return json({error:"Tahun berdiri tidak valid."},400,origin);
+    const profile=await db.prepare("SELECT public_profile_id FROM public_profiles WHERE linked_organization_id=? LIMIT 1").bind(organizationId).first();
+    if(!profile) return json({error:"Profil publik organisasi belum dibuat atau belum terhubung."},409,origin);
+    const statements=[
+      db.prepare("UPDATE organizations SET organization_name=?,organization_type=?,foundation_year=?,address=?,city_or_base=?,official_website=?,notes=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=?")
+        .bind(name,type||"Organisasi animasi",foundationYear,address||null,city||null,website||null,biography,organizationId),
+      db.prepare("UPDATE public_profiles SET display_name=?,bio_public=?,updated_at=CURRENT_TIMESTAMP WHERE public_profile_id=?")
+        .bind(name,biography,profile.public_profile_id)
+    ];
+    if(Array.isArray(body.links)){
+      if(body.links.length>7) return json({error:"Maksimal tujuh tautan profil."},400,origin);
+      statements.push(db.prepare("DELETE FROM v8_organization_profile_links WHERE organization_id=?").bind(organizationId));
+      for(let index=0;index<body.links.length;index++){
+        const item=body.links[index]||{},provider=String(item.provider||"").toLowerCase(),url=v8SafeUrl(item.url);
+        if(V8_LINKS.has(provider)&&url) statements.push(db.prepare("INSERT INTO v8_organization_profile_links(organization_id,provider,url,display_order) VALUES(?,?,?,?)").bind(organizationId,provider,url,index));
+      }
+    }
+    await db.batch(statements);
+    return json({ok:true,organization_id:organizationId},200,origin);
+  }
   if(p==="/api/v1/profile"&&method==="PATCH"){
     const auth=await v8Session(request,db,true);
     if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
@@ -1171,13 +1249,26 @@ async function handleV8(request,env,db,url,origin) {
     const text=v8CleanText(body.body,4000);
     const media=Array.isArray(body.media)?body.media.slice(0,8).map(x=>({url:v8SafeUrl(x?.url),alt:v8CleanText(x?.alt,300)})).filter(x=>x.url):[];
     if(!text&&!media.length) return json({error:"Isi postingan atau lampirkan tautan media."},400,origin);
+    const organizationId=v8CleanText(body.organization_id,180);
+    if(organizationId){
+      if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi untuk menerbitkan postingan organisasi."},403,origin);
+      const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
+      const permission=manager?null:await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
+      if(!manager&&!permission) return json({error:"Akun ini belum memiliki izin untuk menerbitkan postingan organisasi."},403,origin);
+      const postId="orgpost_"+crypto.randomUUID().replace(/-/g,"");
+      await db.prepare("INSERT INTO v8_organization_profile_posts(post_id,organization_id,created_by_user_id,body,media_json) VALUES(?,?,?,?,?)").bind(postId,organizationId,auth.session.account_id,text,JSON.stringify(media)).run();
+      return json({ok:true,post:{post_id:postId,body:text,media,created_at:new Date().toISOString()}},201,origin);
+    }
     const postId="post_"+crypto.randomUUID().replace(/-/g,"");
     await db.prepare("INSERT INTO v8_profile_posts(post_id,account_id,body,media_json) VALUES(?,?,?,?)").bind(postId,auth.session.account_id,text,JSON.stringify(media)).run();
     return json({ok:true,post:{post_id:postId,body:text,media,created_at:new Date().toISOString()}},201,origin);
   }
   if(p.startsWith("/api/v1/profiles/")&&method==="GET"){
     const username=decodeURIComponent(p.slice("/api/v1/profiles/".length));
-    const data=await v8ProfilePayload(db,username) || await v8ArchivePlaceholder(db,username);
+    const auth=await v8Session(request,db,false);
+    const data=await v8ProfilePayload(db,username) ||
+      await v8OrganizationProfilePayload(db,username,auth?.session?.account_id||null) ||
+      await v8ArchivePlaceholder(db,username);
     return data?json({ok:true,...data},200,origin):json({error:"Profil tidak ditemukan."},404,origin);
   }
   if(p==="/api/v1/comments"&&method==="GET"){
@@ -1466,7 +1557,8 @@ export default {
         if(q){where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?)");const p=`%${q}%`;binds.push(p,p,p);}
         const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
+          (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
           FROM organizations o WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
         return json({ok:true,count:r.results.length,results:r.results},200,origin);
       }
