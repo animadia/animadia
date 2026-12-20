@@ -12,7 +12,7 @@
 | API Worker | animasia-api, deployed at https://animasia-api.augies270.workers.dev |
 | API Git integration | Connected to animadia/animadia, production branch main, root directory api |
 | API deploy command | npx wrangler deploy |
-| API latest observed build | Success; commit feaa7e0, version 4c1dd432-819b-4471-aea7-f7bf72ff636e |
+| API latest observed build | Success; commit f9767b0, build 146e5384-8b4c-4085-845a-d0f9cb7aee2b, version 69ff89f0-b086-4681-8972-9a8d17ce9db4 |
 | API D1 binding | DB -> animasia-database |
 | R2 media binding | Not present at last inspection; Worker upload endpoint returns 501 when unavailable |
 | Cron trigger | Not configured at last inspection |
@@ -69,6 +69,10 @@ The source package describes catalogue/detail/directory/events/search/navigation
 | Block editor, revision history, rollback | Not implemented; supplied editor remains v5 |
 | Homepage banner carousel using stored banner map | Not implemented according to v1 notes |
 | Automated external rating refresh | Must only use permitted provider access |
+
+## Licensing
+
+The repository root LICENSE is currently MIT. See [Licensing Policy Draft](LICENSING_POLICY.md) for a proposed split: keep MIT for software and consider a specific CC 4.0 license only for original Animadia material/data whose rights are held by Animadia. The CC license choice is pending; third-party film materials and contributor submissions are not blanket-licensed by this proposal.
 
 ## Known inconsistencies and constraints
 

@@ -55,6 +55,7 @@ The audit is a source-snapshot check. It does not connect to Cloudflare or prove
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
+- [Licensing policy draft](docs/LICENSING_POLICY.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)
 - [GitHub import guide](UPLOAD_TO_GITHUB.md)
