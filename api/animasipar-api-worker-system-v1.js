@@ -282,12 +282,12 @@ async function handleAdmin(request, env, db, url, origin) {
     return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
   if (url.pathname === "/api/v1/admin/profile-media" && request.method === "GET") {
-    await ensureV8(db);
+    try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     const rows=await db.prepare("SELECT media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status,created_at FROM v8_profile_media ORDER BY created_at DESC LIMIT 300").all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
   if (url.pathname.startsWith("/api/v1/admin/profile-media/") && request.method === "PATCH") {
-    await ensureV8(db);
+    try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     const mediaId=decodeURIComponent(url.pathname.slice("/api/v1/admin/profile-media/".length));
     const body=await request.json().catch(()=>({}));
     const rights=String(body.rights_status||"");
