@@ -287,7 +287,8 @@ async function loadReview(){
  }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
  $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
   let detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
-  if(x.contribution_type==='documentation_submission'){detail='Dokumentasi untuk film: '+(x.entity_id||'—')+'\n'+detail+'\nJika disetujui, sistem akan membuat draft. Admin harus memeriksa sumber dan hak penggunaan sebelum menerbitkan.';}\n  if(x.contribution_type==='organization_application'){
+  if(x.contribution_type==='documentation_submission'){detail='Dokumentasi untuk film: '+(x.entity_id||'—')+'\n'+detail+'\nJika disetujui, sistem akan membuat draft. Admin harus memeriksa sumber dan hak penggunaan sebelum menerbitkan.';}
+  if(x.contribution_type==='organization_application'){
    try{const data=JSON.parse(x.body||'{}');detail=['Jenis: '+(data.organization_type||x.section_key),'Tahun berdiri: '+(data.foundation_year||'—'),'Alamat: '+(data.address||'—'),'Kota: '+(data.city_or_base||'—'),'Website: '+(data.official_website||'—'),'Catatan: '+(data.notes||'—')].join('\n');}catch{}
   }
   const approveLabel=x.contribution_type==='organization_application'?'Setujui & buat profil':x.contribution_type==='documentation_submission'?'Setujui sebagai draft':'Setujui';
