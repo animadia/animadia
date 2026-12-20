@@ -908,7 +908,8 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
       parts.unshift(tag+':nth-of-type('+(same.indexOf(cur)+1)+')');
       cur=parent;
     }
-    return pageName()+'::'+entityScope(el)+'::body > '+parts.join(' > ');
+    const scope=entityScope(el);
+    return pageName()+(scope==='site'?'':'::'+scope)+'::body > '+parts.join(' > ');
   }
   function stamp(root){
     const nodes=[];
