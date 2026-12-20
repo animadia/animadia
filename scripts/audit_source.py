@@ -222,6 +222,11 @@ if "**Selected software license: MIT License.**" not in policy_text:
 # Worker syntax and system identity.
 worker = ROOT / "api/animasipar-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
+legacy_docs_start = worker_text.find("const docsMatch =")
+legacy_docs_end = worker_text.find('if (url.pathname === "/api/v1/popular")', legacy_docs_start)
+legacy_docs_route = worker_text[legacy_docs_start:legacy_docs_end] if legacy_docs_start >= 0 and legacy_docs_end > legacy_docs_start else ""
+if "verification_status='verified'" not in legacy_docs_route or "rights_status IN ('permission_granted','licensed','public_domain')" not in legacy_docs_route:
+    raise SystemExit("FAIL: legacy public documentation endpoint must enforce verification and rights approval")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
