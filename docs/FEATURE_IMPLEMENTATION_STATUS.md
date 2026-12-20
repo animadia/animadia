@@ -31,7 +31,7 @@
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
 | Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Siap di PR #10 | Tab Admin Video Film, API multi-video, peran/urutan, kredit, lisensi, verifikasi, dan embed YouTube/Vimeo sudah tersambung. File video tetap berada di penyedia asal, bukan diunduh. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10 | Admin dan API kini mengelola artikel, kredit/sumber/hak penggunaan, serta satu lampiran per penyimpanan. Lampiran HTTPS ditautkan; unggahan berkas lokal dan pengelolaan galeri banyak lampiran masih menunggu R2 dan tahap UI lanjutan. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10 | Admin dan API mengelola artikel, kredit/sumber/hak penggunaan, dan lampiran HTTPS. Tamu dapat mengusulkan dokumentasi; saat disetujui Admin, kiriman menjadi draft yang belum publik sampai hak penggunaan dan verifikasi dilengkapi. Unggah berkas lokal dan pengelolaan galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
 | Sumber, kredit, izin, dan status publikasi dokumentasi | Siap di PR #10 | Metadata ada di migrasi 0010; API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
