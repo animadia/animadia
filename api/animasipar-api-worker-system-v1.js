@@ -301,7 +301,7 @@ async function handleAdmin(request, env, db, url, origin) {
     try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     if (url.pathname === "/api/v1/admin/memberships" && request.method === "GET") {
       const status=String(url.searchParams.get("status")||"pending");
-      const rows=await db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,COALESCE(a.full_name,u.display_name,'Akun lama') AS full_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status=? ORDER BY m.created_at ASC LIMIT 300").bind(status).all();
+      const rows=await db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,COALESCE(a.full_name,u.display_name,'Akun lama') AS full_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM v8_organization_memberships m JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status=? ORDER BY m.created_at ASC LIMIT 300").bind(status).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/memberships/") && request.method === "PATCH") {
@@ -310,9 +310,9 @@ async function handleAdmin(request, env, db, url, origin) {
       const status=String(body.membership_status||"");
       const role=String(body.member_role||"member");
       if(!["active","rejected","removed"].includes(status)||!["owner","admin","editor","member"].includes(role)) return json({error:"Status atau peran anggota tidak valid."},400,origin);
-      const exists=await db.prepare("SELECT membership_id FROM organization_members WHERE membership_id=?").bind(id).first();
+      const exists=await db.prepare("SELECT membership_id FROM v8_organization_memberships WHERE membership_id=?").bind(id).first();
       if(!exists) return json({error:"Keanggotaan tidak ditemukan."},404,origin);
-      await db.prepare("UPDATE organization_members SET membership_status=?,member_role=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(status,status==="active"?role:"member",id).run();
+      await db.prepare("UPDATE v8_organization_memberships SET membership_status=?,member_role=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(status,status==="active"?role:"member",id).run();
       return json({ok:true,membership_id:id,membership_status:status,member_role:status==="active"?role:"member"},200,origin);
     }
     if (url.pathname === "/api/v1/admin/permission-requests" && request.method === "GET") {
@@ -328,11 +328,11 @@ async function handleAdmin(request, env, db, url, origin) {
       const requestRow=await db.prepare("SELECT request_id,account_id,entity_type,entity_id,permission_level FROM v8_permission_requests WHERE request_id=? AND request_status='pending'").bind(id).first();
       if(!requestRow) return json({error:"Permintaan izin tidak ditemukan atau sudah diproses."},404,origin);
       if(status==="approved"){
-        const current=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? LIMIT 1").bind(requestRow.account_id,requestRow.entity_type,requestRow.entity_id).first();
+        const current=await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? LIMIT 1").bind(requestRow.account_id,requestRow.entity_type,requestRow.entity_id).first();
         if(current){
-          await db.prepare("UPDATE content_edit_permissions SET permission_level=?,is_active=1,expires_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE permission_id=?").bind(requestRow.permission_level,current.permission_id).run();
+          await db.prepare("UPDATE v8_content_edit_permissions SET permission_level=?,is_active=1,expires_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE permission_id=?").bind(requestRow.permission_level,current.permission_id).run();
         }else{
-          await db.prepare("INSERT INTO content_edit_permissions(permission_id,user_id,entity_type,entity_id,permission_level,is_active) VALUES(?,?,?,?,?,1)").bind("acl_"+crypto.randomUUID().replace(/-/g,""),requestRow.account_id,requestRow.entity_type,requestRow.entity_id,requestRow.permission_level).run();
+          await db.prepare("INSERT INTO v8_content_edit_permissions(permission_id,user_id,entity_type,entity_id,permission_level,is_active) VALUES(?,?,?,?,?,1)").bind("acl_"+crypto.randomUUID().replace(/-/g,""),requestRow.account_id,requestRow.entity_type,requestRow.entity_id,requestRow.permission_level).run();
         }
       }
       await db.prepare("UPDATE v8_permission_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=?").bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
@@ -359,7 +359,7 @@ async function handleAdmin(request, env, db, url, origin) {
         await db.prepare("UPDATE v8_identity_claim_requests SET request_status=?,reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=?").bind(claimStatus,String(body.reviewer_note||"").slice(0,1000),String(body.claim_id),id).run();
         if(status==="verified"&&claim?.entity_type==="organization"&&claim.entity_id){
           await db.prepare("UPDATE organizations SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(claim.entity_id).run();
-          await db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active') ON CONFLICT(organization_id,user_id) DO UPDATE SET member_role='owner',membership_status='active',updated_at=CURRENT_TIMESTAMP").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),claim.entity_id,id).run();
+          await db.prepare("INSERT INTO v8_organization_memberships(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active') ON CONFLICT(organization_id,user_id) DO UPDATE SET member_role='owner',membership_status='active',updated_at=CURRENT_TIMESTAMP").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),claim.entity_id,id).run();
         }
         if(status==="verified"&&claim?.entity_type==="person"&&claim.entity_id){
           await db.prepare("UPDATE people SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE person_id=?").bind(claim.entity_id).run();
@@ -396,7 +396,7 @@ async function handleAdmin(request, env, db, url, origin) {
         const publicSlug=slugTaken?baseSlug+"-"+createdOrganizationId.slice(-8):baseSlug;
         const batch=[
           db.prepare("INSERT INTO organizations(organization_id,organization_name,organization_group,organization_type,foundation_year,address,city_or_base,official_website,verification_status,notes) VALUES(?,?,?,?,?,?,?,?, 'verified',?)").bind(createdOrganizationId,contribution.title,group,v8CleanText(details.organization_type,100)||(group==="studio"?"Studio animasi":"Komunitas animasi"),details.foundation_year||null,v8CleanText(details.address,250)||null,v8CleanText(details.city_or_base,180)||null,v8SafeUrl(details.official_website)||null,v8CleanText(details.notes,3000)||null),
-          db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active')").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),createdOrganizationId,contribution.account_id),
+          db.prepare("INSERT INTO v8_organization_memberships(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active')").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),createdOrganizationId,contribution.account_id),
           db.prepare("INSERT INTO public_profiles(public_profile_id,display_name,profile_type,slug,linked_organization_id,bio_public,verification_status,profile_visibility) VALUES(?,?,?,?,?,?, 'verified','public')").bind("pub_"+crypto.randomUUID().replace(/-/g,""),contribution.title,group,publicSlug,createdOrganizationId,v8CleanText(details.notes,3000)||null),
           db.prepare("UPDATE v8_contributions SET review_status='approved',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?").bind(String(body.reviewer_note||"").slice(0,1000),id)
         ];
@@ -770,13 +770,18 @@ const V8_DDL = [
   "CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique ON v8_permission_requests(account_id,entity_type,entity_id) WHERE request_status='pending'",
   "CREATE TABLE IF NOT EXISTS v8_organization_profile_links (organization_id TEXT NOT NULL REFERENCES organizations(organization_id), provider TEXT NOT NULL CHECK(provider IN ('website','instagram','x','facebook','letterboxd','imdb','linkedin')), url TEXT NOT NULL, display_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(organization_id,provider))",
   "CREATE TABLE IF NOT EXISTS v8_organization_profile_posts (post_id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(organization_id), created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id), body TEXT NOT NULL DEFAULT '', media_json TEXT NOT NULL DEFAULT '[]', visibility TEXT NOT NULL DEFAULT 'public' CHECK(visibility IN ('public','draft','hidden')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE INDEX IF NOT EXISTS idx_v8_org_profile_posts_public ON v8_organization_profile_posts(organization_id,visibility,created_at DESC)"
+  "CREATE INDEX IF NOT EXISTS idx_v8_org_profile_posts_public ON v8_organization_profile_posts(organization_id,visibility,created_at DESC)",
+  "CREATE TABLE IF NOT EXISTS v8_organization_memberships (membership_id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(organization_id), user_id TEXT NOT NULL REFERENCES v8_accounts(account_id), member_role TEXT NOT NULL CHECK(member_role IN ('owner','admin','editor','member')), membership_status TEXT NOT NULL DEFAULT 'pending' CHECK(membership_status IN ('pending','active','rejected','removed')), granted_by_user_id TEXT REFERENCES v8_accounts(account_id), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(organization_id,user_id))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_org_memberships_user_status ON v8_organization_memberships(user_id,membership_status)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_org_memberships_org_status ON v8_organization_memberships(organization_id,membership_status)",
+  "CREATE TABLE IF NOT EXISTS v8_content_edit_permissions (permission_id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('film','organization','person','festival')), entity_id TEXT NOT NULL, permission_level TEXT NOT NULL DEFAULT 'edit' CHECK(permission_level IN ('view','edit','manage')), is_active INTEGER NOT NULL DEFAULT 1 CHECK(is_active IN (0,1)), expires_at TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(user_id,entity_type,entity_id))",
+  "CREATE INDEX IF NOT EXISTS idx_v8_content_edit_permissions_user ON v8_content_edit_permissions(user_id,entity_type,entity_id,is_active,expires_at)"
 ];
 const V8_REQUIRED_TABLES = [
   "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
   "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
   "v8_comments","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests",
-  "v8_organization_profile_links","v8_organization_profile_posts"
+  "v8_organization_profile_links","v8_organization_profile_posts","v8_organization_memberships","v8_content_edit_permissions"
 ];
 let v8Ready = false;
 async function ensureV8(db) {
@@ -918,11 +923,11 @@ async function v8OrganizationProfilePayload(db,username,accountId=null) {
     db.prepare("SELECT provider,url,display_order FROM v8_organization_profile_links WHERE organization_id=? ORDER BY display_order,provider").bind(profile.organization_id).all(),
     db.prepare("SELECT post_id,body,media_json,created_at FROM v8_organization_profile_posts WHERE organization_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.organization_id).all(),
     accountId
-      ? db.prepare("SELECT 1 AS allowed FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(profile.organization_id,accountId).first()
+      ? db.prepare("SELECT 1 AS allowed FROM v8_organization_memberships WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(profile.organization_id,accountId).first()
       : Promise.resolve(null)
   ]);
   const accountPermission=accountId&&!manager
-    ? await db.prepare("SELECT 1 AS allowed FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(accountId,profile.organization_id).first()
+    ? await db.prepare("SELECT 1 AS allowed FROM v8_content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(accountId,profile.organization_id).first()
     : null;
   const accountType=profile.organization_group==="education"?"community":profile.organization_group;
   const category=profile.organization_group==="studio"?"Studio / Rumah Produksi":profile.organization_group==="community"?"Komunitas":"Instansi / Pendidikan";
@@ -1017,7 +1022,7 @@ async function handleV8(request,env,db,url,origin) {
     const accountId="usr_"+crypto.randomUUID().replace(/-/g,"");
     const verification=archive?"pending":"unverified";
     // Match v8 account IDs to the existing app_users primary key so legacy
-    // organization_members and content_edit_permissions remain the shared ACL layer.
+    // v8_organization_memberships and v8_content_edit_permissions remain the shared ACL layer.
     await db.batch([
       db.prepare("INSERT INTO app_users(user_id,display_name,account_type) VALUES(?,?,?)").bind(accountId,nickname||fullName,role),
       db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification),
@@ -1085,9 +1090,9 @@ async function handleV8(request,env,db,url,origin) {
     if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
     const userId=auth.session.account_id;
     const [memberships,managed,permissions,requests]=await Promise.all([
-      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,o.organization_group,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organizations o ON o.organization_id=m.organization_id WHERE m.user_id=? ORDER BY m.created_at DESC").bind(userId).all(),
-      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,u.display_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organization_members own ON own.organization_id=m.organization_id AND own.user_id=? AND own.membership_status='active' AND own.member_role IN ('owner','admin') JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status='pending' ORDER BY m.created_at ASC LIMIT 200").bind(userId).all(),
-      db.prepare("SELECT permission_id,entity_type,entity_id,permission_level,expires_at,created_at FROM content_edit_permissions WHERE user_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 200").bind(userId).all(),
+      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,o.organization_group,m.member_role,m.membership_status,m.created_at FROM v8_organization_memberships m JOIN organizations o ON o.organization_id=m.organization_id WHERE m.user_id=? ORDER BY m.created_at DESC").bind(userId).all(),
+      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,u.display_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM v8_organization_memberships m JOIN v8_organization_memberships own ON own.organization_id=m.organization_id AND own.user_id=? AND own.membership_status='active' AND own.member_role IN ('owner','admin') JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status='pending' ORDER BY m.created_at ASC LIMIT 200").bind(userId).all(),
+      db.prepare("SELECT permission_id,entity_type,entity_id,permission_level,expires_at,created_at FROM v8_content_edit_permissions WHERE user_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 200").bind(userId).all(),
       db.prepare("SELECT request_id,entity_type,entity_id,permission_level,requester_note,request_status,reviewer_note,created_at,reviewed_at FROM v8_permission_requests WHERE account_id=? ORDER BY created_at DESC LIMIT 100").bind(userId).all()
     ]);
     return json({ok:true,memberships:memberships.results||[],managed_memberships:managed.results||[],permissions:permissions.results||[],permission_requests:requests.results||[]},200,origin);
@@ -1100,14 +1105,14 @@ async function handleV8(request,env,db,url,origin) {
     if(!organizationId) return json({error:"ID organisasi tidak tersedia."},400,origin);
     const org=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND archived_at IS NULL").bind(organizationId).first();
     if(!org) return json({error:"Organisasi tidak ditemukan atau tidak aktif."},404,origin);
-    const existing=await db.prepare("SELECT membership_id,membership_status FROM organization_members WHERE organization_id=? AND user_id=?").bind(organizationId,auth.session.account_id).first();
+    const existing=await db.prepare("SELECT membership_id,membership_status FROM v8_organization_memberships WHERE organization_id=? AND user_id=?").bind(organizationId,auth.session.account_id).first();
     if(existing?.membership_status==="active") return json({ok:true,already_member:true,membership_id:existing.membership_id,message:"Akun ini sudah menjadi anggota organisasi."},200,origin);
     if(existing?.membership_status==="pending") return json({ok:true,pending:true,membership_id:existing.membership_id,message:"Permintaan bergabung sudah menunggu persetujuan pengelola organisasi."},200,origin);
     const membershipId=existing?.membership_id||"mbr_"+crypto.randomUUID().replace(/-/g,"");
     if(existing){
-      await db.prepare("UPDATE organization_members SET member_role='member',membership_status='pending',updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(membershipId).run();
+      await db.prepare("UPDATE v8_organization_memberships SET member_role='member',membership_status='pending',updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(membershipId).run();
     }else{
-      await db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'member','pending')").bind(membershipId,organizationId,auth.session.account_id).run();
+      await db.prepare("INSERT INTO v8_organization_memberships(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'member','pending')").bind(membershipId,organizationId,auth.session.account_id).run();
     }
     return json({ok:true,membership_id:membershipId,membership_status:"pending",message:"Permintaan bergabung dikirim dan menunggu persetujuan pengelola organisasi."},201,origin);
   }
@@ -1116,14 +1121,14 @@ async function handleV8(request,env,db,url,origin) {
     if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
     if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi."},403,origin);
     const id=decodeURIComponent(p.slice("/api/v1/organization-memberships/".length));
-    const member=await db.prepare("SELECT membership_id,organization_id FROM organization_members WHERE membership_id=? AND membership_status='pending'").bind(id).first();
+    const member=await db.prepare("SELECT membership_id,organization_id FROM v8_organization_memberships WHERE membership_id=? AND membership_status='pending'").bind(id).first();
     if(!member) return json({error:"Permintaan anggota tidak ditemukan."},404,origin);
-    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin')").bind(member.organization_id,auth.session.account_id).first();
+    const manager=await db.prepare("SELECT membership_id FROM v8_organization_memberships WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin')").bind(member.organization_id,auth.session.account_id).first();
     if(!manager) return json({error:"Hanya pemilik atau admin organisasi yang dapat memproses anggota."},403,origin);
     const nextStatus=String(body.membership_status||"");
     const role=String(body.member_role||"member");
     if(!["active","rejected"].includes(nextStatus)||!["member","editor"].includes(role)) return json({error:"Status atau peran anggota tidak valid."},400,origin);
-    await db.prepare("UPDATE organization_members SET membership_status=?,member_role=?,granted_by_user_id=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(nextStatus,nextStatus==="active"?role:"member",auth.session.account_id,id).run();
+    await db.prepare("UPDATE v8_organization_memberships SET membership_status=?,member_role=?,granted_by_user_id=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(nextStatus,nextStatus==="active"?role:"member",auth.session.account_id,id).run();
     return json({ok:true,membership_id:id,membership_status:nextStatus,member_role:nextStatus==="active"?role:"member"},200,origin);
   }
   if(p==="/api/v1/permission-requests"&&method==="POST"){
@@ -1148,7 +1153,7 @@ async function handleV8(request,env,db,url,origin) {
     const archiveFilter=entityType==="person"?"":" AND archived_at IS NULL";
     const target=await db.prepare("SELECT "+targetColumn+" AS id FROM "+targetTable+" WHERE "+targetColumn+"=?"+archiveFilter).bind(resolvedId).first();
     if(!target) return json({error:"Data arsip tidak ditemukan."},404,origin);
-    const permission=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityType,resolvedId).first();
+    const permission=await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityType,resolvedId).first();
     if(permission) return json({ok:true,already_granted:true,message:"Akun ini sudah memiliki izin aktif untuk entri tersebut."},200,origin);
     const pending=await db.prepare("SELECT request_id FROM v8_permission_requests WHERE account_id=? AND entity_type=? AND entity_id=? AND request_status='pending'").bind(auth.session.account_id,entityType,resolvedId).first();
     if(pending) return json({ok:true,pending:true,request_id:pending.request_id,message:"Permintaan izin untuk entri ini sudah menunggu review."},200,origin);
@@ -1164,8 +1169,8 @@ async function handleV8(request,env,db,url,origin) {
     const organizationId=decodeURIComponent(orgProfileMatch[1]);
     const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND archived_at IS NULL").bind(organizationId).first();
     if(!organization) return json({error:"Organisasi tidak ditemukan."},404,origin);
-    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
-    const permission=manager?null:await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
+    const manager=await db.prepare("SELECT membership_id FROM v8_organization_memberships WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
+    const permission=manager?null:await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
     if(!manager&&!permission) return json({error:"Hanya pemilik/admin organisasi atau pemegang izin edit yang dapat mengubah profil ini."},403,origin);
     const name=v8CleanText(body.display_name,180),type=v8CleanText(body.organization_type,100);
     const city=v8CleanText(body.location,180),address=v8CleanText(body.address,250);
@@ -1252,8 +1257,8 @@ async function handleV8(request,env,db,url,origin) {
     const organizationId=v8CleanText(body.organization_id,180);
     if(organizationId){
       if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi untuk menerbitkan postingan organisasi."},403,origin);
-      const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
-      const permission=manager?null:await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
+      const manager=await db.prepare("SELECT membership_id FROM v8_organization_memberships WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
+      const permission=manager?null:await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
       if(!manager&&!permission) return json({error:"Akun ini belum memiliki izin untuk menerbitkan postingan organisasi."},403,origin);
       const postId="orgpost_"+crypto.randomUUID().replace(/-/g,"");
       await db.prepare("INSERT INTO v8_organization_profile_posts(post_id,organization_id,created_by_user_id,body,media_json) VALUES(?,?,?,?,?)").bind(postId,organizationId,auth.session.account_id,text,JSON.stringify(media)).run();
@@ -1342,12 +1347,12 @@ async function handleV8(request,env,db,url,origin) {
     if(type==="film_information"){
       if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Fitur Tambah Judul hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
       if(auth.session.verification_status!=="verified") return json({error:"Akun Studio/Komunitas harus terverifikasi sebelum mengirim judul."},403,origin);
-      const membership=await db.prepare("SELECT organization_id FROM organization_members WHERE user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(auth.session.account_id).first();
+      const membership=await db.prepare("SELECT organization_id FROM v8_organization_memberships WHERE user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(auth.session.account_id).first();
       if(!membership) return json({error:"Akun Studio/Komunitas harus memiliki organisasi terverifikasi atau keanggotaan editor yang disetujui."},403,origin);
       const entityId=v8CleanText(body.entity_id,180);
       if(entityId){
-        const direct=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='film' AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityId).first();
-        const orgAccess=await db.prepare("SELECT 1 AS allowed FROM organization_members om JOIN film_organizations fo ON fo.organization_id=om.organization_id WHERE om.user_id=? AND om.membership_status='active' AND om.member_role IN ('owner','admin','editor') AND fo.film_id=? LIMIT 1").bind(auth.session.account_id,entityId).first();
+        const direct=await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type='film' AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityId).first();
+        const orgAccess=await db.prepare("SELECT 1 AS allowed FROM v8_organization_memberships om JOIN film_organizations fo ON fo.organization_id=om.organization_id WHERE om.user_id=? AND om.membership_status='active' AND om.member_role IN ('owner','admin','editor') AND fo.film_id=? LIMIT 1").bind(auth.session.account_id,entityId).first();
         if(!direct&&!orgAccess) return json({error:"Akun ini belum memiliki izin edit untuk film tersebut. Ajukan izin melalui detail film."},403,origin);
       }
     }
