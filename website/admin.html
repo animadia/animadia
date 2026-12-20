@@ -78,15 +78,17 @@ function positionAdminDatePicker(panel,trigger){
  const viewport=window.visualViewport;
  const viewLeft=viewport?viewport.offsetLeft:0,viewTop=viewport?viewport.offsetTop:0;
  const viewWidth=viewport?viewport.width:window.innerWidth,viewHeight=viewport?viewport.height:window.innerHeight;
- const rect=trigger.getBoundingClientRect(),gutter=10;
- const width=Math.max(0,Math.min(320,viewWidth-gutter*2));
- const maxHeight=Math.max(120,viewHeight-gutter*2);
+ const rect=trigger.getBoundingClientRect();
+ const gutter=Math.max(2,Math.min(10,Math.min(viewWidth,viewHeight)/20));
+ const width=Math.max(1,Math.min(320,viewWidth-gutter*2));
+ const maxHeight=Math.max(1,viewHeight-gutter*2);
  panel.style.position='fixed';panel.style.zIndex='100050';panel.style.boxSizing='border-box';panel.style.width=width+'px';
  panel.style.maxHeight=maxHeight+'px';panel.style.overflowY='auto';panel.style.overscrollBehavior='contain';
  const height=Math.min(panel.scrollHeight||350,maxHeight);
  const below=viewTop+viewHeight-rect.bottom,above=rect.top-viewTop;
  const placeAbove=below<height+8&&above>below;
- const top=placeAbove?Math.max(viewTop+gutter,rect.top-height-8):Math.min(rect.bottom+8,viewTop+viewHeight-height-gutter);
+ const candidateTop=placeAbove?rect.top-height-8:rect.bottom+8;
+ const top=Math.max(viewTop+gutter,Math.min(candidateTop,viewTop+viewHeight-height-gutter));
  const left=Math.max(viewLeft+gutter,Math.min(rect.left,viewLeft+viewWidth-width-gutter));
  panel.style.top=top+'px';panel.style.left=left+'px';
 }
