@@ -67,16 +67,19 @@ const configs={
 };
 
 function positionAdminDatePicker(panel,trigger){
- const rect=trigger.getBoundingClientRect();
- const width=Math.max(220,Math.min(320,window.innerWidth-24));
- const maxHeight=Math.max(180,window.innerHeight-24);
- panel.style.position='fixed';panel.style.zIndex='100050';panel.style.width=width+'px';
- panel.style.maxHeight=maxHeight+'px';panel.style.overflowY='auto';
+ const viewport=window.visualViewport;
+ const viewLeft=viewport?viewport.offsetLeft:0,viewTop=viewport?viewport.offsetTop:0;
+ const viewWidth=viewport?viewport.width:window.innerWidth,viewHeight=viewport?viewport.height:window.innerHeight;
+ const rect=trigger.getBoundingClientRect(),gutter=10;
+ const width=Math.max(0,Math.min(320,viewWidth-gutter*2));
+ const maxHeight=Math.max(120,viewHeight-gutter*2);
+ panel.style.position='fixed';panel.style.zIndex='100050';panel.style.boxSizing='border-box';panel.style.width=width+'px';
+ panel.style.maxHeight=maxHeight+'px';panel.style.overflowY='auto';panel.style.overscrollBehavior='contain';
  const height=Math.min(panel.scrollHeight||350,maxHeight);
- const below=window.innerHeight-rect.bottom,above=rect.top;
- const placeAbove=below<height+12&&above>below;
- const top=placeAbove?Math.max(12,rect.top-height-8):Math.min(rect.bottom+8,Math.max(12,window.innerHeight-height-12));
- const left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12));
+ const below=viewTop+viewHeight-rect.bottom,above=rect.top-viewTop;
+ const placeAbove=below<height+8&&above>below;
+ const top=placeAbove?Math.max(viewTop+gutter,rect.top-height-8):Math.min(rect.bottom+8,viewTop+viewHeight-height-gutter);
+ const left=Math.max(viewLeft+gutter,Math.min(rect.left,viewLeft+viewWidth-width-gutter));
  panel.style.top=top+'px';panel.style.left=left+'px';
 }
 function closeAdminDatePicker(panel){
@@ -86,6 +89,7 @@ function closeAdminDatePicker(panel){
  if(!context)return;
  window.removeEventListener('resize',context.update);
  window.removeEventListener('scroll',context.update,true);
+ if(context.viewport){context.viewport.removeEventListener('resize',context.update);context.viewport.removeEventListener('scroll',context.update);}
  document.removeEventListener('pointerdown',context.outside,true);
  if(context.parent&&context.parent.isConnected){
   context.parent.insertBefore(panel,context.next&&context.next.parentNode===context.parent?context.next:null);
@@ -139,10 +143,13 @@ function mountDatePickers(root){
    panel.classList.remove('hidden');
    const update=()=>{if(!panel.classList.contains('hidden'))positionAdminDatePicker(panel,trigger);};
    const outside=event=>{if(!panel.contains(event.target)&&!trigger.contains(event.target))closeAdminDatePicker(panel);};
-   panel.__aniDatePickerContext={parent,next,update,outside};
+   const viewport=window.visualViewport;
+   panel.__aniDatePickerContext={parent,next,update,outside,viewport};
    update();
+   window.requestAnimationFrame(update);
    window.addEventListener('resize',update);
    window.addEventListener('scroll',update,true);
+   if(viewport){viewport.addEventListener('resize',update);viewport.addEventListener('scroll',update);}
    document.addEventListener('pointerdown',outside,true);
   };
  });
