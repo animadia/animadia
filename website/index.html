@@ -135,7 +135,7 @@ body{overflow-x:hidden}
 .calendar-placeholder{color:var(--muted)}
 .calendar-value{color:var(--ink);font-weight:700}
 .calendar-icon{font-size:17px;color:var(--red)}
-.calendar-popover{position:absolute;z-index:80;top:calc(100% + 7px);left:0;width:min(320px,calc(100vw - 44px));padding:13px;background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:0 18px 48px #0003}
+.calendar-popover{position:fixed;z-index:100050;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:13px;background:var(--panel);border:1px solid var(--line);border-radius:15px;box-shadow:0 18px 48px #0003}
 .calendar-head{display:grid;grid-template-columns:34px 1fr 34px;align-items:center;text-align:center;margin-bottom:10px}
 .calendar-head b{font-size:13px;text-transform:capitalize}
 .calendar-nav{border:1px solid var(--line);background:var(--panel2);color:var(--ink);width:30px;height:30px;border-radius:9px;font-size:22px;line-height:1}
@@ -291,6 +291,9 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
     const d=defaultValue?new Date(defaultValue+"T12:00:00"):new Date();
     return new Date(d.getFullYear(),d.getMonth(),1);
   });
+  const [popoverPosition,setPopoverPosition]=useState(null);
+  const triggerRef=React.useRef(null);
+  const popoverRef=React.useRef(null);
   const weekdays=["Sen","Sel","Rab","Kam","Jum","Sab","Min"];
   const monthLabel=new Intl.DateTimeFormat("id-ID",{month:"long",year:"numeric"}).format(view);
   const days=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
@@ -307,23 +310,62 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
   });
   const display=value?new Intl.DateTimeFormat("id-ID",{day:"numeric",month:"long",year:"numeric"}).format(selected):"";
   const move=n=>setView(new Date(view.getFullYear(),view.getMonth()+n,1));
-  return React.createElement("div",{className:"calendar-field"},
-    React.createElement("input",{type:"hidden",name,value}),
-    React.createElement("button",{type:"button",className:"field calendar-trigger",onClick:()=>setOpen(!open),"aria-expanded":open},
-      React.createElement("span",{className:value?"calendar-value":"calendar-placeholder"},display||placeholder),
-      React.createElement("span",{className:"calendar-icon"},"▦")),
-    open&&React.createElement("div",{className:"calendar-popover"},
+  React.useEffect(()=>{
+    if(!open){setPopoverPosition(null);return;}
+    const updatePosition=()=>{
+      const anchor=triggerRef.current;
+      if(!anchor)return;
+      const rect=anchor.getBoundingClientRect();
+      const width=Math.max(220,Math.min(320,window.innerWidth-24));
+      const maxHeight=Math.max(180,window.innerHeight-24);
+      const estimatedHeight=Math.min(360,maxHeight);
+      const spaceBelow=window.innerHeight-rect.bottom;
+      const placeAbove=spaceBelow<estimatedHeight+12&&rect.top>spaceBelow;
+      const top=placeAbove
+        ? Math.max(12,rect.top-estimatedHeight-8)
+        : Math.min(rect.bottom+8,Math.max(12,window.innerHeight-estimatedHeight-12));
+      const left=Math.max(12,Math.min(rect.left,window.innerWidth-width-12));
+      setPopoverPosition({position:"fixed",top,left,width,maxHeight:"calc(100dvh - 24px)"});
+    };
+    updatePosition();
+    window.addEventListener("resize",updatePosition);
+    window.addEventListener("scroll",updatePosition,true);
+    const onOutside=event=>{
+      if(!triggerRef.current?.contains(event.target)&&!popoverRef.current?.contains(event.target))setOpen(false);
+    };
+    const onKeyDown=event=>{if(event.key==="Escape")setOpen(false);};
+    document.addEventListener("pointerdown",onOutside,true);
+    document.addEventListener("keydown",onKeyDown);
+    return ()=>{
+      window.removeEventListener("resize",updatePosition);
+      window.removeEventListener("scroll",updatePosition,true);
+      document.removeEventListener("pointerdown",onOutside,true);
+      document.removeEventListener("keydown",onKeyDown);
+    };
+  },[open,view]);
+  const chooseDate=date=>{setValue(date);setOpen(false);};
+  const popover=open&&popoverPosition&&ReactDOM.createPortal(
+    React.createElement("div",{ref:popoverRef,className:"calendar-popover",style:popoverPosition,role:"dialog","aria-label":"Pilih tanggal"},
       React.createElement("div",{className:"calendar-head"},
         React.createElement("button",{type:"button",className:"calendar-nav",onClick:()=>move(-1),"aria-label":"Bulan sebelumnya"},"‹"),
         React.createElement("b",null,monthLabel),
         React.createElement("button",{type:"button",className:"calendar-nav",onClick:()=>move(1),"aria-label":"Bulan berikutnya"},"›")),
       React.createElement("div",{className:"calendar-grid"},weekdays.map(day=>React.createElement("span",{className:"calendar-weekday",key:day},day))),
       React.createElement("div",{className:"calendar-grid"},
-        cells.map((cell,i)=>cell?React.createElement("button",{type:"button",key:cell.date,className:"calendar-day"+(cell.selected?" selected":"")+(cell.today?" today":""),onClick:()=>{setValue(cell.date);setOpen(false);}},
-          String(cell.day)):React.createElement("span",{key:"empty-"+i,className:"calendar-blank"}))),
+        cells.map((cell,i)=>cell
+          ? React.createElement("button",{type:"button",key:cell.date,className:"calendar-day"+(cell.selected?" selected":"")+(cell.today?" today":""),"aria-pressed":cell.selected,onClick:()=>chooseDate(cell.date)},String(cell.day))
+          : React.createElement("span",{key:"empty-"+i,className:"calendar-blank"}))),
       React.createElement("div",{className:"calendar-foot"},
         React.createElement("button",{type:"button",className:"calendar-clear",onClick:()=>{setValue("");setOpen(false);}},"Hapus tanggal"),
-        React.createElement("button",{type:"button",className:"calendar-today",onClick:()=>{const d=new Date();const v=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");setValue(v);setView(new Date(d.getFullYear(),d.getMonth(),1));setOpen(false);}},"Hari ini"))));
+        React.createElement("button",{type:"button",className:"calendar-today",onClick:()=>{const d=new Date();chooseDate([d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-"));setView(new Date(d.getFullYear(),d.getMonth(),1));}},"Hari ini"))),
+    document.body
+  );
+  return React.createElement("div",{className:"calendar-field"},
+    React.createElement("input",{type:"hidden",name,value}),
+    React.createElement("button",{ref:triggerRef,type:"button",className:"field calendar-trigger",onClick:()=>setOpen(v=>!v),"aria-haspopup":"dialog","aria-expanded":open},
+      React.createElement("span",{className:value?"calendar-value":"calendar-placeholder"},display||placeholder),
+      React.createElement("span",{className:"calendar-icon","aria-hidden":"true"},"▦")),
+    popover);
 }
 function App() {
     const getCk = n => (document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')) || [])[1];
@@ -881,68 +923,94 @@ function App() {
                         React.createElement("div", { className: "sortbox" },
                             React.createElement("label", null, "Urutkan"),
                             React.createElement("select", { value: sort, onChange: e => setSort(e.target.value) },
-                                React.createElement("option"page === 'profile' && renderProfilePage(),
-                "profile-page-avatar", "data-ani-media-key": "profile:" + String(profileView.profile.username) + ":avatar", src: profileView.profile.avatar_url, alt: "Foto profil " + profileView.profile.display_name }) : React.createElement("div", { className: "profile-page-avatar avatar-placeholder" }, initials(profileView.profile.display_name || profileView.profile.full_name)),
-                        React.createElement("div", { className: "profile-page-identity" },
-                            React.createElement("div", { className: "eyebrow ink" }, profileView.profile.category_label || accountTypeLabel(profileView.profile.account_type)),
-                            React.createElement("h1", null, profileView.profile.display_name || profileView.profile.full_name),
-                            React.createElement("span", null, "@" + profileView.profile.username),
-                            profileView.profile.verification_status === 'verified' && React.createElement("span", { className: "verified-pill" }, "✓ Terverifikasi")),
-                        authUser && authUser.username === profileView.profile.username && React.createElement("button", { className: "action", onClick: () => setProfileEditMode(!profileEditMode) }, profileEditMode ? "Tutup editor" : "Edit Profile")),
-                    profileView.profile.is_placeholder && React.createElement("div", { className: "placeholder-notice" },
-                        React.createElement("b", null, "Profil arsip belum diklaim"),
-                        React.createElement("p", null, "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
-                        React.createElement("button", { className: "action", onClick: () => { setAuthMode('signup'); setAuthNameMatch(true); setModal('account'); } }, "Klaim profil / Buat Akun")),
-                    profileEditMode && authUser && authUser.username === profileView.profile.username && React.createElement("form", { className: "profile-edit-form", onSubmit: saveProfile },
-                        React.createElement("h2", null, "Edit Profile"),
-                        React.createElement("div", { className: "profile-edit-grid" },
-                            React.createElement("label", null, "Nama tampilan", React.createElement("input", { className: "field", name: "display_name", defaultValue: profileView.profile.display_name || '' })),
-                            React.createElement("label", null, "Lokasi", React.createElement("input", { className: "field", name: "location", defaultValue: profileView.profile.location || '' })),
-                            React.createElement("label", null, "Website", React.createElement("input", { className: "field", name: "website", type: "url", defaultValue: profileView.profile.website || '' })),
-                            React.createElement("label", null, "URL Foto Profil", React.createElement("input", { className: "field", name: "avatar_url", type: "url", defaultValue: profileView.profile.avatar_url || '' })),
-                            React.createElement("label", null, "URL Cover", React.createElement("input", { className: "field", name: "cover_url", type: "url", defaultValue: profileView.profile.cover_url || '' }))),
-                        React.createElement("label", null, "Bio / Deskripsi", React.createElement("textarea", { className: "field", name: "biography", rows: 4, defaultValue: profileView.profile.biography || '' })),
-                        React.createElement("h3", null, "Tautan sosial"),
-                        React.createElement("div", { className: "profile-edit-grid" },
-                            ['website','instagram','x','facebook','letterboxd','imdb','linkedin'].map(provider => React.createElement("label", { key: provider }, provider === 'x' ? "X" : provider[0].toUpperCase() + provider.slice(1),
-                                React.createElement("input", { className: "field", type: "url", name: "link_" + provider, defaultValue: profileView.links?.find(link=>link.provider===provider)?.url || (provider==='website'?profileView.profile.website||'':'') }))),
-                        React.createElement("h3", null, "Bagian profil"),
-                        React.createElement("div", { className: "profile-section-toggles" },
-                            React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_about", defaultChecked: profileView.profile.profile_layout?.sections?.about !== false }), " Tentang"),
-                            React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_links", defaultChecked: profileView.profile.profile_layout?.sections?.links !== false }), " Tautan"),
-                            React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_posts", defaultChecked: profileView.profile.profile_layout?.sections?.posts !== false }), " Postingan")),
-                        React.createElement("h3", null, "Tambahkan bagian bebas"),
-                        React.createElement("input", { className: "field", name: "custom_title", placeholder: "Judul bagian, misalnya Portofolio / Penghargaan" }),
-                        React.createElement("textarea", { className: "field", name: "custom_body", rows: 3, placeholder: "Isi bagian baru…" }),
-                        React.createElement("button", { className: "action" }, "Simpan perubahan"),
-                        profileNotice && React.createElement("p", { className: "auth-message info" }, profileNotice)),
-                    profileView.profile.profile_layout?.sections?.about !== false && React.createElement("section", { className: "profile-bio" },
-                        React.createElement("h2", null, "Tentang"),
-                        React.createElement("p", null, profileView.profile.biography || "Belum ada deskripsi profil."),
-                        profileView.profile.location && React.createElement("span", null, "⌖ " + profileView.profile.location)),
-                    profileView.profile.profile_layout?.sections?.links !== false && React.createElement("section", { className: "profile-social" },
-                        React.createElement("h2", null, "Tautan"),
-                        (profileView.links || []).length ? profileView.links.map(link=>React.createElement("a",{key:link.provider,href:link.url,target:"_blank",rel:"noreferrer"},link.provider==="x"?"X":link.provider[0].toUpperCase()+link.provider.slice(1)+" ↗")) : React.createElement("p",{className:"muted"},"Belum ada tautan sosial.")),
-                    authUser && authUser.username === profileView.profile.username && profileView.profile.profile_layout?.sections?.posts !== false && React.createElement("form", { className: "profile-post-form", onSubmit: submitProfilePost },
-                        React.createElement("h2", null, "Buat Postingan"),
-                        React.createElement("textarea", { className: "field", name: "body", rows: 3, placeholder: "Bagikan proses, karya, kabar produksi, atau pembaruan…" }),
-                        React.createElement("input", { className: "field", type: "url", name: "media_url", placeholder: "Tautan gambar / video (opsional)" }),
-                        React.createElement("input", { className: "field", name: "media_alt", placeholder: "Keterangan media (opsional)" }),
-                        React.createElement("button", { className: "action" }, "Terbitkan postingan")),
-                    (profileView.profile.profile_layout?.customSections||[]).filter(section=>section.visible!==false).map(section=>React.createElement("section",{className:"profile-custom-section",key:section.id},
-                        React.createElement("h2",null,section.title),
-                        React.createElement("p",null,section.body),
-                        authUser && authUser.username===profileView.profile.username && React.createElement("button",{className:"tinybtn",onClick:()=>removeCustomProfileSection(section.id)},"Hapus bagian"))),
-                    profileView.profile.profile_layout?.sections?.posts !== false && React.createElement("section", { className: "profile-posts" },
-                        React.createElement("h2", null, "Postingan"),
-                        (profileView.posts || []).length ? profileView.posts.map(post=>React.createElement("article",{className:"profile-post",key:post.post_id},
-                            React.createElement("small",null,new Date(post.created_at).toLocaleDateString('id-ID',{day:'numeric',month:'long',year:'numeric'})),
-                            post.body && React.createElement("p",null,post.body),
-                            (post.media||[]).map(media=>React.createElement("a",{key:media.url,href:media.url,target:"_blank",rel:"noreferrer"},
-                                /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(media.url) ? React.createElement("img",{src:media.url,alt:media.alt||"Media postingan"}) : "Buka media ↗")))) :
-                            React.createElement("div",{className:"section-empty compact-empty"},"Belum ada postingan."))) :
-                React.createElement("div", { className: "empty-state" }, "Profil belum tersedia.")),
-page === 'about' && React.createElement(React.Fragment, null,
+                                React.createElement("option", null, "Terlama"),
+                                React.createElement("option", null, "Terbaru"),
+                                React.createElement("option", null, "Populer"),
+                                React.createElement("option", null, "A\u2013Z")))),
+                    React.createElement("div", { className: "filter-bottom" },
+                        React.createElement("span", null, query ? `Pencarian: “${query}”` : 'Cari dapat mencakup catatan, deskripsi arsip, dan kredit produksi.'),
+                        React.createElement("button", { onClick: () => { setQuery(''); setFilmCategory('Semua'); setPeriod('Semua tahun'); setSort('Terlama'); } }, "Reset filter \u21BA"))),
+                shown.length ? React.createElement("div", { className: "grid" }, shown.map(filmCard)) : React.createElement("div", { className: "empty-state" },
+                    React.createElement("b", null, "Tidak ada judul yang cocok."),
+                    React.createElement("p", null, "Ubah kata pencarian atau longgarkan filter yang sedang aktif."),
+                    React.createElement("button", { className: "action", onClick: () => { setQuery(''); setFilmCategory('Semua'); setPeriod('Semua tahun'); } }, "Tampilkan semua judul"))),
+            page === 'studios' && React.createElement(React.Fragment, null,
+                React.createElement("div", { className: "page-intro" },
+                    React.createElement("div", null,
+                        React.createElement("div", { className: "eyebrow ink" }, "EKOSISTEM ANIMASI"),
+                        React.createElement("h1", null, "Studio & institusi"),
+                        React.createElement("p", null, "Direktori identitas studio, komunitas, sekolah, dan kampus yang tercatat dalam arsip.")),
+                    React.createElement("span", { className: "resultcount" },
+                        filteredDirectory.length,
+                        " identitas")),
+                React.createElement("div", { className: "filter-panel directory-filter" },
+                    React.createElement("div", { className: "chips" }, ['Semua', 'Studio', 'Komunitas', 'Sekolah', 'Kampus'].map(t => React.createElement("button", { className: 'chip ' + (orgFilter === t ? 'active' : ''), key: t, onClick: () => setOrgFilter(t) }, t)))),
+                orgSections.map(sec => { const items = orgFilter === 'Semua' ? sec.items : sec.items.filter(x => x.type === orgFilter); return items.length ? React.createElement("section", { className: "directory-section", key: sec.id },
+                    React.createElement("div", { className: "sectionhead" },
+                        React.createElement("div", null,
+                            React.createElement("h2", null, sec.title),
+                            React.createElement("p", null, sec.subtitle)),
+                        React.createElement("span", { className: "resultcount" },
+                            items.length,
+                            " logo")),
+                    React.createElement("div", { className: "directory-grid" }, items.map(directoryTile))) : null; }),
+                React.createElement("p", { className: "directory-note" }, "Logo resmi belum tersedia pada workbook sumber. Monogram di atas hanya placeholder netral, bukan identitas resmi. Arahkan kursor selama 0,8 detik untuk melihat nama dan domisili, atau tekan logonya untuk membuka profil.")),
+            page === 'festivals' && React.createElement(React.Fragment, null,
+                React.createElement("div", { className: "page-intro" },
+                    React.createElement("div", null,
+                        React.createElement("div", { className: "eyebrow ink" }, "AGENDA & EKOSISTEM"),
+                        React.createElement("h1", null, "Festival dan acara"),
+                        React.createElement("p", null, "Festival, market, screening, podcast, event kampus, dan kegiatan komunitas.")),
+                    React.createElement("button", { className: "action", onClick: () => setModal('event') }, "+ Usulkan acara")),
+                React.createElement("div", { className: "festival-tabs" }, [['Semua', 'Semua status'], ['ongoing', 'Terbaru / Populer'], ['soon', 'Coming Soon'], ['archive', 'Arsip'], ['verify', 'Perlu verifikasi']].map(([v, t]) => React.createElement("button", { className: festivalTab === v ? 'active' : '', key: v, onClick: () => setFestivalTab(v) }, t))),
+                (festivalTab === 'Semua' || festivalTab === 'ongoing') && React.createElement("section", { className: "festival-section", id: "ongoing" },
+                    React.createElement("div", { className: "sectionhead" },
+                        React.createElement("div", null,
+                            React.createElement("h2", null, "Terbaru / Populer"),
+                            React.createElement("p", null, "Acara yang sedang berlangsung dan aktif diperbarui.")),
+                        React.createElement("span", { className: "status-note live" }, "\u25CF Berlangsung")),
+                    React.createElement("div", { className: "section-empty compact-empty" },
+                        React.createElement("div", { className: "empty-mark" }, "\u25C9"),
+                        React.createElement("div", null,
+                            React.createElement("b", null, "Belum ada acara dengan periode berlangsung yang terverifikasi."),
+                            React.createElement("p", null, "Entri tanpa tanggal mulai dan selesai tidak dimasukkan ke bagian ini.")),
+                        React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Tambahkan informasi"))),
+                (festivalTab === 'Semua' || festivalTab === 'soon') && React.createElement("section", { className: "festival-section", id: "soon" },
+                    React.createElement("div", { className: "sectionhead" },
+                        React.createElement("div", null,
+                            React.createElement("h2", null, "Coming Soon"),
+                            React.createElement("p", null, "Acara mendatang dengan tanggal penyelenggaraan yang sudah dipastikan.")),
+                        React.createElement("span", { className: "status-note upcoming" }, "\u25F7 Akan datang")),
+                    React.createElement("div", { className: "section-empty compact-empty" },
+                        React.createElement("div", { className: "empty-mark" }, "\u25F7"),
+                        React.createElement("div", null,
+                            React.createElement("b", null, "Belum ada jadwal mendatang yang terverifikasi."),
+                            React.createElement("p", null, "Kirim tanggal dan sumber resmi agar festival dapat ditampilkan di sini.")),
+                        React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Usulkan jadwal"))),
+                festivalTab === 'archive' && React.createElement("p", { className: "festival-empty-inline" }, "Belum ada festival yang dapat dipastikan sudah selesai dan tidak aktif dari data arsip saat ini."),
+                (festivalTab === 'Semua' || festivalTab === 'verify') && React.createElement("section", { className: "festival-section", id: "verify" },
+                    React.createElement("div", { className: "sectionhead" },
+                        React.createElement("div", null,
+                            React.createElement("h2", null, "Menunggu verifikasi jadwal"),
+                            React.createElement("p", null, "Nama, jenis, dan domisili yang tercatat pada rekap Excel. Status belum diasumsikan.")),
+                        React.createElement("span", { className: "resultcount" },
+                            DB.festivals.length,
+                            " entri")),
+                    React.createElement("div", { className: "festival-grid" }, DB.festivals.map(festCard))),
+                React.createElement("p", { className: "directory-note" }, "Workbook belum menyediakan tanggal mulai/selesai, status aktif, harga tiket, poster resmi, dan mitra untuk setiap entri. Informasi yang belum tersedia tidak ditampilkan sebagai status acara.")),
+            page === 'history' && React.createElement(React.Fragment, null,
+                React.createElement("div", { className: "page-intro" },
+                    React.createElement("div", null,
+                        React.createElement("div", { className: "eyebrow ink" }, "AKTIVITAS PERANGKAT"),
+                        React.createElement("h1", null, "Terakhir dilihat"),
+                        React.createElement("p", null, "Riwayat ini hanya tersimpan pada browser yang sedang digunakan.")),
+                    React.createElement("button", { className: "linkbtn", onClick: () => { setHistory([]); setViews({}); } }, "Hapus riwayat")),
+                historyFilms.length ? React.createElement("div", { className: "grid" }, historyFilms.map(filmCard)) : React.createElement("div", { className: "empty-state" },
+                    React.createElement("b", null, "Riwayat masih kosong."),
+                    React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
+                    React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
+            page === 'profile' && renderProfilePage(),
+            page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
                     React.createElement("div", { className: "hero-copy" },
                         React.createElement("div", { className: "eyebrow" }, "TENTANG ANIMASIPAR"),
