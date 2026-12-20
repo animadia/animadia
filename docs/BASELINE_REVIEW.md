@@ -1,4 +1,4 @@
-# Animadia Baseline Review
+# AnimaSipar Baseline Review
 
 ## Scope
 
@@ -6,8 +6,8 @@ Reviewed the uploaded `AnimaSia_Sistem_v1.zip` and prepared a repository import 
 
 ## Source-preserving corrections in this import package
 
-- Product-facing labels in the public website, Admin, Editor, and React reference use **Animadia**.
-- The API's system status reports `Animadia - Sistem v1`.
+- At the original import snapshot, product-facing labels in the public website, Admin, Editor, and React reference used **Animadia**. The current product-facing name is **AnimaSipar**.
+- The imported API source originally reported `Animadia - Sistem v1`; the current source identity now reports `AnimaSipar - Sistem v1`.
 - The React reference account selector now matches the deployed static UI's four account types: `consumer`, `creator`, `studio`, and `community`.
 - Old locally stored account labels remain readable through a compatibility label mapper.
 - Existing browser storage keys, API hostnames, Worker/resource identifiers, globals, URL parameters, and R2 key prefixes are retained deliberately.

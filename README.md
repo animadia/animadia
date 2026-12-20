@@ -1,14 +1,14 @@
-# Animadia
+# AnimaSipar
 
-**Animadia** is an archive, discovery platform, and community network for animation works and the people and organizations behind them, initially focused on Indonesian animation.
+**AnimaSipar** is an archive, discovery platform, and community network for animation works and the people and organizations behind them, initially focused on Indonesian animation.
 
 ## Project identity
 
-The project was previously called **AnimaSia** in the supplied source package. It is now **Animadia**. The rename is a product/brand rename, not permission to blindly rename deployed infrastructure. Existing API hostnames, Cloudflare Worker names, D1 identifiers, storage paths, browser storage keys, cookies, and JavaScript globals are retained as compatibility identifiers until a separate migration is tested.
+The supplied source package used the name **AnimaSia**, followed by **Animadia** as an intermediate brand. The current product name is **AnimaSipar**. This is a product/brand change, not permission to blindly rename deployed infrastructure. Existing API hostnames, Cloudflare Worker names, D1 identifiers, storage paths, browser storage keys, cookies, and JavaScript globals are retained as compatibility identifiers until a separate migration is tested.
 
 ## Repository baseline
 
-This repository contains the current source snapshot from **AnimaSia Sistem v1**, with product-facing labels updated to Animadia and baseline project documentation. The original ZIP and workbook are preserved for provenance.
+This repository contains the current source snapshot from **AnimaSia Sistem v1**, with product-facing labels updated to AnimaSipar and baseline project documentation. The original ZIP and workbook are preserved for provenance.
 
 ### Structure
 
@@ -58,6 +58,7 @@ Read [AGENTS.md](AGENTS.md) for project-wide implementation rules and [CONTRIBUT
 ## Documentation
 
 - [Product specification](docs/PRODUCT_SPEC.md)
+- [Master revision baseline](docs/MASTER_REVISION_BASELINE.md)
 - [Decision log](docs/DECISIONS.md)
 - [Data model and archive integrity](docs/DATA_MODEL.md)
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)

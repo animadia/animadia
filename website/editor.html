@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#812b3f"><title>Editor Website · Animadia</title>
+<meta name="theme-color" content="#812b3f"><title>Editor Website · AnimaSipar</title>
 <style>
 :root{--bg:#f4efed;--panel:#fffaf8;--ink:#281d20;--muted:#786a6c;--red:#812b3f;--line:#e6d8d4;--soft:#f1e4e2;--blue:#2869ce;--green:#24744b}
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow:hidden}button,input,textarea,select{font:inherit}button{cursor:pointer}
@@ -9,7 +9,7 @@
 </style></head><body>
 <header class="top">
  <a class="btn light" href="/admin.html" style="text-decoration:none">← Admin</a>
- <div class="brand">Animadia<small>Visual Website Editor</small></div>
+ <div class="brand">AnimaSipar<small>Visual Website Editor</small></div>
  <span class="mode" id="modeLabel">Mode: Pilih elemen</span>
  <button class="btn light" id="selectMode">Pilih elemen</button>
  <button class="btn light" id="navMode">Navigasi situs</button>
@@ -19,7 +19,7 @@
  <button class="btn deploy" id="deployBtn">Deploy</button>
 </header>
 <div class="layout">
- <section class="canvas"><div class="frame-wrap"><iframe class="site-frame" id="siteFrame" src="about:blank" title="Pratinjau website Animadia"></iframe></div></section>
+ <section class="canvas"><div class="frame-wrap"><iframe class="site-frame" id="siteFrame" src="about:blank" title="Pratinjau website AnimaSipar"></iframe></div></section>
  <aside class="inspector">
   <h2>Alat Editor</h2><div class="muted">Klik elemen di pratinjau untuk memilih. Klik kanan membuka tindakan cepat. Perubahan masih berupa draft sampai tombol Deploy ditekan.</div>
   <section class="group"><h3>Elemen terpilih</h3><div class="target" id="selectedInfo">Belum ada elemen dipilih.</div><div class="row" style="margin-top:9px"><button class="btn light" id="resetBtn" disabled>Reset elemen</button><button class="btn light" id="hideBtn" disabled>Sembunyikan</button></div></section>
@@ -89,6 +89,6 @@ function attachFrame(){let doc;try{doc=frame.contentDocument;}catch(e){setStatus
 }
 frame.addEventListener('load',async()=>{try{await frame.contentWindow.__ANIMASIA_SITE_EDITS_READY; }catch{}await new Promise(r=>setTimeout(r,350));attachFrame();frameReady=true;for(const p of patches.values())previewPatch(p);});
 $('deployBtn').onclick=async()=>{if(!key){toast('Kunci admin tidak ditemukan. Buka Admin, hubungkan API, lalu kembali ke Editor Website.');return;}if(!confirm('Deploy seluruh perubahan visual ke website publik?'))return;$('deployBtn').disabled=true;setStatus('Menerbitkan perubahan…');try{const edits=[...patches.values()];await api('/api/v1/admin/site-edits',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});published=edits;try{localStorage.setItem('animasia_visual_editor_draft_v5',JSON.stringify(edits));}catch{}setStatus('Perubahan berhasil diterbitkan.');toast('Deploy berhasil. Muat ulang website publik untuk melihat hasilnya.');}catch(e){setStatus('Gagal deploy');toast('Deploy gagal: '+e.message);}finally{$('deployBtn').disabled=false;}};
-async function init(){if(!key){setStatus('API key belum ada. Hubungkan dulu melalui halaman Admin.');toast('Buka Admin dan hubungkan API Key terlebih dahulu.');return;}try{setStatus('Memuat draft terbit…');const data=await api('/api/v1/admin/site-edits');published=Array.isArray(data.edits)?data.edits:[];for(const p of published)patches.set(p.key,p);let restored=false;try{const raw=localStorage.getItem('animasia_visual_editor_draft_v5');if(raw){const draft=JSON.parse(raw);if(Array.isArray(draft)&&draft.length){patches=new Map(draft.filter(p=>p&&p.key).map(p=>[p.key,p]));restored=true;}}}catch{}history=[cloneMap(patches)];historyIndex=0;updateHistoryButtons();setStatus((restored?'Draft lokal dipulihkan. ':'')+published.length+' penyesuaian telah terbit.');frame.src='/?animasia-editor=1';}catch(e){setStatus('Tidak dapat memuat editor: '+e.message);toast('Pastikan API Worker Animadia - Sistem v1 sudah dipasang.');}}
+async function init(){if(!key){setStatus('API key belum ada. Hubungkan dulu melalui halaman Admin.');toast('Buka Admin dan hubungkan API Key terlebih dahulu.');return;}try{setStatus('Memuat draft terbit…');const data=await api('/api/v1/admin/site-edits');published=Array.isArray(data.edits)?data.edits:[];for(const p of published)patches.set(p.key,p);let restored=false;try{const raw=localStorage.getItem('animasia_visual_editor_draft_v5');if(raw){const draft=JSON.parse(raw);if(Array.isArray(draft)&&draft.length){patches=new Map(draft.filter(p=>p&&p.key).map(p=>[p.key,p]));restored=true;}}}catch{}history=[cloneMap(patches)];historyIndex=0;updateHistoryButtons();setStatus((restored?'Draft lokal dipulihkan. ':'')+published.length+' penyesuaian telah terbit.');frame.src='/?animasia-editor=1';}catch(e){setStatus('Tidak dapat memuat editor: '+e.message);toast('Pastikan API Worker AnimaSipar - Sistem v1 sudah dipasang.');}}
 init();
 </script></body></html>

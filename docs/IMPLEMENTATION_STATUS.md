@@ -1,4 +1,4 @@
-# Animadia Implementation Status
+# AnimaSipar Implementation Status
 
 **Baseline:** 20 December 2026. This status combines source-package review, GitHub repository inspection, and the latest observed Cloudflare deployment result. It is not an end-to-end production certification.
 
@@ -33,7 +33,7 @@
 
 ## Verified source and archive facts
 
-- Worker source reports Animadia - Sistem v1 and API version system-v1.0.0.
+- Worker source reports AnimaSipar - Sistem v1 and API version system-v1.0.0.
 - Worker source uses D1 binding DB (with legacy ID fallback).
 - Worker source includes a fallback to create six v7_* runtime tables using CREATE TABLE IF NOT EXISTS.
 - The v6 migration declares 23 tables.

@@ -1,10 +1,12 @@
-# Animadia Product Specification
+# AnimaSipar Product Specification
 
 **Baseline:** compiled from the supplied Sistem v1 package and project decisions available on 20 December 2026. This document separates product intent from verified implementation.
 
 ## Purpose
 
-Animadia is an archive and discovery platform for Indonesian animation. It preserves records of animation works and connects titles to creators, production studios, schools/campuses, communities, festivals, and production documentation.
+See [Master Revision Baseline](MASTER_REVISION_BASELINE.md) for the user's consolidated seven-group inventory of previously approved UI, account, media, metrics, documentation, Admin, and Editor requirements. That document records requirements, not proof of current implementation.
+
+AnimaSipar is an archive and discovery platform for Indonesian animation. It preserves records of animation works and connects titles to creators, production studios, schools/campuses, communities, festivals, and production documentation.
 
 ## Product areas
 
@@ -44,7 +46,7 @@ One film may have multiple assets: poster, banner, backdrop, still, gallery, and
 
 ## Ratings and metrics
 
-Keep native Animadia ratings separate from external provider snapshots. Any combined score must disclose its methodology and scale. Cross-platform rating counts are entries, not unique people. External data must come from manual entry or permitted APIs/access, not unauthorized scraping.
+Keep native AnimaSipar ratings separate from external provider snapshots. Any combined score must disclose its methodology and scale. Cross-platform rating counts are entries, not unique people. External data must come from manual entry or permitted APIs/access, not unauthorized scraping.
 
 The v1 notes describe Popular as server-side unique visitors per title in a rolling two-hour window and search suggestions from query terms seen by at least two visitors in 24 hours. Verify ingestion, deduplication, rate limits, and privacy behavior before calling these production-ready.
 

@@ -1,6 +1,6 @@
-# Contributing to Animadia
+# Contributing to AnimaSipar
 
-Thank you for helping build Animadia, an archive and community network for animation works and the people and organizations behind them.
+Thank you for helping build AnimaSipar, an archive and community network for animation works and the people and organizations behind them.
 
 ## Before making changes
 
@@ -8,6 +8,7 @@ Read:
 
 - [Repository instructions](AGENTS.md)
 - [Product specification](docs/PRODUCT_SPEC.md)
+- [Master revision baseline](docs/MASTER_REVISION_BASELINE.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
 

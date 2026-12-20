@@ -22,7 +22,7 @@ Cloudflare Workers Builds successfully completed both production Worker builds f
 - Cloudflare D1 binding: DB -> animasia-database
 - Production API URL: https://animasia-api.augies270.workers.dev
 
-The Worker source reports the product name as **Animadia - Sistem v1**. The legacy Worker name, API hostname, database name, and browser/API identifiers remain unchanged for compatibility.
+The inspected Worker source at the time of the original deployment audit reported **Animadia - Sistem v1**. The AnimaSipar brand update changes only the product-facing system label to **AnimaSipar - Sistem v1**. The legacy Worker name, API hostname, database name, and browser/API identifiers remain unchanged for compatibility.
 
 ## D1 observations from production endpoints
 
