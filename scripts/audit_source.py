@@ -211,6 +211,82 @@ with sqlite3.connect(":memory:") as db:
             raise SystemExit(f"FAIL: production-compatible v10 migration missing columns in {table_name}: " + ", ".join(sorted(required_columns - found)))
 print("PASS: v10 migration repairs partial production schema when documentation tables are missing")
 
+# Reproduce the inspected live D1 legacy layout and prove the one-time
+# preflight makes migration 0006 executable without replacing legacy tables.
+preflight_sql = (ROOT / "database/migrations/LIVE_D1_PREPARE_0006.sql").read_text(encoding="utf-8")
+with sqlite3.connect(":memory:") as db:
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript("""
+        CREATE TABLE films (film_id TEXT PRIMARY KEY);
+        CREATE TABLE app_users (user_id TEXT PRIMARY KEY);
+        CREATE TABLE media_assets (asset_id TEXT PRIMARY KEY);
+        CREATE TABLE organizations (organization_id TEXT PRIMARY KEY);
+        CREATE TABLE people (person_id TEXT PRIMARY KEY);
+        CREATE TABLE sources (source_id TEXT PRIMARY KEY);
+        CREATE TABLE comments (comment_id TEXT PRIMARY KEY);
+        CREATE TABLE film_view_events (
+            view_id TEXT PRIMARY KEY,
+            film_id TEXT NOT NULL REFERENCES films(film_id),
+            visitor_hash TEXT NOT NULL,
+            viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE film_popularity_windows (
+            popularity_id TEXT PRIMARY KEY, film_id TEXT NOT NULL,
+            window_start TEXT NOT NULL, window_end TEXT NOT NULL,
+            view_count INTEGER NOT NULL DEFAULT 0,
+            unique_visitor_count INTEGER NOT NULL DEFAULT 0,
+            calculated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(film_id,window_start,window_end)
+        );
+        CREATE TABLE search_query_events (
+            search_id TEXT PRIMARY KEY, query_text TEXT NOT NULL,
+            normalized_query TEXT NOT NULL, visitor_hash TEXT,
+            searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            result_count INTEGER NOT NULL DEFAULT 0,
+            is_suggestion_click INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE comment_reactions (
+            reaction_id TEXT PRIMARY KEY, comment_id TEXT NOT NULL,
+            user_id TEXT NOT NULL, reaction_type TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(comment_id,user_id)
+        );
+        CREATE TABLE film_video_embeds (
+            video_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, provider TEXT NOT NULL,
+            video_role TEXT NOT NULL DEFAULT 'trailer', source_url TEXT NOT NULL,
+            embed_url TEXT NOT NULL, external_video_id TEXT, thumbnail_url TEXT,
+            title TEXT, description TEXT, language TEXT, duration_seconds INTEGER,
+            rights_status TEXT NOT NULL DEFAULT 'unknown',
+            is_primary INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1,
+            display_order INTEGER NOT NULL DEFAULT 0, source_id TEXT,
+            verification_status TEXT NOT NULL DEFAULT 'needs_review',
+            created_by_user_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archived_at TEXT
+        );
+        INSERT INTO films(film_id) VALUES ('fixture-film');
+        INSERT INTO film_view_events(view_id,film_id,visitor_hash)
+            VALUES ('legacy-view-1','fixture-film','legacy-visitor-hash');
+    """)
+    db.executescript(preflight_sql)
+    columns = {row[1] for row in db.execute("PRAGMA table_info(film_view_events)")}
+    required_view_columns = {"visitor_key_hash","dedupe_bucket","referrer_group"}
+    if required_view_columns - columns:
+        raise SystemExit("FAIL: live D1 preflight did not add required film_view_events columns")
+    preserved = db.execute("SELECT visitor_key_hash,dedupe_bucket FROM film_view_events WHERE view_id='legacy-view-1'").fetchone()
+    if preserved != ("legacy-visitor-hash","legacy:legacy-view-1"):
+        raise SystemExit("FAIL: live D1 preflight did not preserve/backfill the legacy view identity")
+    try:
+        db.executescript(v6_sql)
+    except sqlite3.Error as error:
+        raise SystemExit(f"FAIL: v6 migration still fails against inspected live D1 layout after preflight: {error}")
+    index_names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+    if "idx_film_view_events_dedupe" not in index_names:
+        raise SystemExit("FAIL: v6 did not create the view deduplication index after preflight")
+    if db.execute("SELECT COUNT(*) FROM film_view_events").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing film view event row was not preserved")
+print("PASS: live D1 preflight preserves existing view rows and allows v6 migration/index creation")
+
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
 if not license_text.startswith("MIT License"):
