@@ -475,12 +475,12 @@ async function handleAdmin(request, env, db, url, origin) {
     const id=externalAdminMatch[1]?decodeURIComponent(externalAdminMatch[1]):null;
     const archive=!!externalAdminMatch[2];
     if(request.method==="GET"&&!id){
-      const rows=await db.prepare(\`SELECT r.*,f.title AS film_title,
+      const rows=await db.prepare(`SELECT r.*,f.title AS film_title,
         (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at,
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
         FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
-        ORDER BY f.title,r.provider LIMIT 500\`).all();
+        ORDER BY f.title,r.provider LIMIT 500`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
