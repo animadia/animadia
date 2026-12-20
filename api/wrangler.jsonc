@@ -1,0 +1,13 @@
+{
+  "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
+  "name": "animasia-api",
+  "main": "animasia-api-worker-system-v1.js",
+  "compatibility_date": "2026-12-20",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "animasia-database",
+      "database_id": "f57550ac-a369-4c0e-9ff5-4c1a602f380c"
+    }
+  ]
+}
