@@ -63,6 +63,77 @@ function validHttps(value) {
   } catch { return false; }
 }
 
+function videoReference(sourceUrl,provider){
+  if(!validHttps(sourceUrl)) return {error:"Tautan video harus HTTPS yang valid."};
+  let url;
+  try{url=new URL(sourceUrl);}catch{return {error:"Tautan video tidak valid."};}
+  const host=url.hostname.toLowerCase().replace(/^www\\./,"");
+  if(provider==="youtube"){
+    let id="";
+    if(host==="youtu.be") id=url.pathname.split("/").filter(Boolean)[0]||"";
+    else if(host==="youtube.com"||host.endsWith(".youtube.com")){
+      id=url.searchParams.get("v")||url.pathname.match(/\\/(?:embed|shorts|live)\\/([^/]+)/)?.[1]||"";
+    }
+    if(!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return {error:"URL YouTube tidak dikenali."};
+    return {provider:"youtube",external_video_id:id,embed_url:"https://www.youtube-nocookie.com/embed/"+id};
+  }
+  if(provider==="vimeo"){
+    if(host!=="vimeo.com"&&!host.endsWith(".vimeo.com")) return {error:"Gunakan tautan Vimeo untuk provider Vimeo."};
+    const id=url.pathname.split("/").filter(Boolean).reverse().find(part=>/^\\d{5,14}$/.test(part))||"";
+    if(!id) return {error:"ID video Vimeo tidak dikenali."};
+    return {provider:"vimeo",external_video_id:id,embed_url:"https://player.vimeo.com/video/"+id};
+  }
+  if(provider==="other") return {provider:"other",external_video_id:null,embed_url:sourceUrl};
+  return {error:"Provider video tidak valid."};
+}
+
+const DOC_RIGHTS = new Set(["unknown","permission_granted","licensed","public_domain","rejected"]);
+const DOC_PUBLIC_RIGHTS = ["permission_granted","licensed","public_domain"];
+const DOC_TYPES = new Set(["article","production_note","making_of","interview","research","archive_note","other"]);
+const VIDEO_ROLES = new Set(["teaser","trailer","full_film","clip","behind_the_scenes","interview","making_of","documentation","other"]);
+async function ensureDocumentationMetadata(db){
+  const requirements={
+    documentation_entries:["source_url","source_title","author_credit","rights_status","license_name","permission_note"],
+    documentation_media:["media_type","alt_text","creator_credit","rights_status","license_name","permission_note"],
+    film_video_embeds:["source_title","creator_credit","license_name","permission_note"]
+  };
+  const missing=[];
+  for(const [table,required] of Object.entries(requirements)){
+    const columns=(await db.prepare("PRAGMA table_info("+table+")").all()).results||[];
+    const present=new Set(columns.map(row=>row.name));
+    for(const column of required) if(!present.has(column)) missing.push(table+"."+column);
+  }
+  if(missing.length) throw new Error("Migrasi 0010 belum diterapkan. Kolom belum tersedia: "+missing.join(", "));
+}
+
+async function saveDocumentationAttachment(db,documentationId,body){
+  const sourceUrl=String(body.media_url||"").trim();
+  if(!sourceUrl) return;
+  if(!validHttps(sourceUrl)) throw new Error("URL lampiran harus HTTPS yang valid.");
+  const mediaType=String(body.media_type||"link");
+  if(!["image","gif","video","pdf","link"].includes(mediaType)) throw new Error("Jenis lampiran tidak valid.");
+  const rights=String(body.media_rights_status||"unknown");
+  if(!DOC_RIGHTS.has(rights)) throw new Error("Status hak lampiran tidak valid.");
+  const media=await db.prepare("SELECT documentation_media_id,source_url FROM documentation_media WHERE documentation_id=? ORDER BY display_order DESC,created_at DESC LIMIT 1").bind(documentationId).first();
+  const fields=[mediaType,String(body.media_alt_text||"").slice(0,500),String(body.media_creator_credit||"").slice(0,250),rights,String(body.media_license_name||"").slice(0,180),String(body.media_permission_note||"").slice(0,1000),String(body.media_caption||"").slice(0,1000)];
+  let provider="other",embedUrl=null;
+  if(mediaType==="video"){
+    const youtube=videoReference(sourceUrl,"youtube");
+    const vimeo=videoReference(sourceUrl,"vimeo");
+    if(!youtube.error){provider="youtube";embedUrl=youtube.embed_url;}
+    else if(!vimeo.error){provider="vimeo";embedUrl=vimeo.embed_url;}
+  }
+  if(media?.source_url===sourceUrl){
+    await db.prepare("UPDATE documentation_media SET media_type=?,alt_text=?,creator_credit=?,rights_status=?,license_name=?,permission_note=?,caption=?,provider=?,embed_url=?,source_url=? WHERE documentation_media_id=?")
+      .bind(...fields,provider,embedUrl,sourceUrl,media.documentation_media_id).run();
+    return;
+  }
+  const order=await db.prepare("SELECT COALESCE(MAX(display_order),-1)+1 AS next_order FROM documentation_media WHERE documentation_id=?").bind(documentationId).first();
+  await db.prepare("INSERT INTO documentation_media(documentation_media_id,documentation_id,provider,source_url,embed_url,media_role,display_order,caption,media_type,alt_text,creator_credit,rights_status,license_name,permission_note) VALUES(?,?,?,?,?,'attachment',?,?,?,?,?,?,?,?)")
+    .bind("docmedia_"+crypto.randomUUID().replace(/-/g,""),documentationId,provider,sourceUrl,embedUrl,Number(order?.next_order||0),fields[6],fields[0],fields[1],fields[2],fields[3],fields[4],fields[5]).run();
+}
+
+
 function cleanBody(obj, allowed) {
   const out = {};
   for (const field of allowed) {
@@ -281,6 +352,123 @@ async function handleAdmin(request, env, db, url, origin) {
     const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
     return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
+  const documentMatch=url.pathname.match(/^\\/api\\/v1\\/admin\\/documents(?:\\/([^/]+)(\\/archive)?)?$/);
+  if(documentMatch){
+    try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
+    const id=documentMatch[1]?decodeURIComponent(documentMatch[1]):null,archive=!!documentMatch[2];
+    if(request.method==="GET"&&!id){
+      const rows=await db.prepare(`SELECT d.*,
+        (SELECT COUNT(*) FROM documentation_media m WHERE m.documentation_id=d.documentation_id) AS attachment_count,
+        (SELECT m.source_url FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_url,
+        (SELECT m.media_type FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_type,
+        (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
+        (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
+        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 500`).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if(request.method==="POST"&&!id){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object") return json({error:"JSON body tidak valid."},400,origin);
+      const filmId=String(body.film_id||"").trim(),title=String(body.title||"").trim().slice(0,240);
+      if(!filmId||!title) return json({error:"ID film dan judul dokumentasi wajib diisi."},400,origin);
+      const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(filmId).first();
+      if(!film) return json({error:"Film tidak ditemukan."},404,origin);
+      const type=String(body.documentation_type||"article"),publication=String(body.publication_status||"draft"),verification=String(body.verification_status||"needs_review"),rights=String(body.rights_status||"unknown");
+      if(!DOC_TYPES.has(type)||!["draft","published","archived"].includes(publication)||!["needs_review","verified","rejected"].includes(verification)||!DOC_RIGHTS.has(rights)) return json({error:"Jenis, status publikasi, verifikasi, atau hak dokumentasi tidak valid."},400,origin);
+      const sourceUrl=String(body.source_url||"").trim();
+      if(sourceUrl&&!validHttps(sourceUrl)) return json({error:"URL sumber dokumentasi harus HTTPS."},400,origin);
+      if(publication==="published"&&(verification!=="verified"||!DOC_PUBLIC_RIGHTS.includes(rights))) return json({error:"Publikasi memerlukan verifikasi dan status hak penggunaan yang jelas."},409,origin);
+      const docId=body.documentation_id&&safeId(String(body.documentation_id))?String(body.documentation_id):"doc_"+crypto.randomUUID().replace(/-/g,"");
+      await db.prepare("INSERT INTO documentation_entries(documentation_id,film_id,title,summary,body_markdown,documentation_type,publication_status,verification_status,published_at,source_url,source_title,author_credit,rights_status,license_name,permission_note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+        .bind(docId,filmId,title,String(body.summary||"").slice(0,5000)||null,String(body.body_markdown||"").slice(0,30000)||null,type,publication,verification,publication==="published"?new Date().toISOString():null,sourceUrl||null,String(body.source_title||"").slice(0,250)||null,String(body.author_credit||"").slice(0,250)||null,rights,String(body.license_name||"").slice(0,180)||null,String(body.permission_note||"").slice(0,2000)||null).run();
+      try{await saveDocumentationAttachment(db,docId,body);}catch(error){return json({error:"Dokumentasi tersimpan, tetapi lampiran gagal diproses: "+error.message,documentation_id:docId},422,origin);}
+      return json({ok:true,id:docId,documentation_id:docId},201,origin);
+    }
+    if(request.method==="PATCH"&&id&&!archive){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object") return json({error:"JSON body tidak valid."},400,origin);
+      const current=await db.prepare("SELECT * FROM documentation_entries WHERE documentation_id=?").bind(id).first();
+      if(!current) return json({error:"Dokumentasi tidak ditemukan."},404,origin);
+      const allowed=["film_id","title","summary","body_markdown","documentation_type","publication_status","verification_status","source_url","source_title","author_credit","rights_status","license_name","permission_note"];
+      const data={};
+      for(const field of allowed) if(Object.prototype.hasOwnProperty.call(body,field)) data[field]=body[field]==="__CLEAR__"?null:(typeof body[field]==="string"?body[field].trim():body[field]);
+      const merged={...current,...data};
+      if(!String(merged.film_id||"").trim()||!String(merged.title||"").trim()) return json({error:"ID film dan judul dokumentasi wajib diisi."},400,origin);
+      const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(merged.film_id).first();
+      if(!film) return json({error:"Film tidak ditemukan."},404,origin);
+      if(!DOC_TYPES.has(String(merged.documentation_type))||!["draft","published","archived"].includes(String(merged.publication_status))||!["needs_review","verified","rejected"].includes(String(merged.verification_status))||!DOC_RIGHTS.has(String(merged.rights_status))) return json({error:"Metadata dokumentasi tidak valid."},400,origin);
+      if(merged.source_url&&!validHttps(merged.source_url)) return json({error:"URL sumber dokumentasi harus HTTPS."},400,origin);
+      if(merged.publication_status==="published"&&(merged.verification_status!=="verified"||!DOC_PUBLIC_RIGHTS.includes(merged.rights_status))) return json({error:"Publikasi memerlukan verifikasi dan status hak penggunaan yang jelas."},409,origin);
+      const fields=Object.keys(data);
+      if(fields.length){
+        const sets=fields.map(field=>field+"=?").concat(["published_at=CASE WHEN ?='published' AND published_at IS NULL THEN CURRENT_TIMESTAMP ELSE published_at END","updated_at=CURRENT_TIMESTAMP"]).join(",");
+        await db.prepare("UPDATE documentation_entries SET "+sets+" WHERE documentation_id=?").bind(...fields.map(field=>data[field]),merged.publication_status,id).run();
+      }
+      try{await saveDocumentationAttachment(db,id,body);}catch(error){return json({error:"Metadata tersimpan, tetapi lampiran gagal diproses: "+error.message},422,origin);}
+      return json({ok:true,documentation_id:id,changes:1},200,origin);
+    }
+    if(request.method==="POST"&&id&&archive){
+      const result=await db.prepare("UPDATE documentation_entries SET publication_status='archived',updated_at=CURRENT_TIMESTAMP WHERE documentation_id=?").bind(id).run();
+      return result.meta?.changes?json({ok:true,archived:true},200,origin):json({error:"Dokumentasi tidak ditemukan."},404,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
+
+  const videoMatch=url.pathname.match(/^\\/api\\/v1\\/admin\\/videos(?:\\/([^/]+)(\\/archive)?)?$/);
+  if(videoMatch){
+    try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
+    const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
+    if(request.method==="GET"&&!id){
+      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 500`).all();
+      return json({ok:true,results:rows.results||[]},200,origin);
+    }
+    if(request.method==="POST"&&!id){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object") return json({error:"JSON body tidak valid."},400,origin);
+      const filmId=String(body.film_id||"").trim(),source=String(body.source_url||"").trim(),provider=String(body.provider||"");
+      const role=String(body.video_role||"trailer"),rights=String(body.rights_status||"unknown"),verification=String(body.verification_status||"needs_review");
+      if(!filmId||!source) return json({error:"ID film dan URL video wajib diisi."},400,origin);
+      const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(filmId).first();
+      if(!film) return json({error:"Film tidak ditemukan."},404,origin);
+      if(!VIDEO_ROLES.has(role)||!["unknown","permission_granted","licensed","public_domain","rejected"].includes(rights)||!["needs_review","verified","rejected"].includes(verification)) return json({error:"Jenis video, hak penggunaan, atau status verifikasi tidak valid."},400,origin);
+      const reference=videoReference(source,provider);
+      if(reference.error) return json({error:reference.error},400,origin);
+      const videoId=body.video_id&&safeId(String(body.video_id))?String(body.video_id):"vid_"+crypto.randomUUID().replace(/-/g,"");
+      const primary=Number(body.is_primary)===1?1:0,active=Number(body.is_active)===0?0:1;
+      if(primary) await db.prepare("UPDATE film_video_embeds SET is_primary=0,updated_at=CURRENT_TIMESTAMP WHERE film_id=?").bind(filmId).run();
+      await db.prepare("INSERT INTO film_video_embeds(video_id,film_id,provider,video_role,source_url,embed_url,external_video_id,title,description,language,duration_seconds,rights_status,is_primary,is_active,display_order,verification_status,source_title,creator_credit,license_name,permission_note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+        .bind(videoId,filmId,reference.provider,role,source,reference.embed_url,reference.external_video_id,String(body.title||"").slice(0,240)||null,String(body.description||"").slice(0,5000)||null,String(body.language||"").slice(0,40)||null,Number.isFinite(Number(body.duration_seconds))&&body.duration_seconds!==""?Number(body.duration_seconds):null,rights,primary,active,Math.max(0,Number(body.display_order)||0),verification,String(body.source_title||"").slice(0,250)||null,String(body.creator_credit||"").slice(0,250)||null,String(body.license_name||"").slice(0,180)||null,String(body.permission_note||"").slice(0,1500)||null).run();
+      return json({ok:true,id:videoId,video_id:videoId},201,origin);
+    }
+    if(request.method==="PATCH"&&id&&!archive){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object") return json({error:"JSON body tidak valid."},400,origin);
+      const current=await db.prepare("SELECT * FROM film_video_embeds WHERE video_id=?").bind(id).first();
+      if(!current) return json({error:"Video tidak ditemukan."},404,origin);
+      const merged={...current,...body},filmId=String(merged.film_id||"").trim(),source=String(merged.source_url||"").trim(),provider=String(merged.provider||"");
+      const role=String(merged.video_role||"trailer"),rights=String(merged.rights_status||"unknown"),verification=String(merged.verification_status||"needs_review");
+      if(!filmId||!source||!VIDEO_ROLES.has(role)||!["unknown","permission_granted","licensed","public_domain","rejected"].includes(rights)||!["needs_review","verified","rejected"].includes(verification)) return json({error:"Metadata video tidak valid."},400,origin);
+      const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(filmId).first();
+      if(!film) return json({error:"Film tidak ditemukan."},404,origin);
+      const reference=videoReference(source,provider);
+      if(reference.error) return json({error:reference.error},400,origin);
+      const fields=["film_id","video_role","title","description","language","duration_seconds","rights_status","is_primary","is_active","display_order","verification_status","source_title","creator_credit","license_name","permission_note"];
+      const data={};
+      for(const field of fields) if(Object.prototype.hasOwnProperty.call(body,field)) data[field]=body[field];
+      data.provider=reference.provider;data.source_url=source;data.embed_url=reference.embed_url;data.external_video_id=reference.external_video_id;
+      const primary=Number(data.is_primary??current.is_primary)===1;
+      if(primary) await db.prepare("UPDATE film_video_embeds SET is_primary=0,updated_at=CURRENT_TIMESTAMP WHERE film_id=? AND video_id<>?").bind(filmId,id).run();
+      const sets=Object.keys(data).map(field=>field+"=?").concat(["updated_at=CURRENT_TIMESTAMP"]).join(",");
+      await db.prepare("UPDATE film_video_embeds SET "+sets+" WHERE video_id=?").bind(...Object.values(data),id).run();
+      return json({ok:true,video_id:id,changes:1},200,origin);
+    }
+    if(request.method==="POST"&&id&&archive){
+      const result=await db.prepare("UPDATE film_video_embeds SET is_active=0,archived_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE video_id=?").bind(id).run();
+      return result.meta?.changes?json({ok:true,archived:true},200,origin):json({error:"Video tidak ditemukan."},404,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
+
   if (url.pathname === "/api/v1/admin/profile-media" && request.method === "GET") {
     try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     const rows=await db.prepare("SELECT media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status,created_at FROM v8_profile_media ORDER BY created_at DESC LIMIT 300").all();
@@ -1586,6 +1774,23 @@ export default {
       const v7 = await handleV7(request,env,db,url,origin); if (v7) return v7;
       const v8 = await handleV8(request,env,db,url,origin); if (v8) return v8;
       if (url.pathname.startsWith("/api/v1/admin/")) return handleAdmin(request,env,db,url,origin);
+      const filmContentMatch=url.pathname.match(/^\\/api\\/v1\\/films\\/([^/]+)\\/content$/);
+      if(filmContentMatch&&request.method==="GET"){
+        const filmId=decodeURIComponent(filmContentMatch[1]);
+        try{await ensureDocumentationMetadata(db);}catch(error){return json({error:"Fitur dokumentasi/video belum siap. "+error.message,code:"documentation_schema_not_ready"},503,origin);}
+        const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published'").bind(filmId).first();
+        if(!film) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
+        const [documents,videos]=await Promise.all([
+          db.prepare("SELECT documentation_id,title,summary,body_markdown,documentation_type,source_url,source_title,author_credit,rights_status,license_name,permission_note,published_at,created_at FROM documentation_entries WHERE film_id=? AND publication_status='published' AND verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY published_at DESC,created_at DESC LIMIT 100").bind(filmId).all(),
+          db.prepare("SELECT video_id,video_role,provider,source_url,embed_url,external_video_id,title,description,language,duration_seconds,source_title,creator_credit,rights_status,license_name,permission_note,display_order,is_primary FROM film_video_embeds WHERE film_id=? AND is_active=1 AND archived_at IS NULL AND verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY is_primary DESC,display_order,created_at DESC LIMIT 100").bind(filmId).all()
+        ]);
+        const documentRows=[];
+        for(const doc of (documents.results||[])){
+          const media=await db.prepare("SELECT documentation_media_id,provider,source_url,embed_url,media_type,alt_text,creator_credit,rights_status,license_name,permission_note,caption,display_order FROM documentation_media WHERE documentation_id=? AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY display_order,created_at").bind(doc.documentation_id).all();
+          documentRows.push({...doc,media:media.results||[]});
+        }
+        return json({ok:true,film_id:filmId,documents:documentRows,videos:videos.results||[]},200,origin);
+      }
       if (request.method !== "GET") return json({error:"Method not allowed"},405,origin);
       if (url.pathname === "/api/v1/films") return json(await listPublicFilms(db,url),200,origin);
       const filmMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)$/);
