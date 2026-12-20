@@ -334,6 +334,8 @@ if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
+if "const V8_REQUIRED_TABLES = [" not in worker_text or "migration_v8:" not in worker_text:
+    raise SystemExit("FAIL: system status must report readiness for all 19 v8/v9 account tables")
 if "const v6RequiredColumns = {" not in worker_text or "missing_columns: missingColumns" not in worker_text:
     raise SystemExit("FAIL: v6 readiness must verify existing-table columns, not table names alone")
 for required_column in ("visitor_key_hash","dedupe_bucket","unique_viewers","computed_at","search_event_id"):
