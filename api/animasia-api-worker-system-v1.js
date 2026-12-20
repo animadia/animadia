@@ -585,6 +585,19 @@ export default {
         return json({ ok: true, ...(await getSystemStatus(db)) }, 200, origin);
       }
       if (url.pathname === "/api/v1/db-check" && request.method === "GET") {
+        if (url.searchParams.get("schema") === "1") {
+          // Read-only schema inspection. Returns DDL only, never table rows or secrets.
+          const schema = await db.prepare(
+            "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"
+          ).all();
+          return json({
+            ok: true,
+            database: "connected",
+            table_count: schema.results.length,
+            schema_diagnostic: "read_only",
+            tables: schema.results.map(row => ({ name: row.name, ddl: row.sql }))
+          }, 200, origin);
+        }
         const r=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
         return json({ok:true,database:"connected",table_count:r.results.length,tables:r.results.map(x=>x.name)},200,origin);
       }
