@@ -378,9 +378,34 @@ async function handleAdmin(request, env, db, url, origin) {
       const body=await request.json().catch(()=>({}));
       const status=String(body.review_status||"");
       if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status kontribusi tidak valid."},400,origin);
-      await db.prepare("UPDATE v8_contributions SET review_status=?,reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
-        .bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
-      return json({ok:true,contribution_id:id,review_status:status},200,origin);
+      const contribution=await db.prepare("SELECT contribution_id,contribution_type,section_key,title,body,account_id FROM v8_contributions WHERE contribution_id=? AND review_status='pending'").bind(id).first();
+      if(!contribution) return json({error:"Kontribusi tidak ditemukan atau sudah diproses."},404,origin);
+      let createdOrganizationId=null;
+      if(status==="approved"&&contribution.contribution_type==="organization_application"){
+        const group=contribution.section_key;
+        if(!["studio","community"].includes(group)) return json({error:"Jenis profil organisasi tidak valid."},409,origin);
+        const owner=await db.prepare("SELECT account_type,verification_status,full_name FROM v8_accounts WHERE account_id=?").bind(contribution.account_id).first();
+        if(!owner||owner.verification_status!=="verified"||owner.account_type!==group) return json({error:"Akun pengaju tidak lagi memenuhi syarat verifikasi untuk memiliki profil organisasi."},409,origin);
+        let details={};
+        try{details=JSON.parse(contribution.body||"{}");}catch{return json({error:"Rincian pengajuan organisasi tidak valid."},422,origin);}
+        const duplicate=await db.prepare("SELECT organization_id FROM organizations WHERE lower(trim(organization_name))=lower(trim(?)) AND organization_group=? AND archived_at IS NULL LIMIT 1").bind(contribution.title,group).first();
+        if(duplicate) return json({error:"Organisasi dengan nama ini sudah ada. Hubungkan pengaju ke profil yang ada melalui klaim identitas."},409,origin);
+        createdOrganizationId="org_"+crypto.randomUUID().replace(/-/g,"");
+        const baseSlug=v8Slug(contribution.title)||"organisasi";
+        const slugTaken=await db.prepare("SELECT public_profile_id FROM public_profiles WHERE slug=? LIMIT 1").bind(baseSlug).first();
+        const publicSlug=slugTaken?baseSlug+"-"+createdOrganizationId.slice(-8):baseSlug;
+        const batch=[
+          db.prepare("INSERT INTO organizations(organization_id,organization_name,organization_group,organization_type,foundation_year,address,city_or_base,official_website,verification_status,notes) VALUES(?,?,?,?,?,?,?,?, 'verified',?)").bind(createdOrganizationId,contribution.title,group,v8CleanText(details.organization_type,100)||(group==="studio"?"Studio animasi":"Komunitas animasi"),details.foundation_year||null,v8CleanText(details.address,250)||null,v8CleanText(details.city_or_base,180)||null,v8SafeUrl(details.official_website)||null,v8CleanText(details.notes,3000)||null),
+          db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active')").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),createdOrganizationId,contribution.account_id),
+          db.prepare("INSERT INTO public_profiles(public_profile_id,display_name,profile_type,slug,linked_organization_id,bio_public,verification_status,profile_visibility) VALUES(?,?,?,?,?,?, 'verified','public')").bind("pub_"+crypto.randomUUID().replace(/-/g,""),contribution.title,group,publicSlug,createdOrganizationId,v8CleanText(details.notes,3000)||null),
+          db.prepare("UPDATE v8_contributions SET review_status='approved',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?").bind(String(body.reviewer_note||"").slice(0,1000),id)
+        ];
+        await db.batch(batch);
+      }else{
+        await db.prepare("UPDATE v8_contributions SET review_status=?,reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
+          .bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
+      }
+      return json({ok:true,contribution_id:id,review_status:status,organization_id:createdOrganizationId},200,origin);
     }
     if (url.pathname === "/api/v1/admin/comments" && request.method === "GET") {
       const rows=await db.prepare("SELECT comment_id,film_id,parent_id,display_name,body,moderation_status,created_at FROM v8_comments WHERE moderation_status IN ('pending','published') ORDER BY created_at DESC LIMIT 300").all();
