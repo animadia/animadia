@@ -31,6 +31,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check Wrangler Preview configuration
+        run: node -e "const fs=require('fs'); for (const file of ['wrangler.jsonc','api/wrangler.jsonc']) { const config=JSON.parse(fs.readFileSync(file,'utf8')); if (!config.previews || typeof config.previews !== 'object') throw new Error(file + ' is missing a previews block'); }"
+
       - name: Check API Worker syntax
         run: node --check api/animasipar-api-worker-system-v1.js
 
