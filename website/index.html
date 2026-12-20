@@ -238,6 +238,8 @@ function App() {
         hoverTimers.current.hide = window.setTimeout(() => setHoverTip(null), 120);
     };
     const films = DB.films;
+    const posterSrcForFilm = film => String(film?.posterUrl || "").trim();
+    const posterAltForFilm = film => String(film?.posterAlt || ("Poster " + (film?.title || "film")));
     const currentAccount = accounts[activeAccount] || null;
     useEffect(() => { document.documentElement.dataset.theme = effTheme; if (theme !== 'system') document.cookie = 'animasipar_theme=' + theme + ';path=/;max-age=31536000;SameSite=Lax'; }, [theme, effTheme]);
     useEffect(() => saveStore('animasipar.v3.accounts', accounts), [accounts]);
@@ -318,7 +320,7 @@ function App() {
             openFilm(f);
         } } },
         React.createElement("div", { className: "art", style: { '--c1': posterColors[f.id % 7][0], '--c2': posterColors[f.id % 7][1] } },
-            f.posterUrl ? React.createElement("img", { className: "art-photo", src: f.posterUrl, alt: f.posterAlt || ('Poster ' + f.title), loading: "lazy" }) : React.createElement(React.Fragment, null,
+            posterSrcForFilm(f) ? React.createElement("img", { className: "art-photo", src: posterSrcForFilm(f), alt: posterAltForFilm(f), loading: "lazy" }) : React.createElement(React.Fragment, null,
                 filmLogo(f),
                 React.createElement("span", { className: "artyear" }, yearOf(f) || '—'),
                 React.createElement("span", { className: "art-shape shape-one" }),
@@ -654,11 +656,11 @@ function App() {
                 React.createElement("span", null, "\u00A9 2026 AnimaSipar \u00B7 Arsip Animasi Indonesia"),
                 React.createElement("span", null, "Data sumber diperbarui 17 Desember 2026."))),
         selectedFilm && React.createElement("div", { className: "overlay", onClick: () => setSelectedFilm(null) },
-            React.createElement("article", { className: "detail", onClick: e => e.stopPropagation() },
+            React.createElement("article", { className: "detail", "data-ani-scope": "film-" + selectedFilm.id, onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", "aria-label": "Tutup", onClick: () => setSelectedFilm(null) }, "\u00D7"),
                 React.createElement("div", { className: "detailhero" },
                     React.createElement("div", { className: "detailposter art", style: { '--c1': posterColors[selectedFilm.id % 7][0], '--c2': posterColors[selectedFilm.id % 7][1] } },
-                        selectedFilm.posterUrl ? React.createElement("img", { className: "art-photo", src: selectedFilm.posterUrl, alt: selectedFilm.posterAlt || ('Poster ' + selectedFilm.title) }) : React.createElement(React.Fragment, null,
+                        posterSrcForFilm(selectedFilm) ? React.createElement("img", { className: "art-photo", src: posterSrcForFilm(selectedFilm), alt: posterAltForFilm(selectedFilm) }) : React.createElement(React.Fragment, null,
                             React.createElement("span", { className: "art-shape shape-one" }),
                             React.createElement("span", { className: "art-shape shape-two" }),
                             React.createElement("div", { className: "arttitle" }, selectedFilm.title))),
@@ -893,9 +895,9 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
   let edits=[]; let lastPage=''; let scheduled=false;
   const esc = s => String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
   function pageName(){ return String(window.__ANIMASIPAR_CURRENT_PAGE || 'home'); }
-  function makeKey(el){
+  function elementPath(el, stopAt){
     const parts=[]; let cur=el;
-    while(cur && cur.nodeType===1 && cur!==document.body){
+    while(cur && cur.nodeType===1 && cur!==stopAt && cur!==document.body){
       const tag=cur.tagName.toLowerCase();
       if(cur.id){ parts.unshift(tag+'#'+cur.id); break; }
       const parent=cur.parentElement;
@@ -904,7 +906,16 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
       parts.unshift(tag+':nth-of-type('+(same.indexOf(cur)+1)+')');
       cur=parent;
     }
-    return pageName()+'::body > '+parts.join(' > ');
+    return parts.join(' > ');
+  }
+  function makeKey(el){
+    const scope=el && el.closest ? el.closest('[data-ani-scope]') : null;
+    if(scope){
+      const scopeId=String(scope.getAttribute('data-ani-scope')||'').trim();
+      const path=elementPath(el,scope);
+      return pageName()+'::scope:'+scopeId+'::'+scope.tagName.toLowerCase()+(path?' > '+path:'');
+    }
+    return pageName()+'::body > '+elementPath(el,document.body);
   }
   function stamp(root){
     const nodes=[];
