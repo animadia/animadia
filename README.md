@@ -8,7 +8,7 @@ The project was previously called **AnimaSia** in the supplied source package. I
 
 ## Repository baseline
 
-This import package contains the current source snapshot from **AnimaSia Sistem v1**, with product-facing labels updated to Animadia and baseline project documentation added. It is based on a source ZIP; the connected GitHub repository did not permit write operations from the current integration, so these files have not yet been committed to GitHub.
+This repository contains the current source snapshot from **AnimaSia Sistem v1**, with product-facing labels updated to Animadia and baseline project documentation. The original ZIP and workbook are preserved for provenance.
 
 ### Structure
 
@@ -54,6 +54,7 @@ The audit is a source-snapshot check. It does not connect to Cloudflare or prove
 - [Data model and archive integrity](docs/DATA_MODEL.md)
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
+- [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)
 - [GitHub import guide](UPLOAD_TO_GITHUB.md)
