@@ -26,7 +26,7 @@ Read:
 Requirements: Node.js and Python 3.
 
 ```bash
-node --check api/animasia-api-worker-system-v1.js
+node --check api/animasipar-api-worker-system-v1.js
 python scripts/audit_source.py
 ```
 
