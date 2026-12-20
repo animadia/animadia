@@ -869,7 +869,8 @@ async function v8ArchivePlaceholder(db,username) {
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
   const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p.startsWith("/api/v1/profiles/")||
-    p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/contributions";
+    p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/contributions"||
+    p==="/api/v1/account/access"||p==="/api/v1/organization-memberships"||p.startsWith("/api/v1/organization-memberships/")||p==="/api/v1/permission-requests";
   if(!isV8) return null;
   try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
   const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
@@ -965,6 +966,81 @@ async function handleV8(request,env,db,url,origin) {
     const auth=await v8Session(request,db,true);
     if(auth) await db.prepare("UPDATE v8_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(auth.session.session_id).run();
     return v8Json({ok:true},200,origin,v8Cookie(""));
+  }
+  if(p==="/api/v1/account/access"&&method==="GET"){
+    const auth=await v8Session(request,db,false);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    const userId=auth.session.account_id;
+    const [memberships,managed,permissions,requests]=await Promise.all([
+      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,o.organization_group,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organizations o ON o.organization_id=m.organization_id WHERE m.user_id=? ORDER BY m.created_at DESC").bind(userId).all(),
+      db.prepare("SELECT m.membership_id,m.organization_id,o.organization_name,m.user_id,u.display_name,a.username,a.account_type,m.member_role,m.membership_status,m.created_at FROM organization_members m JOIN organization_members own ON own.organization_id=m.organization_id AND own.user_id=? AND own.membership_status='active' AND own.member_role IN ('owner','admin') JOIN organizations o ON o.organization_id=m.organization_id LEFT JOIN app_users u ON u.user_id=m.user_id LEFT JOIN v8_accounts a ON a.account_id=m.user_id WHERE m.membership_status='pending' ORDER BY m.created_at ASC LIMIT 200").bind(userId).all(),
+      db.prepare("SELECT permission_id,entity_type,entity_id,permission_level,expires_at,created_at FROM content_edit_permissions WHERE user_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) ORDER BY created_at DESC LIMIT 200").bind(userId).all(),
+      db.prepare("SELECT request_id,entity_type,entity_id,permission_level,requester_note,request_status,reviewer_note,created_at,reviewed_at FROM v8_permission_requests WHERE account_id=? ORDER BY created_at DESC LIMIT 100").bind(userId).all()
+    ]);
+    return json({ok:true,memberships:memberships.results||[],managed_memberships:managed.results||[],permissions:permissions.results||[],permission_requests:requests.results||[]},200,origin);
+  }
+  if(p==="/api/v1/organization-memberships"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum mengajukan keanggotaan organisasi."},403,origin);
+    const organizationId=v8CleanText(body.organization_id,180);
+    if(!organizationId) return json({error:"ID organisasi tidak tersedia."},400,origin);
+    const org=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND archived_at IS NULL").bind(organizationId).first();
+    if(!org) return json({error:"Organisasi tidak ditemukan atau tidak aktif."},404,origin);
+    const existing=await db.prepare("SELECT membership_id,membership_status FROM organization_members WHERE organization_id=? AND user_id=?").bind(organizationId,auth.session.account_id).first();
+    if(existing?.membership_status==="active") return json({ok:true,already_member:true,membership_id:existing.membership_id,message:"Akun ini sudah menjadi anggota organisasi."},200,origin);
+    if(existing?.membership_status==="pending") return json({ok:true,pending:true,membership_id:existing.membership_id,message:"Permintaan bergabung sudah menunggu persetujuan pengelola organisasi."},200,origin);
+    const membershipId=existing?.membership_id||"mbr_"+crypto.randomUUID().replace(/-/g,"");
+    if(existing){
+      await db.prepare("UPDATE organization_members SET member_role='member',membership_status='pending',updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(membershipId).run();
+    }else{
+      await db.prepare("INSERT INTO organization_members(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'member','pending')").bind(membershipId,organizationId,auth.session.account_id).run();
+    }
+    return json({ok:true,membership_id:membershipId,membership_status:"pending",message:"Permintaan bergabung dikirim dan menunggu persetujuan pengelola organisasi."},201,origin);
+  }
+  if(p.startsWith("/api/v1/organization-memberships/")&&method==="PATCH"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi."},403,origin);
+    const id=decodeURIComponent(p.slice("/api/v1/organization-memberships/".length));
+    const member=await db.prepare("SELECT membership_id,organization_id FROM organization_members WHERE membership_id=? AND membership_status='pending'").bind(id).first();
+    if(!member) return json({error:"Permintaan anggota tidak ditemukan."},404,origin);
+    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin')").bind(member.organization_id,auth.session.account_id).first();
+    if(!manager) return json({error:"Hanya pemilik atau admin organisasi yang dapat memproses anggota."},403,origin);
+    const nextStatus=String(body.membership_status||"");
+    const role=String(body.member_role||"member");
+    if(!["active","rejected"].includes(nextStatus)||!["member","editor"].includes(role)) return json({error:"Status atau peran anggota tidak valid."},400,origin);
+    await db.prepare("UPDATE organization_members SET membership_status=?,member_role=?,granted_by_user_id=?,updated_at=CURRENT_TIMESTAMP WHERE membership_id=?").bind(nextStatus,nextStatus==="active"?role:"member",auth.session.account_id,id).run();
+    return json({ok:true,membership_id:id,membership_status:nextStatus,member_role:nextStatus==="active"?role:"member"},200,origin);
+  }
+  if(p==="/api/v1/permission-requests"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+    if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum meminta izin edit."},403,origin);
+    const entityType=String(body.entity_type||"film");
+    const entityId=v8CleanText(body.entity_id,180);
+    const permissionLevel=String(body.permission_level||"edit");
+    const note=v8CleanText(body.requester_note,1000);
+    if(!["film","organization","person","festival"].includes(entityType)||!["view","edit","manage"].includes(permissionLevel)) return json({error:"Jenis entitas atau tingkat izin tidak valid."},400,origin);
+    let resolvedId=entityId;
+    if(entityType==="film"&&!resolvedId&&body.film_title){
+      const title=v8CleanText(body.film_title,180);
+      const rows=await db.prepare("SELECT film_id FROM films WHERE lower(trim(title))=lower(trim(?)) AND archived_at IS NULL LIMIT 2").bind(title).all();
+      if((rows.results||[]).length!==1) return json({error:rows.results?.length?"Judul film tidak unik. Pilih entri film yang memiliki ID.":"Film tidak ditemukan."},rows.results?.length?409:404,origin);
+      resolvedId=String(rows.results[0].film_id);
+    }
+    if(!resolvedId) return json({error:"Entitas yang diminta belum memiliki ID."},400,origin);
+    const targetTable={film:"films",organization:"organizations",person:"people",festival:"festival_events"}[entityType];
+    const targetColumn={film:"film_id",organization:"organization_id",person:"person_id",festival:"event_id"}[entityType];
+    const target=await db.prepare("SELECT "+targetColumn+" AS id FROM "+targetTable+" WHERE "+targetColumn+"=? AND archived_at IS NULL").bind(resolvedId).first();
+    if(!target) return json({error:"Data arsip tidak ditemukan."},404,origin);
+    const permission=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityType,resolvedId).first();
+    if(permission) return json({ok:true,already_granted:true,message:"Akun ini sudah memiliki izin aktif untuk entri tersebut."},200,origin);
+    const pending=await db.prepare("SELECT request_id FROM v8_permission_requests WHERE account_id=? AND entity_type=? AND entity_id=? AND request_status='pending'").bind(auth.session.account_id,entityType,resolvedId).first();
+    if(pending) return json({ok:true,pending:true,request_id:pending.request_id,message:"Permintaan izin untuk entri ini sudah menunggu review."},200,origin);
+    const requestId="aclreq_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_permission_requests(request_id,account_id,entity_type,entity_id,permission_level,requester_note) VALUES(?,?,?,?,?,?)").bind(requestId,auth.session.account_id,entityType,resolvedId,permissionLevel,note).run();
+    return json({ok:true,request_id:requestId,request_status:"pending",message:"Permintaan izin edit dikirim dan menunggu pemeriksaan admin."},201,origin);
   }
   if(p==="/api/v1/profile"&&method==="PATCH"){
     const auth=await v8Session(request,db,true);
@@ -1074,7 +1150,18 @@ async function handleV8(request,env,db,url,origin) {
     if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
     if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
     const auth=await v8Session(request,db,false);
-    if(type==="film_information" && (!auth || !["studio","community"].includes(auth.session.account_type))) return json({error:"Fitur Tambah Judul hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
+    if(type==="film_information"){
+      if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Fitur Tambah Judul hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
+      if(auth.session.verification_status!=="verified") return json({error:"Akun Studio/Komunitas harus terverifikasi sebelum mengirim judul."},403,origin);
+      const membership=await db.prepare("SELECT organization_id FROM organization_members WHERE user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(auth.session.account_id).first();
+      if(!membership) return json({error:"Akun Studio/Komunitas harus memiliki organisasi terverifikasi atau keanggotaan editor yang disetujui."},403,origin);
+      const entityId=v8CleanText(body.entity_id,180);
+      if(entityId){
+        const direct=await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='film' AND entity_id=? AND is_active=1 AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,entityId).first();
+        const orgAccess=await db.prepare("SELECT 1 AS allowed FROM organization_members om JOIN film_organizations fo ON fo.organization_id=om.organization_id WHERE om.user_id=? AND om.membership_status='active' AND om.member_role IN ('owner','admin','editor') AND fo.film_id=? LIMIT 1").bind(auth.session.account_id,entityId).first();
+        if(!direct&&!orgAccess) return json({error:"Akun ini belum memiliki izin edit untuk film tersebut. Ajukan izin melalui detail film."},403,origin);
+      }
+    }
     const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.contributor_name,120)||"Anonim";
     const id="con_"+crypto.randomUUID().replace(/-/g,"");
     await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
