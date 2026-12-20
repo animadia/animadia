@@ -1,0 +1,27 @@
+-- AnimaSipar v9: account-level access requests for film and archive editing.
+-- This is additive. It does not replace the live organization_members or content_edit_permissions tables.
+-- Apply only after testing and backing up the target D1 database.
+
+CREATE TABLE IF NOT EXISTS v8_permission_requests (
+  request_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES v8_accounts(account_id),
+  entity_type TEXT NOT NULL CHECK(entity_type IN ('film','organization','person','festival')),
+  entity_id TEXT NOT NULL,
+  permission_level TEXT NOT NULL DEFAULT 'edit' CHECK(permission_level IN ('view','edit','manage')),
+  requester_note TEXT NOT NULL DEFAULT '',
+  request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','withdrawn','needs_information')),
+  reviewer_note TEXT NOT NULL DEFAULT '',
+  reviewed_by TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  reviewed_at TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_account
+  ON v8_permission_requests(account_id,created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_queue
+  ON v8_permission_requests(request_status,created_at);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique
+  ON v8_permission_requests(account_id,entity_type,entity_id)
+  WHERE request_status='pending';
