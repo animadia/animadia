@@ -128,8 +128,8 @@ if len(v8_tables) != 13:
     raise SystemExit(f"FAIL: expected 13 v8 account/profile/media table declarations, found {len(v8_tables)}")
 v9_sql = (ROOT / "database/migrations/0009_account_access_control.sql").read_text(encoding="utf-8")
 v9_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v9_sql, re.I)
-if len(v9_tables) != 3:
-    raise SystemExit(f"FAIL: expected 3 v9 access/profile table declarations, found {len(v9_tables)}")
+if len(v9_tables) != 5:
+    raise SystemExit(f"FAIL: expected 5 v9 access/profile table declarations, found {len(v9_tables)}")
 with sqlite3.connect(":memory:") as db:
     db.executescript(v6_sql)
     db.executescript(v7_sql)
@@ -142,8 +142,8 @@ with sqlite3.connect(":memory:") as db:
         raise SystemExit(f"FAIL: expected 42 tables after additive v8 migration test, found {table_count_v8}")
     db.executescript(v9_sql)
     table_count_v9 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
-    if table_count_v9 != 45:
-        raise SystemExit(f"FAIL: expected 45 tables after additive v9 migration test, found {table_count_v9}")
+    if table_count_v9 != 47:
+        raise SystemExit(f"FAIL: expected 47 tables after additive v9 migration test, found {table_count_v9}")
 
 
 # Verify the repository's selected software license and product identity.
