@@ -30,9 +30,9 @@
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
-| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Sebagian | Tabel `film_video_embeds` dan validasi embed YouTube/Vimeo tersedia; alur multi-video dengan peran dan urutan belum terintegrasi penuh ke UI/API. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian | Tabel dokumentasi dan media tersedia di migrasi v6; UI publik, API, serta moderasi/publikasi masih perlu disambungkan. |
-| Sumber, kredit, izin, dan status publikasi dokumentasi | Sebagian | Jangan tampilkan materi yang belum diverifikasi sebagai materi resmi. |
+| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Siap di PR #10 | Tab Admin Video Film, API multi-video, peran/urutan, kredit, lisensi, verifikasi, dan embed YouTube/Vimeo sudah tersambung. File video tetap berada di penyedia asal, bukan diunduh. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian, siap di PR #10 | Admin dan API kini mengelola artikel, kredit/sumber/hak penggunaan, serta satu lampiran per penyimpanan. Lampiran HTTPS ditautkan; unggahan berkas lokal dan pengelolaan galeri banyak lampiran masih menunggu R2 dan tahap UI lanjutan. |
+| Sumber, kredit, izin, dan status publikasi dokumentasi | Siap di PR #10 | Metadata ada di migrasi 0010; API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
 
@@ -46,7 +46,7 @@
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia dalam PR; integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin tersedia di PR #10; perlu pengujian foreign key dan otorisasi dengan akun nyata di staging. |
 | Komentar pengunjung dan balasan | Siap di PR #10 | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
-| Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Siap di PR #10 | Ini termasuk kebutuhan dasar interaksi komunitas yang masih harus dibuat. |
+| Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Siap di PR #10 | Satu reaksi aktif per aktor/komentar, tersimpan di D1; menekan reaksi yang sama membatalkannya. |
 | Kontribusi/koreksi data, profil, dan informasi/jadwal festival dengan antrean review | Siap di PR #10 | Hasil yang belum disetujui tidak boleh ditampilkan sebagai data resmi. |
 
 ## 4. Rating, popularitas, dan pencarian
