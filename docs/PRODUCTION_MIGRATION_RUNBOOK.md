@@ -46,7 +46,7 @@ Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, 
 - R2 belum diaktifkan dan belum ada bucket. Upload file lokal dan arsip biner otomatis belum aktif karena binding Worker `MEDIA` belum dipasang.
 - Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. Snapshot manual bukan refresh otomatis.
 - YouTube/Vimeo tetap berupa embed/tautan sumber; jangan mengunduh video pihak ketiga.
-- CI GitHub Actions run #101 lulus pada branch PR #10. Kode PR belum digabung dan belum dideploy ke Worker produksi.
+- CI GitHub Actions run #102 lulus pada branch PR #10 setelah runbook dan status fitur diperbarui. Kode PR belum digabung dan belum dideploy ke Worker produksi.
 
 ## Status deployment dan penyelesaian
 
