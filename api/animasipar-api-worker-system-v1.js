@@ -1,5 +1,5 @@
-const SITE_ORIGIN = "https://animasia.augies270.workers.dev";
-const API_ORIGIN = "https://animasia-api.augies270.workers.dev";
+const SITE_ORIGIN = "https://animasipar.augies270.workers.dev";
+const API_ORIGIN = "https://animasipar-api.augies270.workers.dev";
 
 const TABLES = {
   films: {
@@ -30,7 +30,7 @@ function corsHeaders(origin) {
     "X-Content-Type-Options": "nosniff"
   });
   if (origin === SITE_ORIGIN) {
-    h.set("Access-Control-Allow-Origin", SITE_ORIGIN);
+    h.set("Access-Control-Allow-Origin", origin);
     h.set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,OPTIONS");
     h.set("Access-Control-Allow-Headers", "Content-Type,Authorization");
     h.set("Access-Control-Max-Age", "86400");
@@ -212,7 +212,7 @@ async function saveMetadata(db, kind, id, body) {
 async function uploadMedia(request, env, db, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
   const bucket = env.MEDIA;
-  if (!bucket) return json({ error: "Upload file belum aktif. Tambahkan bucket R2 binding bernama MEDIA pada Worker animasia-api. Untuk sementara, gunakan kolom URL gambar HTTPS." }, 501, origin);
+  if (!bucket) return json({ error: "Upload file belum aktif. Tambahkan bucket R2 binding bernama MEDIA pada Worker AnimaSipar API. Untuk sementara, gunakan kolom URL gambar HTTPS." }, 501, origin);
   const form = await request.formData();
   const file = form.get("file");
   if (!file || typeof file.arrayBuffer !== "function") return json({ error: "File gambar tidak ditemukan." }, 400, origin);
@@ -234,7 +234,7 @@ async function uploadMedia(request, env, db, origin) {
   }
 
   const ext = ({ "image/png":"png", "image/jpeg":"jpg", "image/webp":"webp", "image/gif":"gif" })[file.type];
-  const objectKey = "animasia-media/" + crypto.randomUUID() + "." + ext;
+  const objectKey = "animasipar-media/" + crypto.randomUUID() + "." + ext;
   await bucket.put(objectKey, await file.arrayBuffer(), { httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" } });
   const publicUrl = API_ORIGIN + "/media/" + objectKey;
   let assetId = null;
@@ -456,7 +456,7 @@ async function ensureV7(db) {
 async function visitorHash(env, vid) {
   const v = String(vid || "");
   if (v.length < 8 || v.length > 80) return null;
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((env.VISITOR_SALT || "animasia") + ":" + v));
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode((env.VISITOR_SALT || "animasipar") + ":" + v));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -587,9 +587,9 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null,{status:204,headers:corsHeaders(origin)});
     const db = env.DB || env.ID;
-    if (!db) return json({ error:"D1 binding missing. Hubungkan binding DB ke animasia-database." },500,origin);
+    if (!db) return json({ error:"D1 binding missing. Hubungkan binding DB ke database produksi." },500,origin);
     try {
-      if (url.pathname === "/" || url.pathname === "/health") return json({ok:true,service:"animasia-api",status:"healthy",database_binding:"available",version:"system-v1.0.0"},200,origin);
+      if (url.pathname === "/" || url.pathname === "/health") return json({ok:true,service:"AnimaSipar API",status:"healthy",database_binding:"available",version:"system-v1.0.0"},200,origin);
       if (url.pathname === "/api/v1/system/status" && request.method === "GET") {
         return json({ ok: true, ...(await getSystemStatus(db)) }, 200, origin);
       }
@@ -602,7 +602,7 @@ export default {
         const bucket=env.MEDIA;
         if(!bucket) return new Response("Media storage unavailable",{status:404});
         const objectKey=decodeURIComponent(url.pathname.slice("/media/".length));
-        if(!objectKey.startsWith("animasia-media/") || objectKey.includes("..")) return new Response("Not found",{status:404});
+        if(!objectKey.startsWith("animasipar-media/") || objectKey.includes("..")) return new Response("Not found",{status:404});
         const object=await bucket.get(objectKey);
         if(!object) return new Response("Not found",{status:404});
         const h=new Headers(); object.writeHttpMetadata(h); h.set("etag",object.httpEtag); h.set("Cache-Control","public, max-age=31536000, immutable");
