@@ -1,4 +1,4 @@
-# Animadia Data Model and Integrity
+# AnimaSipar Data Model and Integrity
 
 ## Database principles
 
