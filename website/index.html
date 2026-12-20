@@ -945,7 +945,7 @@ page === 'profile' && React.createElement(React.Fragment, null,
                             post.body && React.createElement("p",null,post.body),
                             (post.media||[]).map(media=>React.createElement("a",{key:media.url,href:media.url,target:"_blank",rel:"noreferrer"},
                                 /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(media.url) ? React.createElement("img",{src:media.url,alt:media.alt||"Media postingan"}) : "Buka media ↗")))) :
-                            React.createElement("div",{className:"section-empty compact-empty"},"Belum ada postingan."))) :
+                            React.createElement("div",{className:"section-empty compact-empty"},"Belum ada postingan.")) :
                 React.createElement("div", { className: "empty-state" }, "Profil belum tersedia.")),
 page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
