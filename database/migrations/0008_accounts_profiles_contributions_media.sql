@@ -127,6 +127,7 @@ CREATE TABLE IF NOT EXISTS v8_contributions (
   contribution_type TEXT NOT NULL CHECK (contribution_type IN ('data_report','profile_correction','festival_info','festival_schedule','festival_update','film_information','other')),
   entity_type TEXT NOT NULL DEFAULT '',
   entity_id TEXT NOT NULL DEFAULT '',
+  section_key TEXT NOT NULL DEFAULT '',
   title TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT '',
   event_date TEXT,
