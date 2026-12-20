@@ -1,0 +1,172 @@
+{
+  "workbook_source_records": 587,
+  "embedded_website_records": 548,
+  "exact_title_overlap": 547,
+  "missing_from_embedded_website": [
+    {
+      "source_no": 548,
+      "title": "My Father is a Fish"
+    },
+    {
+      "source_no": 549,
+      "title": "Pecicilan"
+    },
+    {
+      "source_no": 550,
+      "title": "Moon Again"
+    },
+    {
+      "source_no": 551,
+      "title": "Catastrophe"
+    },
+    {
+      "source_no": 552,
+      "title": "Pemecah Sistem"
+    },
+    {
+      "source_no": 553,
+      "title": "Sepasang Sepatu di Depan Pintu"
+    },
+    {
+      "source_no": 554,
+      "title": "Obscured"
+    },
+    {
+      "source_no": 555,
+      "title": "Cenderawasih"
+    },
+    {
+      "source_no": 556,
+      "title": "FANA"
+    },
+    {
+      "source_no": 557,
+      "title": "Garis Awal"
+    },
+    {
+      "source_no": 558,
+      "title": "Juna Juno"
+    },
+    {
+      "source_no": 559,
+      "title": "Glovoice"
+    },
+    {
+      "source_no": 560,
+      "title": "Tutup Mata"
+    },
+    {
+      "source_no": 561,
+      "title": "Pongo"
+    },
+    {
+      "source_no": 562,
+      "title": "Houpa The Golden Step"
+    },
+    {
+      "source_no": 563,
+      "title": "Morlo"
+    },
+    {
+      "source_no": 564,
+      "title": "Piki Puku"
+    },
+    {
+      "source_no": 565,
+      "title": "Chandraga"
+    },
+    {
+      "source_no": 566,
+      "title": "Heart Smith"
+    },
+    {
+      "source_no": 567,
+      "title": "Secret Morphs"
+    },
+    {
+      "source_no": 568,
+      "title": "From Beans to Batter"
+    },
+    {
+      "source_no": 569,
+      "title": "Soulmate"
+    },
+    {
+      "source_no": 570,
+      "title": "Lovestruck Workout"
+    },
+    {
+      "source_no": 571,
+      "title": "Penyesalan"
+    },
+    {
+      "source_no": 572,
+      "title": "Pancarona"
+    },
+    {
+      "source_no": 573,
+      "title": "Lalawora"
+    },
+    {
+      "source_no": 574,
+      "title": "Amber and One Thousand Rooms"
+    },
+    {
+      "source_no": 575,
+      "title": "The Brave"
+    },
+    {
+      "source_no": 576,
+      "title": "Jack and Jun"
+    },
+    {
+      "source_no": 577,
+      "title": "Babyblues"
+    },
+    {
+      "source_no": 578,
+      "title": "Overwork"
+    },
+    {
+      "source_no": 579,
+      "title": "Dé Badung"
+    },
+    {
+      "source_no": 580,
+      "title": "Catty Picture"
+    },
+    {
+      "source_no": 581,
+      "title": "What Do We Do When We D1e"
+    },
+    {
+      "source_no": 582,
+      "title": "Teruntukmu, Juli yang letih"
+    },
+    {
+      "source_no": 583,
+      "title": "Dengan Mata Memandang"
+    },
+    {
+      "source_no": 584,
+      "title": "Bergabung"
+    },
+    {
+      "source_no": 585,
+      "title": "Tinta"
+    },
+    {
+      "source_no": 586,
+      "title": "Sepeda"
+    },
+    {
+      "source_no": 587,
+      "title": "Pancing"
+    }
+  ],
+  "legacy_website_only_titles": [
+    "Nussa (Film)"
+  ],
+  "matching_method": "Unicode NFKC normalization, whitespace collapse, case-insensitive exact title comparison",
+  "note": "Comparison does not decide whether records are the same film when titles differ; manual review is required."
+}
