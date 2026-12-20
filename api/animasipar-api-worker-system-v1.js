@@ -918,7 +918,7 @@ async function v8OrganizationProfilePayload(db,username,accountId=null) {
     db.prepare("SELECT provider,url,display_order FROM v8_organization_profile_links WHERE organization_id=? ORDER BY display_order,provider").bind(profile.organization_id).all(),
     db.prepare("SELECT post_id,body,media_json,created_at FROM v8_organization_profile_posts WHERE organization_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.organization_id).all(),
     accountId
-      ? db.prepare("SELECT 1 AS allowed FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin') LIMIT 1").bind(profile.organization_id,accountId).first()
+      ? db.prepare("SELECT 1 AS allowed FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(profile.organization_id,accountId).first()
       : Promise.resolve(null)
   ]);
   const accountPermission=accountId&&!manager
@@ -1164,7 +1164,7 @@ async function handleV8(request,env,db,url,origin) {
     const organizationId=decodeURIComponent(orgProfileMatch[1]);
     const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND archived_at IS NULL").bind(organizationId).first();
     if(!organization) return json({error:"Organisasi tidak ditemukan."},404,origin);
-    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin') LIMIT 1").bind(organizationId,auth.session.account_id).first();
+    const manager=await db.prepare("SELECT membership_id FROM organization_members WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(organizationId,auth.session.account_id).first();
     const permission=manager?null:await db.prepare("SELECT permission_id FROM content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(auth.session.account_id,organizationId).first();
     if(!manager&&!permission) return json({error:"Hanya pemilik/admin organisasi atau pemegang izin edit yang dapat mengubah profil ini."},403,origin);
     const name=v8CleanText(body.display_name,180),type=v8CleanText(body.organization_type,100);
