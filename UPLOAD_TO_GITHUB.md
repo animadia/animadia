@@ -1,39 +1,32 @@
-# Import this package into `animadia/animadia`
+# Set up the AnimaSipar repository
 
-The connected GitHub integration can read `animadia/animadia`, but its write operation is currently rejected with HTTP 403. This package is prepared locally and has not been pushed to GitHub.
+This repository is managed through its GitHub source control integration. Use the repository's own **Code** menu to copy its current clone URL; do not hard-code a repository address into setup instructions.
 
-## Windows PowerShell
+## Windows setup
 
 1. Install Git for Windows if it is not already installed.
-2. Download `Animadia_GitHub_Import.zip` and extract it directly into your Downloads folder. The ZIP creates a folder named `animadia`.
-3. Clone the repository:
+2. Open PowerShell.
+3. Clone the repository using the URL copied from GitHub:
 
    ```powershell
    cd $HOME\Documents
-   git clone https://github.com/animadia/animadia.git
+   git clone <repository-clone-url> animasipar
+   cd animasipar
    ```
 
-4. Copy the extracted package contents into the cloned repository. Replace `<you>` with the actual Windows profile folder if using the example path:
+4. Install the supported Node.js and Python versions listed in `CONTRIBUTING.md`.
+5. Run the local source checks:
 
    ```powershell
-   $repo = "$HOME\Documents\animadia"
-   $import = "$HOME\Downloads\animadia"
-   Get-ChildItem -LiteralPath $import -Force | Copy-Item -Destination $repo -Recurse -Force
+   node --check api/animasipar-api-worker-system-v1.js
+   python scripts/audit_source.py
    ```
 
-5. Review the change list and commit:
+## Change workflow
 
-   ```powershell
-   Set-Location $repo
-   git status
-   git add .
-   git commit -m "chore: import Animadia v1 source baseline"
-   git push origin main
-   ```
-
-## Before deployment
-
-- Do not run database migrations against production simply because they are included in this repository.
-- Inspect current Cloudflare D1 schema and take a backup first.
-- Review `docs/MIGRATION_PLAN.md` and `docs/LEGACY_IDENTIFIER_MAP.md`.
-- Review `docs/ARCHIVE_RECONCILIATION.md`: the workbook contains 587 final records, while the existing static website contains 548. Forty workbook titles are absent from the embedded website JSON. Do not mass-import or overwrite either source before reconciliation.
+- Create a focused feature branch.
+- Preserve the existing website UI and approved revisions.
+- Never commit API tokens, passwords, or production secrets.
+- Test database migrations against a copy before production use.
+- Open a pull request and verify the automated checks before merging.
+- Confirm the resulting Cloudflare build and live behavior separately; a successful source check is not proof of deployment.

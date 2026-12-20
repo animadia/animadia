@@ -42,7 +42,7 @@ def check_inline_scripts(path: Path):
     parser = InlineScriptParser()
     parser.feed(path.read_text(encoding="utf-8"))
     checked = 0
-    with tempfile.TemporaryDirectory(prefix="animadia-js-check-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="animasipar-js-check-") as tmp:
         for index, script in enumerate(parser.scripts, start=1):
             if not script.strip():
                 continue
@@ -55,9 +55,40 @@ def check_inline_scripts(path: Path):
     return checked
 
 
+# Public repository identity audit: block obsolete brand strings in paths and text files.
+# The blocked markers are assembled from character codes so they are not repeated in this file.
+blocked_markers = [
+    "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
+    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
+    "".join(chr(n) for n in [65, 78, 73, 77, 65, 83, 73, 65]),
+    "".join(chr(n) for n in [97, 110, 105, 109, 97, 115, 105, 97]),
+]
+text_suffixes = {
+    ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
+    ".sql", ".py", ".yml", ".yaml", ".csv", ".toml", ".ini", ".sh", ".ps1", ".xml"
+}
+identity_findings = []
+for candidate in ROOT.rglob("*"):
+    if not candidate.is_file() or ".git" in candidate.parts:
+        continue
+    relative = candidate.relative_to(ROOT).as_posix()
+    if any(marker.casefold() in relative.casefold() for marker in blocked_markers):
+        identity_findings.append(relative)
+        continue
+    if candidate.suffix.lower() in text_suffixes:
+        try:
+            candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise SystemExit(f"FAIL: cannot inspect {relative}: {error}")
+        if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
+            identity_findings.append(relative)
+if identity_findings:
+    raise SystemExit("FAIL: obsolete brand strings remain in repository files: " + ", ".join(identity_findings))
+print("PASS: repository paths and text files use only the AnimaSipar identity")
+
 # Verify the embedded public catalogue without modifying it.
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
-m = re.search(r"window\.ANIMASIA_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
+m = re.search(r"window\.ANIMASIPAR_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
 if not m:
     raise SystemExit("FAIL: embedded website catalogue JSON not found")
 data = json.loads(m.group(1))
@@ -79,8 +110,8 @@ if role_values != ["consumer", "creator", "studio", "community"]:
     raise SystemExit(f"FAIL: App.tsx account selector must contain the four canonical types in order, got {role_values}")
 if "accountRoleLabel(a.role)" not in app:
     raise SystemExit("FAIL: App.tsx must display legacy account labels through the compatibility mapper")
-if "AnimaSipar" not in app or "Animadia" in app:
-    raise SystemExit("FAIL: React reference must use the current AnimaSipar brand")
+if "AnimaSipar" not in app:
+    raise SystemExit("FAIL: React reference must use the AnimaSipar brand")
 
 # Verify migration declarations and syntax by applying them to an in-memory SQLite DB.
 v6_sql = (ROOT / "database/migrations/0006_legacy_v6.sql").read_text(encoding="utf-8")
@@ -107,7 +138,7 @@ if "**Selected software license: MIT License.**" not in policy_text:
     raise SystemExit("FAIL: licensing policy must identify MIT as the selected software license")
 
 # Worker syntax and system identity.
-worker = ROOT / "api/animasia-api-worker-system-v1.js"
+worker = ROOT / "api/animasipar-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
@@ -133,8 +164,8 @@ title_expectations = {
 }
 for relative, expected_title in title_expectations.items():
     page_text = (ROOT / relative).read_text(encoding="utf-8")
-    if expected_title not in page_text or "Animadia" in page_text:
-        raise SystemExit(f"FAIL: {relative} must use the AnimaSipar page title and contain no old visible brand")
+    if expected_title not in page_text:
+        raise SystemExit(f"FAIL: {relative} must use the AnimaSipar page title")
 
 inline_counts = {}
 for relative in ("website/index.html", "website/admin.html", "website/editor.html"):

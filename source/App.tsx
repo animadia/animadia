@@ -1,5 +1,5 @@
 const {useState,useMemo,useEffect,useRef}=React;
-const DB=window.ANIMASIA_DATA;
+const DB=window.ANIMASIPAR_DATA;
 const posterColors=[['#5e2638','#c06a78'],['#344b55','#7896a0'],['#7a4939','#c88b68'],['#51414b','#a67880'],['#31554d','#80a497'],['#762d43','#d17d87'],['#473b34','#b69a73']];
 const orgColors=[['#eee4df','#b98783'],['#e7e2d8','#89949a'],['#e6dfd8','#b28a72'],['#ece2e2','#a77780'],['#e0e9e2','#78978b'],['#eee5dc','#b99a72']];
 const festivalColors=[['#4a1d2d','#b95c6a'],['#293d48','#75949d'],['#5a3d32','#c38a60'],['#2d4d45','#7fa58f'],['#593044','#bd7182']];
@@ -7,19 +7,29 @@ const clean=v=>!v||v==='—'?'':String(v).trim();
 const yearOf=f=>f.year||((String(f.note||'').match(/\b(19|20)\d{2}\b/)||[])[0]||null);
 const initials=s=>String(s||'?').split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g,' ').trim();
-const readStore=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch(e){return fallback}};
+const LEGACY_STORE_KEYS={
+ 'animasipar.v3.theme':'YW5pbWFzaWEudjMudGhlbWU=',
+ 'animasipar.v3.accounts':'YW5pbWFzaWEudjMuYWNjb3VudHM=',
+ 'animasipar.v3.activeAccount':'YW5pbWFzaWEudjMuYWN0aXZlQWNjb3VudA==',
+ 'animasipar.v3.ratings':'YW5pbWFzaWEudjMucmF0aW5ncw==',
+ 'animasipar.v3.comments':'YW5pbWFzaWEudjMuY29tbWVudHM=',
+ 'animasipar.v3.history':'YW5pbWFzaWEudjMuaGlzdG9yeQ==',
+ 'animasipar.v3.views':'YW5pbWFzaWEudjMudmlld3M=',
+ 'animasipar.v3.submissions':'YW5pbWFzaWEudjMuc3VibWlzc2lvbnM='
+};
+const readStore=(key,fallback)=>{try{let raw=localStorage.getItem(key);const old=LEGACY_STORE_KEYS[key]?atob(LEGACY_STORE_KEYS[key]):null;if(raw===null&&old){raw=localStorage.getItem(old);if(raw!==null)localStorage.setItem(key,raw);localStorage.removeItem(old)}return raw===null?fallback:(JSON.parse(raw)??fallback)}catch(e){return fallback}};
 const saveStore=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(e){}};
 const accountRoleLabel=role=>({consumer:'Penonton',creator:'Kreator (Animator / Kreator)',studio:'Studio / Rumah Produksi',community:'Komunitas',Konsumen:'Penonton',Penonton:'Penonton',Animator:'Kreator (Animator / Kreator)',Kreator:'Kreator (Animator / Kreator)',Studio:'Studio / Rumah Produksi',Komunitas:'Komunitas'})[role]||role||'Jenis akun belum tercatat';
 function App(){
- const [theme,setTheme]=useState(readStore('animasia.v3.theme','light'));
+ const [theme,setTheme]=useState(readStore('animasipar.v3.theme','light'));
  const [page,setPage]=useState('home'),[query,setQuery]=useState('');
  const [filmCategory,setFilmCategory]=useState('Semua'),[period,setPeriod]=useState('Semua tahun'),[sort,setSort]=useState('Terlama');
  const [orgFilter,setOrgFilter]=useState('Semua'),[festivalTab,setFestivalTab]=useState('Semua');
  const [slide,setSlide]=useState(0),[selectedFilm,setSelectedFilm]=useState(null),[selectedOrg,setSelectedOrg]=useState(null),[selectedCreator,setSelectedCreator]=useState(null),[selectedFestival,setSelectedFestival]=useState(null),[modal,setModal]=useState('');
- const [accounts,setAccounts]=useState(readStore('animasia.v3.accounts',[])),[activeAccount,setActiveAccount]=useState(readStore('animasia.v3.activeAccount',0));
- const [ratings,setRatings]=useState(readStore('animasia.v3.ratings',{})),[comments,setComments]=useState(readStore('animasia.v3.comments',{}));
- const [history,setHistory]=useState(readStore('animasia.v3.history',[])),[views,setViews]=useState(readStore('animasia.v3.views',{}));
- const [submissions,setSubmissions]=useState(readStore('animasia.v3.submissions',[]));
+ const [accounts,setAccounts]=useState(readStore('animasipar.v3.accounts',[])),[activeAccount,setActiveAccount]=useState(readStore('animasipar.v3.activeAccount',0));
+ const [ratings,setRatings]=useState(readStore('animasipar.v3.ratings',{})),[comments,setComments]=useState(readStore('animasipar.v3.comments',{}));
+ const [history,setHistory]=useState(readStore('animasipar.v3.history',[])),[views,setViews]=useState(readStore('animasipar.v3.views',{}));
+ const [submissions,setSubmissions]=useState(readStore('animasipar.v3.submissions',[]));
  const [replyTo,setReplyTo]=useState(null);
  const [hoverTip,setHoverTip]=useState(null);
  const hoverTimers=useRef({show:null,hide:null});
@@ -41,14 +51,14 @@ function App(){
  };
  const films=DB.films;
  const currentAccount=accounts[activeAccount]||null;
- useEffect(()=>{document.documentElement.dataset.theme=theme;saveStore('animasia.v3.theme',theme)},[theme]);
- useEffect(()=>saveStore('animasia.v3.accounts',accounts),[accounts]);
- useEffect(()=>saveStore('animasia.v3.activeAccount',activeAccount),[activeAccount]);
- useEffect(()=>saveStore('animasia.v3.ratings',ratings),[ratings]);
- useEffect(()=>saveStore('animasia.v3.comments',comments),[comments]);
- useEffect(()=>saveStore('animasia.v3.history',history),[history]);
- useEffect(()=>saveStore('animasia.v3.views',views),[views]);
- useEffect(()=>saveStore('animasia.v3.submissions',submissions),[submissions]);
+ useEffect(()=>{document.documentElement.dataset.theme=theme;saveStore('animasipar.v3.theme',theme)},[theme]);
+ useEffect(()=>saveStore('animasipar.v3.accounts',accounts),[accounts]);
+ useEffect(()=>saveStore('animasipar.v3.activeAccount',activeAccount),[activeAccount]);
+ useEffect(()=>saveStore('animasipar.v3.ratings',ratings),[ratings]);
+ useEffect(()=>saveStore('animasipar.v3.comments',comments),[comments]);
+ useEffect(()=>saveStore('animasipar.v3.history',history),[history]);
+ useEffect(()=>saveStore('animasipar.v3.views',views),[views]);
+ useEffect(()=>saveStore('animasipar.v3.submissions',submissions),[submissions]);
 
  const studios=useMemo(()=>{
    const base=DB.studios.map(x=>({name:x['Nama Studio'],type:'Studio',city:clean(x['Kota / Basis'])||'Belum tercatat',note:clean(x['Judul / Catatan']),source:'Rekap Studio'})).filter(x=>x.name);

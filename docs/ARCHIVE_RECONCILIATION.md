@@ -1,6 +1,6 @@
 # Archive Reconciliation: Workbook vs Website
 
-**Source workbook:** `data/source/Animadia_Master_Data_Workbook_v3.xlsx`
+**Source workbook:** `data/source/AnimaSipar_Master_Data_Workbook_v3.xlsx`
 **Static website source:** `website/index.html`
 **Comparison:** normalized exact title comparison (Unicode NFKC, whitespace collapse, case-insensitive).
 

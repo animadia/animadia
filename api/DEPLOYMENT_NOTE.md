@@ -1,1 +1,1 @@
-Animadia API deployment initialization.
+AnimaSipar API deployment initialization.
