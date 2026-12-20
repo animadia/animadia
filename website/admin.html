@@ -17,20 +17,33 @@
 .import-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.import-options .field{min-width:min(360px,100%);flex:1}.import-summary{margin-top:12px;font-size:13px;color:var(--muted)}.import-progress{margin-top:12px;min-height:20px;font-size:13px;color:var(--green)}
 .item-info{display:flex;align-items:center;gap:12px;min-width:0}.row-thumb{width:54px;height:70px;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:#f4e9e7;flex-shrink:0}.field-help{display:block;color:var(--muted);font-size:11px;margin-top:5px}.image-preview{margin-top:8px;min-height:72px;border:1px dashed var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f2f0;color:var(--muted);font-size:11px}.image-preview img{display:block;max-width:100%;max-height:190px;object-fit:contain}.clear-image{margin-top:6px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#f7eeec;color:#752b3d;font-size:11px;font-weight:700}.video-preview{margin-top:8px;aspect-ratio:16/9;min-height:70px;border:1px dashed var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#21171a;color:#f0dcdf;font-size:11px;text-align:center}.video-preview iframe{width:100%;height:100%;border:0}.item-sub a{color:var(--red);text-decoration:none;font-weight:650}body.modal-open{overflow:hidden}
 @media(max-width:680px){.modal-backdrop{padding:8px}.modal-card{max-height:calc(100vh - 16px);padding:15px}.modal-head{top:-15px}}
-</style></head>
+.review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}.review-heading h2{margin:0}.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.review-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.review-card h3{font-size:14px;margin:0 0 10px}.review-list{display:grid;gap:9px}.review-item{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface,#fff);min-width:0}.review-item b{display:block;font-size:12px;overflow-wrap:anywhere}.review-item p{margin:5px 0;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}.review-meta{font-size:10px;color:var(--muted)}.review-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.review-actions .btn{font-size:10px;padding:7px 9px}.review-actions select{max-width:170px;font-size:10px;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--surface,#fff)}.review-empty{font-size:11px;color:var(--muted);padding:10px 2px}@media(max-width:760px){.review-grid{grid-template-columns:1fr}}.date-picker-wrap{position:relative}.date-picker-trigger{width:100%;min-height:42px;display:flex;align-items:center;justify-content:space-between;text-align:left;border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:var(--surface,#fff);color:var(--ink);font:inherit;cursor:pointer}.date-picker-trigger span{font-size:17px;color:var(--red)}.date-picker-popover{position:fixed;z-index:100050;width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:13px;background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line);border-radius:13px;box-shadow:0 16px 45px #0003}.date-picker-head{display:grid;grid-template-columns:34px 1fr 34px;align-items:center;text-align:center;margin-bottom:10px}.date-picker-head b{text-transform:capitalize;font-size:13px}.date-picker-head button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;height:30px;font-size:20px;cursor:pointer}.date-picker-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.date-picker-weekday{font-size:9px;text-align:center;color:var(--muted);font-weight:800;padding:7px 0}.date-picker-day{border:0;background:transparent;color:var(--ink);border-radius:8px;aspect-ratio:1;cursor:pointer;font-size:11px}.date-picker-day:hover{background:var(--panel)}.date-picker-day.today{outline:1px solid var(--red);outline-offset:-2px}.date-picker-day.selected{background:var(--red);color:#fff;font-weight:900}.date-picker-blank{aspect-ratio:1}.date-picker-foot{display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:9px;padding-top:8px}.date-picker-foot button{border:0;background:none;color:var(--red);font-size:10px;font-weight:800;cursor:pointer}</style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand">AnimaSipar<small>Panel pengelolaan arsip</small></div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
 <section class="panel"><h1>Masuk ke panel admin</h1><p class="muted">Masukkan secret <code>ADMIN_API_KEY</code> yang sudah dibuat di Cloudflare. Kunci hanya disimpan sementara pada tab browser ini.</p>
 <div class="connect"><div class="field"><label for="apiKey">Admin API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Tempel secret ADMIN_API_KEY"></div><button class="btn" id="connectBtn">Hubungkan</button></div><div id="connection" class="status">Belum terhubung.</div>
 <div class="status" id="v6SchemaStatus" style="margin-top:10px">Skema tambahan D1 v6 belum diperiksa.</div>
-<button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6</button>
+<button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6 + metadata v10</button>
 </section>
-<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button></div>
+<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><button class="tab" data-kind="external-ratings">Rating Eksternal</button><button class="tab" data-kind="review">Review Pengguna</button></div>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
 <div class="rows" id="rows"><div class="empty">Memuat data…</div></div>
+<div id="reviewPanel" class="hidden">
+  <div class="review-heading"><h2>Moderasi & verifikasi</h2><button class="btn secondary" id="refreshReview" type="button">Muat ulang</button></div>
+  <div class="review-grid">
+    <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Media film / logo</h3><div id="reviewMedia" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
+  </div>
+  <p class="note">Admin hanya melihat metadata akun. Password dan hash kredensial tidak disediakan oleh API ini.</p>
+</div>
 </section>
 <div class="modal-backdrop hidden" id="editorBackdrop"><section class="modal-card" id="editor" role="dialog" aria-modal="true" aria-labelledby="editorTitle"><div class="modal-head"><h2 id="editorTitle">Tambah data</h2><button type="button" class="close-btn" id="closeEditor" aria-label="Tutup">×</button></div><p class="note">Konten film publik hanya tampil setelah status verifikasi <b>verified</b> dan status publikasi <b>published</b>.</p><form id="dataForm"><div class="formgrid" id="formFields"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelBtn">Batal</button><button type="submit" class="btn" id="saveBtn">Simpan</button></div></form></section></div>
-<div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook AnimaSipar. Sistem membaca sheet sesuai tab yang sedang dibuka: <b>FILM</b>, <b>ORGANISASI</b>, atau <b>FESTIVAL_ACARA</b>. Baris dengan ID yang sudah ada akan diperbarui; baris baru juga dapat ditambahkan otomatis. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
+<div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook AnimaSipar. Sistem membaca sheet sesuai tab yang sedang dibuka: <b>FILM</b>, <b>ORGANISASI</b>, <b>FESTIVAL_ACARA</b>, <b>DOKUMENTASI</b>, atau <b>VIDEO_FILM</b>. Baris dengan ID yang sudah ada akan diperbarui; baris baru juga dapat ditambahkan otomatis. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
@@ -50,8 +63,107 @@ const configs={
  ]},
  events:{title:'Festival & acara',singular:'acara',id:'event_id',required:['event_name'],assetRole:'poster',entity:'event',fields:[
   ['event_name','Nama acara','text',true],['event_type','Jenis acara','text'],['start_date','Tanggal mulai','date'],['end_date','Tanggal selesai','date'],['status','Status acara','select',['needs_review','upcoming','ongoing','completed','cancelled']],['venue_or_address','Tempat / alamat','text'],['city_or_region','Kota / wilayah','text'],['organizer_name_legacy','Penyelenggara','text'],['official_url','Website resmi','url'],['poster_url','Link poster acara (HTTPS)','imageurl'],['poster_alt_text','Deskripsi poster','text'],['poster_file','Unggah poster dari komputer (opsional)','file'],['source_url','URL sumber referensi','url'],['source_title','Nama / judul sumber','text'],['ticket_status','Status tiket','select',['unknown','free','paid']],['source_notes','Catatan sumber','textarea'],['verification_status','Status verifikasi','select',['needs_review','unverified','verified','rejected']]
- ]}
-};
+ ]},
+ documents:{title:'Dokumentasi film',singular:'dokumentasi',id:'documentation_id',required:['film_id','title'],fields:[
+  ['film_id','ID film di database','text',true],['title','Judul dokumentasi','text',true],['summary','Ringkasan','textarea'],['body_markdown','Isi dokumentasi (Markdown)','textarea'],['documentation_type','Jenis dokumentasi','select',['article','production_note','making_of','interview','research','archive_note','other']],['publication_status','Status publikasi','select',['draft','published','archived']],['verification_status','Status verifikasi','select',['needs_review','verified','rejected']],['source_url','URL sumber utama (HTTPS)','url'],['source_title','Nama sumber','text'],['author_credit','Kredit penulis/kreator','text'],['rights_status','Hak penggunaan isi','select',['unknown','permission_granted','licensed','public_domain','rejected']],['license_name','Nama lisensi','text'],['permission_note','Catatan izin / atribusi','textarea'],['media_url','URL lampiran (gambar/GIF/video/PDF/tautan)','url'],['media_type','Jenis lampiran','select',['link','image','gif','video','pdf']],['media_alt_text','Alt text lampiran','text'],['media_caption','Caption lampiran','text'],['media_creator_credit','Kredit kreator lampiran','text'],['media_rights_status','Hak penggunaan lampiran','select',['unknown','permission_granted','licensed','public_domain','rejected']],['media_license_name','Lisensi lampiran','text'],['media_permission_note','Catatan izin lampiran','textarea']
+ ]},
+ videos:{title:'Video film',singular:'video film',id:'video_id',required:['film_id','source_url'],fields:[
+  ['film_id','ID film di database','text',true],['title','Judul video','text'],['provider','Platform video','select',['youtube','vimeo','other']],['video_role','Jenis video','select',['teaser','trailer','full_film','clip','behind_the_scenes','interview','making_of','documentation','other']],['source_url','URL video HTTPS','url',true],['description','Deskripsi','textarea'],['language','Bahasa','text'],['duration_seconds','Durasi (detik)','number'],['rights_status','Hak penggunaan','select',['unknown','permission_granted','licensed','public_domain','rejected']],['verification_status','Status verifikasi','select',['needs_review','verified','rejected']],['source_title','Nama kanal / sumber','text'],['creator_credit','Kredit kreator','text'],['license_name','Lisensi','text'],['permission_note','Catatan izin','textarea'],['display_order','Urutan tampil','number'],['is_primary','Video utama?','select',['0','1']],['is_active','Aktif?','select',['1','0']]
+ ]},
+ 'external-ratings':{title:'Snapshot rating eksternal',singular:'rating eksternal',id:'source_rating_id',required:['film_id','provider','average_rating','rating_scale_max'],fields:[
+  ['film_id','ID film di database','text',true],['provider','Sumber rating','select',['imdb','letterboxd','official_site','other'],true],['external_title_id','ID judul pada sumber','text'],['external_url','URL sumber rating (HTTPS)','url'],['average_rating','Nilai rating asli','number',true],['rating_scale_max','Skala maksimum sumber','number',true],['vote_count','Jumlah suara / rating','number'],['access_permission_status','Status izin akses','select',['manual_only','approved','application_pending','not_available','unknown']],['collection_note','Catatan snapshot / sumber','textarea']
+ ]}};
+
+function positionAdminDatePicker(panel,trigger){
+ const viewport=window.visualViewport;
+ const viewLeft=viewport?viewport.offsetLeft:0,viewTop=viewport?viewport.offsetTop:0;
+ const viewWidth=viewport?viewport.width:window.innerWidth,viewHeight=viewport?viewport.height:window.innerHeight;
+ const rect=trigger.getBoundingClientRect();
+ const gutter=Math.max(2,Math.min(10,Math.min(viewWidth,viewHeight)/20));
+ const width=Math.max(1,Math.min(320,viewWidth-gutter*2));
+ const maxHeight=Math.max(1,viewHeight-gutter*2);
+ panel.style.position='fixed';panel.style.zIndex='100050';panel.style.boxSizing='border-box';panel.style.width=width+'px';
+ panel.style.maxHeight=maxHeight+'px';panel.style.overflowY='auto';panel.style.overscrollBehavior='contain';
+ const height=Math.min(panel.scrollHeight||350,maxHeight);
+ const below=viewTop+viewHeight-rect.bottom,above=rect.top-viewTop;
+ const placeAbove=below<height+8&&above>below;
+ const candidateTop=placeAbove?rect.top-height-8:rect.bottom+8;
+ const top=Math.max(viewTop+gutter,Math.min(candidateTop,viewTop+viewHeight-height-gutter));
+ const left=Math.max(viewLeft+gutter,Math.min(rect.left,viewLeft+viewWidth-width-gutter));
+ panel.style.top=top+'px';panel.style.left=left+'px';
+}
+function closeAdminDatePicker(panel){
+ if(!panel)return;
+ panel.classList.add('hidden');
+ const context=panel.__aniDatePickerContext;
+ if(!context)return;
+ window.removeEventListener('resize',context.update);
+ window.removeEventListener('scroll',context.update,true);
+ if(context.viewport){context.viewport.removeEventListener('resize',context.update);context.viewport.removeEventListener('scroll',context.update);}
+ document.removeEventListener('pointerdown',context.outside,true);
+ if(context.parent&&context.parent.isConnected){
+  context.parent.insertBefore(panel,context.next&&context.next.parentNode===context.parent?context.next:null);
+ }
+ delete panel.__aniDatePickerContext;
+}
+function renderDateCalendar(panel,input,trigger,year,month){
+ const monthName=new Intl.DateTimeFormat('id-ID',{month:'long',year:'numeric'}).format(new Date(year,month,1));
+ const days=new Date(year,month+1,0).getDate(),offset=(new Date(year,month,1).getDay()+6)%7;
+ const current=new Date();const picked=input.value?new Date(input.value+'T12:00:00'):null;
+ const cells=[];
+ for(let i=0;i<offset;i++)cells.push('<span class="date-picker-blank"></span>');
+ for(let day=1;day<=days;day++){
+  const date=[year,String(month+1).padStart(2,'0'),String(day).padStart(2,'0')].join('-');
+  const selected=!!picked&&picked.getFullYear()===year&&picked.getMonth()===month&&picked.getDate()===day;
+  const today=current.getFullYear()===year&&current.getMonth()===month&&current.getDate()===day;
+  cells.push('<button type="button" class="date-picker-day'+(selected?' selected':'')+(today?' today':'')+'" data-calendar-day="'+date+'">'+day+'</button>');
+ }
+ const weekdays=['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+ panel.dataset.year=String(year);panel.dataset.month=String(month);
+ panel.innerHTML='<div class="date-picker-head"><button type="button" data-calendar-move="-1" aria-label="Bulan sebelumnya">‹</button><b>'+monthName+'</b><button type="button" data-calendar-move="1" aria-label="Bulan berikutnya">›</button></div><div class="date-picker-grid">'+weekdays.map(x=>'<span class="date-picker-weekday">'+x+'</span>').join('')+'</div><div class="date-picker-grid">'+cells.join('')+'</div><div class="date-picker-foot"><button type="button" data-calendar-clear>Hapus</button><button type="button" data-calendar-today>Hari ini</button></div>';
+ panel.querySelectorAll('[data-calendar-move]').forEach(button=>button.onclick=()=>{
+  const d=new Date(year,month+Number(button.dataset.calendarMove),1);
+  renderDateCalendar(panel,input,trigger,d.getFullYear(),d.getMonth());
+  if(panel.__aniDatePickerContext)panel.__aniDatePickerContext.update();
+ });
+ panel.querySelectorAll('[data-calendar-day]').forEach(button=>button.onclick=()=>{
+  input.value=button.dataset.calendarDay;trigger.innerHTML=escapeHtml(input.value)+' <span>▦</span>';
+  closeAdminDatePicker(panel);input.dispatchEvent(new Event('change',{bubbles:true}));
+ });
+ panel.querySelector('[data-calendar-clear]').onclick=()=>{
+  input.value='';trigger.innerHTML='Pilih tanggal <span>▦</span>';
+  closeAdminDatePicker(panel);input.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+ panel.querySelector('[data-calendar-today]').onclick=()=>{
+  const d=new Date();input.value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  trigger.innerHTML=escapeHtml(input.value)+' <span>▦</span>';
+  closeAdminDatePicker(panel);input.dispatchEvent(new Event('change',{bubbles:true}));
+ };
+}
+function mountDatePickers(root){
+ root.querySelectorAll('[data-calendar-toggle]').forEach(trigger=>{
+  trigger.onclick=()=>{
+   const name=trigger.dataset.calendarToggle,input=$('f_'+name),panel=root.querySelector('[data-calendar-panel="'+name+'"]');
+   if(!input||!panel)return;
+   if(!panel.classList.contains('hidden')){closeAdminDatePicker(panel);return;}
+   const initial=input.value?new Date(input.value+'T12:00:00'):new Date();
+   renderDateCalendar(panel,input,trigger,initial.getFullYear(),initial.getMonth());
+   const parent=panel.parentNode,next=panel.nextSibling;
+   document.body.appendChild(panel);
+   panel.classList.remove('hidden');
+   const update=()=>{if(!panel.classList.contains('hidden'))positionAdminDatePicker(panel,trigger);};
+   const outside=event=>{if(!panel.contains(event.target)&&!trigger.contains(event.target))closeAdminDatePicker(panel);};
+   const viewport=window.visualViewport;
+   panel.__aniDatePickerContext={parent,next,update,outside,viewport};
+   update();
+   window.requestAnimationFrame(update);
+   window.addEventListener('resize',update);
+   window.addEventListener('scroll',update,true);
+   if(viewport){viewport.addEventListener('resize',update);viewport.addEventListener('scroll',update);}
+   document.addEventListener('pointerdown',outside,true);
+  };
+ });
+}
 function status(message,type=''){const el=$('connection');el.textContent=message;el.className='status '+type;}
 function unwrap(data){return data?.results||data?.items||data?.data||[];}
 async function request(path,options={}){
@@ -62,11 +174,11 @@ async function request(path,options={}){
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function idOf(row){return row[configs[kind].id]||row.id||row.film_id||row.organization_id||row.event_id;}
-function titleOf(row){return row.title||row.organization_name||row.event_name||'(tanpa judul)';}
+function titleOf(row){return row.title||row.organization_name||row.event_name||(row.film_title?row.film_title+' · '+(row.provider||row.video_role||'rating'):'(tanpa judul)');}
 function displayImage(row){return row.poster_url||row.logo_url||'';}
 function renderRows(){
  if(!rows.length){$('rows').innerHTML='<div class="empty">Belum ada data. Tekan “Tambah data” untuk membuat entri.</div>';return;}
- $('rows').innerHTML=rows.map((row,i)=>{const image=displayImage(row);return `<article class="item"><div class="item-info">${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.status||row.verification_status||'')}</div>${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions"><button class="btn secondary" data-edit="${i}">Edit</button><button class="btn danger" data-archive="${i}">Arsipkan</button></div></article>`}).join('');
+ $('rows').innerHTML=rows.map((row,i)=>{const image=displayImage(row);return `<article class="item"><div class="item-info">${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.film_title||row.provider||row.average_rating||row.documentation_type||row.video_role||row.status||row.verification_status||'')}</div>${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions"><button class="btn secondary" data-edit="${i}">Edit</button><button class="btn danger" data-archive="${i}">Arsipkan</button></div></article>`}).join('');
  $('rows').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(rows[Number(b.dataset.edit)]));
  $('rows').querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>archiveRow(rows[Number(b.dataset.archive)]));
 }
@@ -77,6 +189,7 @@ function fieldMarkup(meta,value=''){
  const [name,label,type,requiredOrOptions]=meta;const required=requiredOrOptions===true;let control='';
  if(type==='textarea')control=`<textarea id="f_${name}" name="${name}" ${required?'required':''}>${escapeHtml(value)}</textarea>`;
  else if(type==='select'){const opts=Array.isArray(requiredOrOptions)?requiredOrOptions:[];control=`<select id="f_${name}" name="${name}" ${required?'required':''}>${opts.map(x=>`<option value="${escapeHtml(x)}" ${String(value||'')===x?'selected':''}>${escapeHtml(x)}</option>`).join('')}</select>`;}
+ else if(type==='date'){const current=String(value||'');control=`<input type="hidden" id="f_${name}" name="${name}" value="${escapeHtml(current)}"><div class="date-picker-wrap"><button type="button" class="date-picker-trigger" data-calendar-toggle="${name}">${current?escapeHtml(current):'Pilih tanggal'} <span>▦</span></button><div class="date-picker-popover hidden" data-calendar-panel="${name}"></div></div>`;}
  else if(type==='file')control=`<input id="f_${name}" name="${name}" type="file" accept="image/png,image/jpeg,image/webp,image/gif"><small class="field-help">Upload file memerlukan R2 bucket binding MEDIA. Link gambar HTTPS tetap bisa dipakai tanpa R2.</small>`;
  else if(type==='imageurl')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://alamat-gambar/langsung.jpg" ${required?'required':''}><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan gambar</button><div class="field-help">Gunakan URL HTTPS yang langsung menuju file gambar, atau unggah file pada kolom berikutnya.</div><div class="image-preview" id="pv_${name}">${value?`<img src="${escapeHtml(value)}" alt="Pratinjau">`: '<span>Pratinjau gambar akan muncul di sini</span>'}</div>`;
  else if(type==='youtube')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..."><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan tautan</button><div class="video-preview" id="pv_${name}">${youtubeId(value)?`<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(youtubeId(value))}" title="Pratinjau teaser" allowfullscreen></iframe>`:'<span>Tempel link YouTube untuk melihat pratinjau teaser.</span>'}</div>`;
@@ -96,24 +209,21 @@ function closeEditor(){$('editorBackdrop').classList.add('hidden');document.body
 function openEditor(row=null){
  editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
- $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input').forEach(el=>{el.addEventListener('input',updatePreviews);if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();
+ $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input').forEach(el=>{el.addEventListener('input',updatePreviews);if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();mountDatePickers($('formFields'));
 }
 async function loadRows(){const cfg=configs[kind];$('listTitle').textContent=cfg.title;$('listHint').textContent=`Kelola ${cfg.singular}; poster/logo, tautan video, sumber, dan status juga dapat diperbarui.`;$('rows').innerHTML='<div class="empty">Memuat data…</div>';try{const data=await request('/api/v1/admin/'+kind);rows=unwrap(data);renderRows();}catch(e){rows=[];$('rows').innerHTML=`<div class="empty">Gagal memuat daftar: ${escapeHtml(e.message)}</div>`;}}
 async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
- box.textContent='Memeriksa tabel migrasi D1 v6…';
+ box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
  try{
   const res=await fetch(API+'/api/v1/system/status',{cache:'no-store'});
   const data=await res.json();
   if(!res.ok)throw Error(data.error||'HTTP '+res.status);
-  const m=data.migration_v6||{};
-  if(m.status==='ready'){
-   box.textContent='Skema D1 v6 siap: '+m.present+'/'+m.required+' tabel tambahan terdeteksi.';
-   box.style.borderColor='#3c9b70';
-  }else{
-   box.textContent='Migrasi D1 v6 '+(m.status||'belum siap')+': '+m.present+'/'+m.required+' tabel. '+(m.missing?.length?'Belum ada: '+m.missing.join(', '):'');
-   box.style.borderColor='#c58b3c';
-  }
+  const m=data.migration_v6||{},v10=data.migration_v10||{};
+  const v6Text='D1 v6: '+(m.status||'belum diperiksa')+' ('+(m.present??0)+'/'+(m.required??23)+' tabel)';
+  const v10Text='Metadata dokumentasi/video v10: '+(v10.status||'belum diperiksa')+' ('+(v10.present??0)+'/'+(v10.required??16)+' kolom)';
+  box.textContent=v6Text+' · '+v10Text+(v10.missing?.length?' · Belum ada: '+v10.missing.join(', '):'');
+  box.style.borderColor=m.status==='ready'&&v10.status==='ready'?'#3c9b70':'#c58b3c';
  }catch(e){box.textContent='Tidak dapat memeriksa skema v6: '+e.message;box.style.borderColor='#c76b6b';}
 }
 $('checkV6Btn').onclick=checkV6Schema;
@@ -145,16 +255,125 @@ $('dataForm').onsubmit=async e=>{
  finally{$('saveBtn').disabled=false;$('saveBtn').textContent='Simpan';}
 };
 async function archiveRow(row){const id=idOf(row);if(!id){alert('ID data tidak ditemukan.');return;}if(!confirm(`Arsipkan “${titleOf(row)}”? Data tidak dihapus permanen.`))return;try{await request('/api/v1/admin/'+kind+'/'+encodeURIComponent(id)+'/archive',{method:'POST',body:'{}'});status('Data berhasil diarsipkan.','ok');await loadRows();}catch(e){alert('Gagal mengarsipkan: '+e.message);}}
-document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));kind=b.dataset.kind;closeEditor();await loadRows();});
+
+function reviewCard(title,detail,meta,buttons){
+ return '<article class="review-item"><b>'+escapeHtml(title)+'</b>'+(detail?'<p>'+escapeHtml(detail)+'</p>':'')+(meta?'<div class="review-meta">'+escapeHtml(meta)+'</div>':'')+'<div class="review-actions">'+(buttons||'')+'</div></article>';
+}
+function reviewButton(label,attrs,secondary=false){
+ return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
+}
+async function reviewAction(path,payload,success){
+ try{await request(path,{method:'PATCH',body:JSON.stringify(payload)});status(success,'ok');await loadReview();}
+ catch(e){status('Gagal memproses review: '+e.message,'bad');}
+}
+async function loadReview(){
+ ['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia','reviewMemberships','reviewPermissions'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
+ const jobs=await Promise.allSettled([
+  request('/api/v1/admin/accounts?status=pending'),
+  request('/api/v1/admin/accounts?status=unverified'),
+  request('/api/v1/admin/contributions?status=pending'),
+  request('/api/v1/admin/comments'),
+  request('/api/v1/admin/media'),
+  request('/api/v1/admin/profile-media'),
+  request('/api/v1/admin/memberships?status=pending'),
+  request('/api/v1/admin/permission-requests?status=pending')
+ ]);
+ const val=i=>jobs[i].status==='fulfilled'?unwrap(jobs[i].value):[];
+ const failure=i=>jobs[i].status==='rejected'?jobs[i].reason.message:'';
+ const accountRows=[...val(0),...val(1)].filter((x,i,a)=>a.findIndex(y=>y.account_id===x.account_id)===i);
+ $('reviewAccounts').innerHTML=accountRows.length?accountRows.map(x=>{
+  const claim=x.claim_id&&x.claim_status==='pending';
+  const label=x.full_name+' (@'+x.username+')';
+  const meta=x.account_type+' · '+x.verification_status+(claim?' · klaim menunggu':'');
+  const approve=reviewButton(claim?'Setujui klaim':'Verifikasi akun','data-review-account="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"');
+  const reject=reviewButton('Tolak','data-review-account-reject="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"',true);
+  return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject);
+ }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
+ $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
+  let detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
+  if(x.contribution_type==='documentation_submission'){detail='Dokumentasi untuk film: '+(x.entity_id||'—')+'\n'+detail+'\nJika disetujui, sistem akan membuat draft. Admin harus memeriksa sumber dan hak penggunaan sebelum menerbitkan.';}
+  if(x.contribution_type==='organization_application'){
+   try{const data=JSON.parse(x.body||'{}');detail=['Jenis: '+(data.organization_type||x.section_key),'Tahun berdiri: '+(data.foundation_year||'—'),'Alamat: '+(data.address||'—'),'Kota: '+(data.city_or_base||'—'),'Website: '+(data.official_website||'—'),'Catatan: '+(data.notes||'—')].join('\n');}catch{}
+  }
+  const approveLabel=x.contribution_type==='organization_application'?'Setujui & buat profil':x.contribution_type==='documentation_submission'?'Setujui sebagai draft':'Setujui';
+  return reviewCard(x.title,detail,x.contribution_type+' · '+x.contributor_name+' · '+x.created_at,
+   reviewButton(approveLabel,'data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="approved"')+
+   reviewButton('Perlu info','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="needs_information"',true)+
+   reviewButton('Tolak','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="rejected"',true));
+ }).join(''):(failure(2)?'<div class="review-empty">'+escapeHtml(failure(2))+'</div>':'<div class="review-empty">Tidak ada kiriman baru.</div>');
+ $('reviewComments').innerHTML=val(3).length?val(3).map(x=>reviewCard(x.display_name+' · '+x.film_id,x.body,x.created_at,
+  reviewButton('Tampilkan','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="published"')+
+  reviewButton('Sembunyikan','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="hidden"',true)+
+  reviewButton('Tolak','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(3)?'<div class="review-empty">'+escapeHtml(failure(3))+'</div>':'<div class="review-empty">Tidak ada komentar.</div>');
+ $('reviewMedia').innerHTML=val(4).length?val(4).map(x=>reviewCard(x.asset_role+' · '+x.entity_type+'/'+x.entity_id,x.source_url||x.public_url,x.license_status+' · '+x.approval_status+' · '+x.created_at,
+  '<select data-license="'+escapeHtml(x.asset_id)+'"><option value="unverified">Hak belum diverifikasi</option><option value="permission_granted">Izin diberikan</option><option value="licensed">Berlisensi</option><option value="public_domain">Domain publik</option><option value="rejected">Ditolak</option></select>'+
+  reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="approved"')+
+  reviewButton('Tolak media','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="rejected"',true)
+ )).join(''):(failure(4)?'<div class="review-empty">'+escapeHtml(failure(4))+'</div>':'<div class="review-empty">Tidak ada media yang tercatat.</div>');
+ $('reviewProfileMedia').innerHTML=val(5).length?val(5).map(x=>reviewCard(x.asset_role+' · '+x.account_id,x.source_url,x.rights_status+' · '+x.archive_status+' · '+x.created_at,
+  reviewButton('Izinkan arsip','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="approved"')+
+  reviewButton('Tolak','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="rejected"',true)
+ )).join(''):(failure(5)?'<div class="review-empty">'+escapeHtml(failure(5))+'</div>':'<div class="review-empty">Belum ada foto profil yang dapat direview.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-account]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/accounts/'+encodeURIComponent(b.dataset.reviewAccount),{verification_status:'verified',claim_id:b.dataset.claim||undefined},'Akun / klaim telah disetujui.'));
+ $('reviewPanel').querySelectorAll('[data-review-account-reject]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/accounts/'+encodeURIComponent(b.dataset.reviewAccountReject),{verification_status:'rejected',claim_id:b.dataset.claim||undefined},'Klaim akun ditolak.'));
+ $('reviewPanel').querySelectorAll('[data-review-contribution]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/contributions/'+encodeURIComponent(b.dataset.reviewContribution),{review_status:b.dataset.status},'Status kontribusi diperbarui.'));
+ $('reviewPanel').querySelectorAll('[data-review-comment]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/comments/'+encodeURIComponent(b.dataset.reviewComment),{moderation_status:b.dataset.status},'Moderasi komentar diperbarui.'));
+ $('reviewPanel').querySelectorAll('[data-review-media]').forEach(b=>b.onclick=()=>{
+  const select=$('reviewPanel').querySelector('[data-license="'+CSS.escape(b.dataset.reviewMedia)+'"]');
+  const license=select?select.value:'unverified';
+  reviewAction('/api/v1/admin/media/'+encodeURIComponent(b.dataset.reviewMedia),{approval_status:b.dataset.approval,license_status:b.dataset.approval==='approved'?license:(license==='unverified'?'rejected':license)},'Status hak media diperbarui.');
+ });
+ $('reviewMemberships').innerHTML=val(6).length?val(6).map(x=>reviewCard(
+  x.full_name+' (@'+(x.username||'akun lama')+')',
+  x.organization_name,
+  x.account_type+' · '+x.member_role+' · '+x.created_at,
+  reviewButton('Setujui sebagai anggota','data-review-membership="'+escapeHtml(x.membership_id)+'" data-role="member"')+
+  reviewButton('Jadikan editor','data-review-membership="'+escapeHtml(x.membership_id)+'" data-role="editor"')+
+  reviewButton('Tolak','data-review-membership="'+escapeHtml(x.membership_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(6)?'<div class="review-empty">'+escapeHtml(failure(6))+'</div>':'<div class="review-empty">Tidak ada permintaan keanggotaan.</div>');
+ $('reviewPermissions').innerHTML=val(7).length?val(7).map(x=>reviewCard(
+  x.full_name+' (@'+x.username+')',
+  x.entity_type+' · '+x.entity_id+' · '+x.requester_note,
+  x.account_type+' · '+x.permission_level+' · '+x.created_at,
+  reviewButton('Setujui izin','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="approved"')+
+  reviewButton('Perlu info','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="needs_information"',true)+
+  reviewButton('Tolak','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(7)?'<div class="review-empty">'+escapeHtml(failure(7))+'</div>':'<div class="review-empty">Tidak ada permintaan izin edit.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-membership]').forEach(b=>b.onclick=()=>reviewAction(
+  '/api/v1/admin/memberships/'+encodeURIComponent(b.dataset.reviewMembership),
+  {membership_status:b.dataset.status||'active',member_role:b.dataset.role||'member'},
+  b.dataset.status==='rejected'?'Permintaan anggota ditolak.':'Keanggotaan organisasi disetujui.'
+ ));
+ $('reviewPanel').querySelectorAll('[data-review-permission]').forEach(b=>b.onclick=()=>reviewAction(
+  '/api/v1/admin/permission-requests/'+encodeURIComponent(b.dataset.reviewPermission),
+  {request_status:b.dataset.status},
+  'Permintaan izin edit diproses.'
+ ));
+}
+$('refreshReview').onclick=loadReview;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+ closeEditor();
+ const review=b.dataset.kind==='review';
+ $('reviewPanel').classList.toggle('hidden',!review);
+ $('rows').classList.toggle('hidden',review);
+ document.querySelector('.toolbar').classList.toggle('hidden',review);
+ if(review){kind='films';await loadReview();}
+ else {kind=b.dataset.kind;await loadRows();}
+});
 
 const exportSheets=[
  {kind:'films',sheet:'FILM',headers:['film_id','legacy_no','title','release_year','year_or_period_note','synopsis','production_category','festival_or_path','legacy_creator_text','legacy_studio_text','trailer_url','official_watch_url','poster_asset_id','poster_url','poster_alt_text','source_url','source_title','source_label','verification_status','publication_status','created_at','updated_at','archived_at']},
  {kind:'organizations',sheet:'ORGANISASI',headers:['organization_id','organization_name','organization_group','organization_type','foundation_year','address','city_or_base','official_website','logo_asset_id','logo_url','logo_alt_text','verification_status','notes','source_record_no','source_url','source_title','created_at','updated_at','archived_at']},
- {kind:'events',sheet:'FESTIVAL_ACARA',headers:['event_id','event_name','event_type','start_date','end_date','status','venue_or_address','city_or_region','organizer_name_legacy','poster_asset_id','poster_url','poster_alt_text','ticket_status','official_url','source_notes','source_url','source_title','verification_status','created_at','updated_at','archived_at']}
+ {kind:'events',sheet:'FESTIVAL_ACARA',headers:['event_id','event_name','event_type','start_date','end_date','status','venue_or_address','city_or_region','organizer_name_legacy','poster_asset_id','poster_url','poster_alt_text','ticket_status','official_url','source_notes','source_url','source_title','verification_status','created_at','updated_at','archived_at']},
+ {kind:'documents',sheet:'DOKUMENTASI',headers:['documentation_id','film_id','title','summary','body_markdown','documentation_type','publication_status','verification_status','source_url','source_title','author_credit','rights_status','license_name','permission_note','media_url','media_type','media_alt_text','media_caption','attachment_count','created_at','updated_at','published_at']},
+ {kind:'videos',sheet:'VIDEO_FILM',headers:['video_id','film_id','film_title','title','provider','video_role','source_url','description','language','duration_seconds','rights_status','verification_status','source_title','creator_credit','license_name','permission_note','display_order','is_primary','is_active','created_at','updated_at']},
+ {kind:'external-ratings',sheet:'RATING_EKSTERNAL',headers:['source_rating_id','film_id','film_title','provider','external_title_id','external_url','average_rating','rating_scale_max','normalized_rating_5','vote_count','collection_method','access_permission_status','collected_at','refresh_interval_hours','next_refresh_at','refresh_status','snapshot_count','latest_snapshot_at','collection_note']}
 ];
-$('exportBtn').onclick=async()=>{if(!key){alert('Hubungkan Admin API terlebih dahulu.');return;}if(!window.XLSX){alert('Modul Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return;}const btn=$('exportBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='Menyiapkan ekspor…';try{const book=XLSX.utils.book_new();const guide=[['ANIMASIPAR · EKSPOR DATABASE'],['Dibuat pada',new Date().toISOString()],['Sheet','FILM, ORGANISASI, FESTIVAL_ACARA'],['Petunjuk','Pertahankan ID tetap. Kolom poster_url/logo_url dapat diisi link gambar HTTPS. trailer_url diisi link teaser YouTube.'],['Kosongkan field','Biarkan kosong untuk tidak mengubah data. Isi __CLEAR__ untuk mengosongkan nilai yang sudah ada.'],['Upload lokal','Untuk mengunggah file dari komputer, gunakan form Edit di Admin dan siapkan R2 binding MEDIA.'],['Batasan','Ekspor meliputi data film, organisasi, dan acara yang dikelola panel Admin; bukan semua tabel internal D1.']];const info=XLSX.utils.aoa_to_sheet(guide);info['!cols']=[{wch:24},{wch:105}];XLSX.utils.book_append_sheet(book,info,'PETUNJUK');const counts=[];for(const cfg of exportSheets){const data=await request('/api/v1/admin/'+cfg.kind),records=unwrap(data);const extra=[...new Set(records.flatMap(row=>Object.keys(row||{})))].filter(k=>!cfg.headers.includes(k));const head=[...cfg.headers,...extra];const aoa=[head,...records.map(row=>head.map(h=>row?.[h]===undefined?null:row[h]))];const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=head.map(h=>({wch:Math.min(Math.max(String(h).length+3,14),38)}));if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(book,ws,cfg.sheet);counts.push(cfg.sheet+': '+records.length);}XLSX.writeFile(book,'AnimaSipar_Ekspor_D1_'+new Date().toISOString().slice(0,10)+'.xlsx');status('Ekspor selesai. '+counts.join(' · '),'ok');}catch(err){alert('Ekspor gagal: '+err.message);}finally{btn.disabled=false;btn.textContent=old;}};
+$('exportBtn').onclick=async()=>{if(!key){alert('Hubungkan Admin API terlebih dahulu.');return;}if(!window.XLSX){alert('Modul Excel belum termuat. Periksa koneksi internet lalu muat ulang halaman.');return;}const btn=$('exportBtn'),old=btn.textContent;btn.disabled=true;btn.textContent='Menyiapkan ekspor…';try{const book=XLSX.utils.book_new();const guide=[['ANIMASIPAR · EKSPOR DATABASE'],['Dibuat pada',new Date().toISOString()],['Sheet','FILM, ORGANISASI, FESTIVAL_ACARA, DOKUMENTASI, VIDEO_FILM, RATING_EKSTERNAL'],['Petunjuk','Pertahankan ID tetap. Kolom poster_url/logo_url dapat diisi link gambar HTTPS. trailer_url diisi link teaser YouTube.'],['Kosongkan field','Biarkan kosong untuk tidak mengubah data. Isi __CLEAR__ untuk mengosongkan nilai yang sudah ada.'],['Upload lokal','Untuk mengunggah file dari komputer, gunakan form Edit di Admin dan siapkan R2 binding MEDIA.'],['Batasan','Ekspor meliputi film, organisasi, acara, dokumentasi, video, dan snapshot rating eksternal; bukan semua tabel internal D1.']];const info=XLSX.utils.aoa_to_sheet(guide);info['!cols']=[{wch:24},{wch:105}];XLSX.utils.book_append_sheet(book,info,'PETUNJUK');const counts=[];for(const cfg of exportSheets){const data=await request('/api/v1/admin/'+cfg.kind),records=unwrap(data);const extra=[...new Set(records.flatMap(row=>Object.keys(row||{})))].filter(k=>!cfg.headers.includes(k));const head=[...cfg.headers,...extra];const aoa=[head,...records.map(row=>head.map(h=>row?.[h]===undefined?null:row[h]))];const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=head.map(h=>({wch:Math.min(Math.max(String(h).length+3,14),38)}));if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};XLSX.utils.book_append_sheet(book,ws,cfg.sheet);counts.push(cfg.sheet+': '+records.length);}XLSX.writeFile(book,'AnimaSipar_Ekspor_D1_'+new Date().toISOString().slice(0,10)+'.xlsx');status('Ekspor selesai. '+counts.join(' · '),'ok');}catch(err){alert('Ekspor gagal: '+err.message);}finally{btn.disabled=false;btn.textContent=old;}};
 
-const sheetForKind={films:'FILM',organizations:'ORGANISASI',events:'FESTIVAL_ACARA'};
+const sheetForKind={films:'FILM',organizations:'ORGANISASI',events:'FESTIVAL_ACARA',documents:'DOKUMENTASI',videos:'VIDEO_FILM','external-ratings':'RATING_EKSTERNAL'};
 function closeImport(){$('importBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');}
 $('importBtn').onclick=()=>{$('importBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('importSummary').textContent='Pilih workbook, lalu klik “Periksa & tampilkan pratinjau”.';$('importProgress').textContent='';$('previewWrap').classList.add('hidden');$('applyImport').disabled=true;importPlan=[];};
 $('closeImport').onclick=closeImport;$('cancelImport').onclick=closeImport;$('importBackdrop').addEventListener('click',e=>{if(e.target===$('importBackdrop'))closeImport();});
@@ -173,5 +392,4 @@ $('applyImport').onclick=async()=>{const todo=importPlan.filter(x=>x.state==='up
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('editorBackdrop').classList.contains('hidden'))closeEditor();if(!$('importBackdrop').classList.contains('hidden'))closeImport();}});
 const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value=saved;
 
-</script><script src="/date-picker.js" defer></script>
-</body></html>
+</script></body></html>

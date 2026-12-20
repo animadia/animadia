@@ -122,12 +122,197 @@ v7_sql = (ROOT / "database/migrations/0007_worker_v1_runtime_tables.sql").read_t
 v7_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v7_sql, re.I)
 if len(v7_tables) != 6:
     raise SystemExit(f"FAIL: expected 6 v7 runtime table declarations, found {len(v7_tables)}")
+v8_sql = (ROOT / "database/migrations/0008_accounts_profiles_contributions_media.sql").read_text(encoding="utf-8")
+v8_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v8_sql, re.I)
+if len(v8_tables) != 13:
+    raise SystemExit(f"FAIL: expected 13 v8 account/profile/media table declarations, found {len(v8_tables)}")
+v9_sql = (ROOT / "database/migrations/0009_account_access_control.sql").read_text(encoding="utf-8")
+v9_tables = re.findall(r"CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+([A-Za-z0-9_]+)", v9_sql, re.I)
+if len(v9_tables) != 6:
+    raise SystemExit(f"FAIL: expected 6 v9 access/profile table declarations, found {len(v9_tables)}")
+v10_sql = (ROOT / "database/migrations/0010_documentation_video_metadata.sql").read_text(encoding="utf-8")
+if len(re.findall(r"ALTER\s+TABLE\s+[A-Za-z0-9_]+\s+ADD\s+COLUMN", v10_sql, re.I)) != 16:
+    raise SystemExit("FAIL: v10 must add 16 documentation/video metadata columns")
 with sqlite3.connect(":memory:") as db:
     db.executescript(v6_sql)
     db.executescript(v7_sql)
     table_count = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
     if table_count != 29:
         raise SystemExit(f"FAIL: expected 29 tables after v6+v7 local migration test, found {table_count}")
+    db.executescript(v8_sql)
+    table_count_v8 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if table_count_v8 != 42:
+        raise SystemExit(f"FAIL: expected 42 tables after additive v8 migration test, found {table_count_v8}")
+    db.executescript(v9_sql)
+    table_count_v9 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if table_count_v9 != 48:
+        raise SystemExit(f"FAIL: expected 48 tables after additive v9 migration test, found {table_count_v9}")
+    v10_sql = (ROOT / "database/migrations/0010_documentation_video_metadata.sql").read_text(encoding="utf-8")
+    db.executescript(v10_sql)
+    table_count_v10 = db.execute("SELECT count(*) FROM sqlite_master WHERE type='table'").fetchone()[0]
+    if table_count_v10 != 48:
+        raise SystemExit(f"FAIL: v10 must remain additive without adding tables, found {table_count_v10} tables")
+    expected_columns = {
+        "documentation_entries": {"source_url","source_title","author_credit","rights_status","license_name","permission_note"},
+        "documentation_media": {"media_type","alt_text","creator_credit","rights_status","license_name","permission_note"},
+        "film_video_embeds": {"source_title","creator_credit","license_name","permission_note"}
+    }
+    for table_name, required_columns in expected_columns.items():
+        found_columns = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        missing_columns = required_columns - found_columns
+        if missing_columns:
+            raise SystemExit(f"FAIL: v10 missing columns in {table_name}: " + ", ".join(sorted(missing_columns)))
+
+
+# Reproduce the live production gap found in Cloudflare D1: the base film,
+# user, media, and video tables exist, but both documentation tables are absent.
+# The v10 migration must repair this partial rollout without replacing existing data.
+with sqlite3.connect(":memory:") as db:
+    db.executescript("""
+        CREATE TABLE films (film_id TEXT PRIMARY KEY);
+        CREATE TABLE app_users (user_id TEXT PRIMARY KEY);
+        CREATE TABLE media_assets (asset_id TEXT PRIMARY KEY);
+        CREATE TABLE film_video_embeds (
+            video_id TEXT PRIMARY KEY,
+            film_id TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            video_role TEXT NOT NULL DEFAULT 'trailer',
+            source_url TEXT NOT NULL,
+            embed_url TEXT NOT NULL,
+            external_video_id TEXT,
+            thumbnail_url TEXT,
+            title TEXT,
+            description TEXT,
+            language TEXT,
+            duration_seconds INTEGER,
+            rights_status TEXT NOT NULL DEFAULT 'unknown',
+            is_primary INTEGER NOT NULL DEFAULT 0,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            display_order INTEGER NOT NULL DEFAULT 0,
+            source_id TEXT,
+            verification_status TEXT NOT NULL DEFAULT 'needs_review',
+            created_by_user_id TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            archived_at TEXT
+        );
+    """)
+    db.executescript(v10_sql)
+    for table_name in ("documentation_entries", "documentation_media"):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+            raise SystemExit(f"FAIL: v10 did not restore missing production table {table_name}")
+    for table_name, required_columns in {
+        "documentation_entries": {"source_url","rights_status","license_name","permission_note"},
+        "documentation_media": {"media_type","alt_text","creator_credit","rights_status","license_name","permission_note"},
+        "film_video_embeds": {"source_title","creator_credit","license_name","permission_note"},
+    }.items():
+        found = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        if required_columns - found:
+            raise SystemExit(f"FAIL: production-compatible v10 migration missing columns in {table_name}: " + ", ".join(sorted(required_columns - found)))
+print("PASS: v10 migration repairs partial production schema when documentation tables are missing")
+
+# Reproduce the inspected live D1 legacy layout and prove the one-time
+# preflight makes migration 0006 executable without replacing legacy tables.
+preflight_sql = (ROOT / "database/migrations/LIVE_D1_PREPARE_0006.sql").read_text(encoding="utf-8")
+with sqlite3.connect(":memory:") as db:
+    db.execute("PRAGMA foreign_keys=ON")
+    db.executescript("""
+        CREATE TABLE films (film_id TEXT PRIMARY KEY);
+        CREATE TABLE app_users (user_id TEXT PRIMARY KEY);
+        CREATE TABLE media_assets (asset_id TEXT PRIMARY KEY);
+        CREATE TABLE organizations (organization_id TEXT PRIMARY KEY);
+        CREATE TABLE people (person_id TEXT PRIMARY KEY);
+        CREATE TABLE sources (source_id TEXT PRIMARY KEY);
+        CREATE TABLE comments (comment_id TEXT PRIMARY KEY);
+        CREATE TABLE film_view_events (
+            view_id TEXT PRIMARY KEY, film_id TEXT NOT NULL REFERENCES films(film_id),
+            visitor_hash TEXT NOT NULL, viewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE film_popularity_windows (
+            popularity_id TEXT PRIMARY KEY, film_id TEXT NOT NULL,
+            window_start TEXT NOT NULL, window_end TEXT NOT NULL,
+            view_count INTEGER NOT NULL DEFAULT 0,
+            unique_visitor_count INTEGER NOT NULL DEFAULT 0,
+            calculated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(film_id,window_start,window_end)
+        );
+        CREATE TABLE search_query_events (
+            search_id TEXT PRIMARY KEY, query_text TEXT NOT NULL,
+            normalized_query TEXT NOT NULL, visitor_hash TEXT,
+            searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            result_count INTEGER NOT NULL DEFAULT 0,
+            is_suggestion_click INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE comment_reactions (
+            reaction_id TEXT PRIMARY KEY, comment_id TEXT NOT NULL,
+            user_id TEXT NOT NULL, reaction_type TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(comment_id,user_id)
+        );
+        CREATE TABLE film_video_embeds (
+            video_id TEXT PRIMARY KEY, film_id TEXT NOT NULL, provider TEXT NOT NULL,
+            video_role TEXT NOT NULL DEFAULT 'trailer', source_url TEXT NOT NULL,
+            embed_url TEXT NOT NULL, external_video_id TEXT, thumbnail_url TEXT,
+            title TEXT, description TEXT, language TEXT, duration_seconds INTEGER,
+            rights_status TEXT NOT NULL DEFAULT 'unknown',
+            is_primary INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1,
+            display_order INTEGER NOT NULL DEFAULT 0, source_id TEXT,
+            verification_status TEXT NOT NULL DEFAULT 'needs_review',
+            created_by_user_id TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archived_at TEXT
+        );
+        INSERT INTO films(film_id) VALUES ('fixture-film');
+        INSERT INTO film_view_events(view_id,film_id,visitor_hash)
+            VALUES ('legacy-view-1','fixture-film','legacy-visitor-hash');
+        INSERT INTO film_popularity_windows(popularity_id,film_id,window_start,window_end,view_count,unique_visitor_count)
+            VALUES ('legacy-window-1','fixture-film','2026-01-01','2026-01-01 02:00:00',4,3);
+        INSERT INTO search_query_events(search_id,query_text,normalized_query,visitor_hash)
+            VALUES ('legacy-search-1','animasi','animasi','legacy-searcher');
+    """)
+    db.executescript(preflight_sql)
+    expected_columns = {
+        "film_view_events": {"visitor_key_hash","dedupe_bucket","referrer_group"},
+        "film_popularity_windows": {"unique_viewers","computed_at"},
+        "search_query_events": {"search_event_id","visitor_key_hash"},
+    }
+    for table_name, required in expected_columns.items():
+        found = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})")}
+        if required - found:
+            raise SystemExit(f"FAIL: preflight did not add {table_name} columns: " + ", ".join(sorted(required - found)))
+    view = db.execute("SELECT visitor_key_hash,dedupe_bucket FROM film_view_events WHERE view_id='legacy-view-1'").fetchone()
+    if view != ("legacy-visitor-hash","legacy:legacy-view-1"):
+        raise SystemExit("FAIL: preflight did not backfill legacy view identity")
+    popularity = db.execute("SELECT unique_viewers,computed_at,calculated_at FROM film_popularity_windows WHERE popularity_id='legacy-window-1'").fetchone()
+    if popularity[0] != 3 or popularity[1] != popularity[2] or not popularity[1]:
+        raise SystemExit("FAIL: preflight did not map legacy popularity fields")
+    search = db.execute("SELECT search_event_id,visitor_key_hash FROM search_query_events WHERE search_id='legacy-search-1'").fetchone()
+    if search != ("legacy-search-1","legacy-searcher"):
+        raise SystemExit("FAIL: preflight did not map legacy search fields")
+    try:
+        db.executescript(v6_sql)
+        db.executescript(v7_sql)
+        db.executescript(v8_sql)
+        db.executescript(v9_sql)
+        db.executescript(v10_sql)
+    except sqlite3.Error as error:
+        raise SystemExit(f"FAIL: migration sequence 0006-0010 fails against inspected live D1 layout after preflight: {error}")
+    index_names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
+    if "idx_film_view_events_dedupe" not in index_names:
+        raise SystemExit("FAIL: v6 did not create the view deduplication index after preflight")
+    if db.execute("SELECT COUNT(*) FROM film_view_events").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing film view event row was not preserved")
+    if db.execute("SELECT COUNT(*) FROM film_popularity_windows").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing popularity window row was not preserved")
+    if db.execute("SELECT COUNT(*) FROM search_query_events").fetchone()[0] != 1:
+        raise SystemExit("FAIL: existing search event row was not preserved")
+for table_name in v6_tables:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+        raise SystemExit(f"FAIL: production simulation lacks v6 table {table_name}")
+for table_name in v7_tables + v8_tables + v9_tables:
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+        raise SystemExit(f"FAIL: production simulation lacks account/runtime table {table_name}")
+print("PASS: live D1 preflight preserves legacy rows and migration sequence 0006-0010 applies to inspected schema")
 
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
@@ -140,10 +325,52 @@ if "**Selected software license: MIT License.**" not in policy_text:
 # Worker syntax and system identity.
 worker = ROOT / "api/animasipar-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
+legacy_docs_start = worker_text.find("const docsMatch =")
+legacy_docs_end = worker_text.find('if (url.pathname === "/api/v1/popular")', legacy_docs_start)
+legacy_docs_route = worker_text[legacy_docs_start:legacy_docs_end] if legacy_docs_start >= 0 and legacy_docs_end > legacy_docs_start else ""
+if "verification_status='verified'" not in legacy_docs_route or "rights_status IN ('permission_granted','licensed','public_domain')" not in legacy_docs_route:
+    raise SystemExit("FAIL: legacy public documentation endpoint must enforce verification and rights approval")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
+if "const V8_REQUIRED_TABLES = [" not in worker_text or "migration_v8:" not in worker_text:
+    raise SystemExit("FAIL: system status must report readiness for all 19 v8/v9 account tables")
+if "const v6RequiredColumns = {" not in worker_text or "missing_columns: missingColumns" not in worker_text:
+    raise SystemExit("FAIL: v6 readiness must verify existing-table columns, not table names alone")
+for required_column in ("visitor_key_hash","dedupe_bucket","unique_viewers","computed_at","search_event_id"):
+    if required_column not in worker_text or required_column not in (ROOT / "database/migrations/LIVE_D1_PREPARE_0006.sql").read_text(encoding="utf-8"):
+        raise SystemExit(f"FAIL: live D1 preflight/readiness contract is missing {required_column}")
+if re.search(r"\borganization_members\b", worker_text):
+    raise SystemExit("FAIL: account runtime must not target a missing organization_members table")
+if re.search(r"\bcontent_edit_permissions\b", worker_text):
+    raise SystemExit("FAIL: account runtime must use the dedicated v8_content_edit_permissions table")
+for table in ("v8_organization_memberships", "v8_content_edit_permissions"):
+    if table not in worker_text or table not in v9_sql:
+        raise SystemExit(f"FAIL: {table} must exist in the Worker contract and v9 migration")
+if "created_by_user_id TEXT NOT NULL REFERENCES v8_accounts(account_id)" not in worker_text:
+    raise SystemExit("FAIL: organization profile posts must reference the v8 account identity")
+if "created_by_user_id TEXT NOT NULL REFERENCES v8_accounts(account_id)" not in v9_sql:
+    raise SystemExit("FAIL: v9 organization profile posts must reference v8_accounts")
+if "created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id)" in worker_text or "created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id)" in v9_sql:
+    raise SystemExit("FAIL: organization profile posts must not reference legacy app_users")
+
+if "v8_comment_reactions" not in worker_text or "v8_comment_reactions" not in v9_sql:
+    raise SystemExit("FAIL: v8_comment_reactions must exist in both the Worker contract and v9 migration")
+if '"documentation_submission"' not in worker_text or "document:'documentation_submission'" not in (ROOT / "website/index.html").read_text(encoding="utf-8"):
+    raise SystemExit("FAIL: guest documentation submissions must be accepted by the API and public form")
+if 'contribution_type==="documentation_submission"' not in worker_text or "VALUES(?,?,?,?,?,'article','draft','needs_review'" not in worker_text:
+    raise SystemExit("FAIL: approved guest documentation must become a non-public draft until rights and verification are completed")
+admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
+public_index = (ROOT / "website/index.html").read_text(encoding="utf-8")
+if 'data-kind="external-ratings"' not in admin_html or "'external-ratings':{title:" not in admin_html:
+    raise SystemExit("FAIL: Admin must expose external rating snapshot management")
+if "externalAdminMatch" not in worker_text or "external_film_rating_snapshots" not in worker_text:
+    raise SystemExit("FAIL: external rating snapshot API/history is missing")
+if "refresh_status='not_configured'" not in worker_text:
+    raise SystemExit("FAIL: manual external rating snapshots must not claim automatic refresh is configured")
+if "renderExternalRatings" not in public_index or "externalRatingsResponse" not in public_index:
+    raise SystemExit("FAIL: public film pages must show external rating snapshots")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
 if result.returncode:
     print(result.stderr)
@@ -181,6 +408,7 @@ print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" f
 print("PASS: v6 migration declares 23 tables")
 print("PASS: v7 Worker runtime migration declares 6 tables")
 print("PASS: v6 + v7 migration scripts execute locally in SQLite (29 total tables)")
+print("PASS: additive v8 account/profile/media migration executes locally in SQLite (42 total tables)")
 print("PASS: React reference uses exactly four canonical account types and maps legacy labels")
 print("PASS: AnimaSipar brand label in React reference")
 print("PASS: embedded static catalogue = 548 records")
