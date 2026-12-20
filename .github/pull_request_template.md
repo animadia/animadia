@@ -24,7 +24,7 @@
 - [ ] Production backup and recovery plan are documented.
 
 ## Validation
-- [ ] `node --check api/animasia-api-worker-system-v1.js`
+- [ ] `node --check api/animasipar-api-worker-system-v1.js`
 - [ ] `python scripts/audit_source.py`
 - [ ] Additional tests (describe below).
 
