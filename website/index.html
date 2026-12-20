@@ -677,7 +677,30 @@ function App() {
         return result;
       }catch(error){setAccessNotice(error.message);}
       finally{setAccessBusy(false);}
+    };    const submitOrganizationApplication = async event => {
+      event.preventDefault();
+      const fields=new FormData(event.currentTarget);
+      const payload={
+        contribution_type:'organization_application',
+        title:String(fields.get('organization_name')||'').trim(),
+        organization_type:String(fields.get('organization_type')||'').trim(),
+        foundation_year:String(fields.get('foundation_year')||'').trim(),
+        address:String(fields.get('address')||'').trim(),
+        city_or_base:String(fields.get('city_or_base')||'').trim(),
+        official_website:String(fields.get('official_website')||'').trim(),
+        organization_notes:String(fields.get('organization_notes')||'').trim(),
+        vid
+      };
+      setAccessBusy(true);setAccessNotice('');
+      try{
+        const result=await authRequest('/api/v1/contributions',{method:'POST',body:JSON.stringify(payload)});
+        setAccessNotice(result.message||'Pengajuan profil organisasi dikirim ke admin.');
+        setModal('account-access');
+        await refreshAccountAccess();
+      }catch(error){setAccessNotice(error.message);}
+      finally{setAccessBusy(false);}
     };
+
     const openProfile = async username => {
       const key=String(username||'').replace(/^@/,'').trim(); if(!key) return;
       setModal(''); setProfileEditMode(false); setProfileNotice(''); setProfileView({ loading: true }); setPage('profile');
@@ -1394,6 +1417,28 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     authUser.account_id === account.account_id && React.createElement("span", { className: "account-active" }, "Aktif"))),
                 React.createElement("button", { className: "linkbtn account-add", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "+ Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun"))),
+        modal === 'organization-application' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+            React.createElement("form", { className: "profile-modal", onClick: e => e.stopPropagation(), onSubmit: submitOrganizationApplication },
+                React.createElement("button", { type: "button", className: "close", onClick: () => setModal('account-settings') }, "×"),
+                React.createElement("h2", null, "Ajukan profil organisasi"),
+                React.createElement("p", { className: "muted" }, "Profil baru akan masuk antrean review. Setelah disetujui, organisasi tampil di direktori dan akun ini menjadi pemilik."),
+                React.createElement("label", { className: "fieldlabel" }, "Nama organisasi"),
+                React.createElement("input", { className: "field", name: "organization_name", required: true, maxLength: 180, placeholder: "Nama studio atau komunitas" }),
+                React.createElement("label", { className: "fieldlabel" }, "Jenis organisasi"),
+                React.createElement("input", { className: "field", name: "organization_type", required: true, maxLength: 100, placeholder: authUser.account_type === 'studio' ? "Studio animasi" : "Komunitas animasi" }),
+                React.createElement("label", { className: "fieldlabel" }, "Tahun berdiri"),
+                React.createElement("input", { className: "field", name: "foundation_year", inputMode: "numeric", maxLength: 4, placeholder: "Contoh: 2018" }),
+                React.createElement("label", { className: "fieldlabel" }, "Alamat"),
+                React.createElement("input", { className: "field", name: "address", maxLength: 250, placeholder: "Alamat kantor atau sekretariat" }),
+                React.createElement("label", { className: "fieldlabel" }, "Kota / basis"),
+                React.createElement("input", { className: "field", name: "city_or_base", maxLength: 180, placeholder: "Kota atau wilayah kegiatan" }),
+                React.createElement("label", { className: "fieldlabel" }, "Website resmi (HTTPS)"),
+                React.createElement("input", { className: "field", name: "official_website", type: "url", placeholder: "https://..." }),
+                React.createElement("label", { className: "fieldlabel" }, "Catatan"),
+                React.createElement("textarea", { className: "field", name: "organization_notes", rows: 4, maxLength: 3000, placeholder: "Deskripsi dan informasi pendukung" }),
+                React.createElement("button", { className: "action", type: "submit", disabled: accessBusy }, accessBusy ? "Mengirim…" : "Kirim pengajuan")
+            )
+        ),
         modal === 'account-access' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
             React.createElement("div", { className: "profile-modal account-settings-modal", onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setModal('account-settings') }, "×"),
@@ -1431,6 +1476,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     React.createElement("span", { className: authUser.verification_status === 'verified' ? "verified-status" : "pending-status" }, authUser.verification_status === 'verified' ? "Terverifikasi" : authUser.verification_status === 'pending' ? "Klaim identitas menunggu admin" : "Belum terverifikasi")),
                 React.createElement("button", { className: "action", onClick: () => { setModal(''); openProfile(authUser.username).then(() => setProfileEditMode(true)); } }, "Edit Profile"),
                 React.createElement("button", { className: "action secondary-action", onClick: openAccountAccess }, "Kelola organisasi & izin edit"),
+                ["studio","community"].includes(authUser.account_type) && authUser.verification_status === 'verified' && React.createElement("button", { className: "action secondary-action", onClick: () => setModal('organization-application') }, "Ajukan profil organisasi"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
 ['event', 'document', 'feedback', 'cinema', 'profile-correction', 'festival-info', 'festival-schedule', 'festival-update', 'film-submit'].includes(modal) && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
