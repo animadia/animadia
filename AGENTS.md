@@ -1,11 +1,11 @@
-# Animadia repository instructions
+# AnimaSipar repository instructions
 
 These instructions apply to every code change in this repository, including changes made by AI coding agents.
 
 ## 1. Product identity and compatibility
 
-- The public product name is **Animadia**.
-- The old name **AnimaSia** may remain inside compatibility identifiers. Do not rename Cloudflare Worker names, hostnames, D1 identifiers, API paths, browser storage keys, cookies, R2 object prefixes, or JavaScript globals unless a dedicated migration has been designed and verified.
+- The public product name is **AnimaSipar**.
+- Historical product names **AnimaSia** and **Animadia** may remain in provenance notes or old source snapshots. Do not rename Cloudflare Worker names, hostnames, D1 identifiers, API paths, browser storage keys, cookies, R2 object prefixes, or JavaScript globals unless a dedicated migration has been designed and verified.
 - The existing website and API origins are currently:
   - `https://animasia.augies270.workers.dev`
   - `https://animasia-api.augies270.workers.dev`
@@ -42,6 +42,7 @@ Do not implement a feature only in the React reference when the deployed interfa
 
 - Extend the current website, Admin, and Editor UI. Do not replace the UI wholesale or redesign from zero unless explicitly requested.
 - Preserve previously approved features, account choices, labels, fields, routes, interaction patterns, and stored data.
+- Treat `docs/MASTER_REVISION_BASELINE.md` as the user's consolidated requirements inventory. Preserve all seven scope groups when making changes; do not silently omit an item or claim it is implemented without evidence.
 - Before changing a visible component, inspect its current implementation and callers. Make the smallest coherent change that solves the request.
 - Do not silently remove features to simplify an implementation.
 - Keep desktop and mobile layouts usable. Prefer matching the existing style and component patterns.
@@ -79,7 +80,7 @@ Do not implement a feature only in the React reference when the deployed interfa
 - The repository software license is **MIT License** in the root `LICENSE`.
 - Keep source code and software components under MIT unless the repository owner explicitly requests a future license change.
 - The MIT license does not establish ownership of third-party film materials, posters, trailers, footage, studio logos, trademarks, or user-submitted work.
-- Preserve source, permission, attribution, and rights-status information for media and imported data. Do not imply that Animadia relicenses materials it does not own.
+- Preserve source, permission, attribution, and rights-status information for media and imported data. Do not imply that AnimaSipar relicenses materials it does not own.
 - Do not introduce a repository-wide Creative Commons license for software or third-party archive material.
 
 ## 9. Validation required for changes
