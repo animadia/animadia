@@ -391,17 +391,20 @@ function App() {
     const [authNameMatch, setAuthNameMatch] = useState(false), [authBusy, setAuthBusy] = useState(false);
     const [profileView, setProfileView] = useState(null), [profileEditMode, setProfileEditMode] = useState(false), [profileNotice, setProfileNotice] = useState('');
     const [accountAddMode, setAccountAddMode] = useState(false);
+    const [accountAccess, setAccountAccess] = useState(null), [accessNotice, setAccessNotice] = useState(''), [accessBusy, setAccessBusy] = useState(false);
     const [ratings, setRatings] = useState(readStore('animasipar.v3.ratings', {})), [comments, setComments] = useState(readStore('animasipar.v3.comments', {}));
     const [history, setHistory] = useState(readStore('animasipar.v3.history', [])), [views, setViews] = useState(readStore('animasipar.v3.views', {}));
     const [submissions, setSubmissions] = useState(readStore('animasipar.v3.submissions', []));
     const [replyTo, setReplyTo] = useState(null);
     const [commentNotice, setCommentNotice] = useState('');
-    const API = 'https://animasipar-api.augies270.workers.dev';
+    const PREVIEW_READ_ONLY = location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev';
+    const API = PREVIEW_READ_ONLY ? '' : 'https://animasipar-api.augies270.workers.dev';
     const fkey = t => norm(t).replace(/ /g, '-').slice(0, 120);
     const vid = (() => { let v = readStore('animasipar.vid', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.vid', v); } return v; })();
     const deviceId = (() => { let v = readStore('animasipar.device-id', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.device-id', v); } return v; })();
-    const post = (p, b) => fetch(API + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Device-ID': deviceId }, body: JSON.stringify({ ...b, vid }) }).then(r => r.json()).catch(() => null);
+    const post = (p, b) => PREVIEW_READ_ONLY ? Promise.resolve({ok:false,error:'Aksi dinonaktifkan pada preview agar tidak mengubah data produksi.'}) : fetch(API + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Device-ID': deviceId }, body: JSON.stringify({ ...b, vid }) }).then(r => r.json()).catch(() => null);
     const authRequest = async (path, options = {}) => {
+      if (PREVIEW_READ_ONLY && !['GET','HEAD'].includes(String(options.method||'GET').toUpperCase())) throw new Error('Aksi akun dinonaktifkan pada preview agar tidak mengubah data produksi.');
       const headers = { 'Content-Type': 'application/json', 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}), ...(options.headers || {}) };
       const response = await fetch(API + path, { ...options, credentials: 'include', headers });
       const data = await response.json().catch(() => ({}));
@@ -634,6 +637,46 @@ function App() {
     const logoutAccount = async () => {
       try { await authRequest('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({}) }); } catch {}
       setAuthUser(null); setAccounts([]); setActiveAccount(0); setAuthCsrf(''); setModal(''); setProfileView(null); setPage('home');
+    };
+    const openAccountAccess = async () => {
+      setModal('account-access');setAccessBusy(true);setAccessNotice('');setAccountAccess(null);
+      try{const data=await authRequest('/api/v1/account/access');setAccountAccess(data);}
+      catch(error){setAccessNotice(error.message);}
+      finally{setAccessBusy(false);}
+    };
+    const refreshAccountAccess = async () => {
+      try{const data=await authRequest('/api/v1/account/access');setAccountAccess(data);}
+      catch(error){setAccessNotice(error.message);}
+    };
+    const requestOrganizationMembership = async organization => {
+      if(!organization?.organizationId)return;
+      setAccessBusy(true);setAccessNotice('');
+      try{
+        const result=await authRequest('/api/v1/organization-memberships',{method:'POST',body:JSON.stringify({organization_id:organization.organizationId})});
+        setAccessNotice(result.message||'Permintaan bergabung terkirim.');
+        await refreshAccountAccess();
+      }catch(error){setAccessNotice(error.message);}
+      finally{setAccessBusy(false);}
+    };
+    const reviewOrganizationMembership = async (membershipId,status,role='member') => {
+      setAccessBusy(true);
+      try{
+        const result=await authRequest('/api/v1/organization-memberships/'+encodeURIComponent(membershipId),{method:'PATCH',body:JSON.stringify({membership_status:status,member_role:role})});
+        setAccessNotice(result.membership_status==='active'?'Keanggotaan disetujui.':'Permintaan keanggotaan diproses.');
+        await refreshAccountAccess();
+      }catch(error){setAccessNotice(error.message);}
+      finally{setAccessBusy(false);}
+    };
+    const requestFilmPermission = async film => {
+      const id=String(film?.serverFilmId||'');
+      if(!id){setAccessNotice('Film ini belum memiliki ID arsip server sehingga permintaan izin belum dapat dibuat.');return;}
+      setAccessBusy(true);setAccessNotice('');
+      try{
+        const result=await authRequest('/api/v1/permission-requests',{method:'POST',body:JSON.stringify({entity_type:'film',entity_id:id,permission_level:'edit',requester_note:'Permintaan akses penyuntingan melalui halaman detail film.'})});
+        setAccessNotice(result.message||'Permintaan izin edit terkirim.');
+        return result;
+      }catch(error){setAccessNotice(error.message);}
+      finally{setAccessBusy(false);}
     };
     const openProfile = async username => {
       const key=String(username||'').replace(/^@/,'').trim(); if(!key) return;
@@ -1109,6 +1152,7 @@ function App() {
                                 React.createElement("b", null, "Beri rating"),
                                 React.createElement("div", { className: "stars" }, [1, 2, 3, 4, 5].map(n => React.createElement("button", { key: n, "aria-label": 'Beri ' + n + ' bintang', className: 'star ' + ((ratings[selectedFilm.id]?.value || 0) >= n ? 'active' : ''), onClick: () => { setRatings({ ...ratings, [selectedFilm.id]: { value: n } }); post('/api/v1/ratings', { film_key: fkey(selectedFilm.title), stars: n }).then(d => d && d.ok && setSrv(s0 => ({ ...s0, rat: { ...s0.rat, [fkey(selectedFilm.title)]: d.summary } }))); } }, (ratings[selectedFilm.id]?.value || 0) >= n ? '★' : '☆'))),
                                 React.createElement("small", { className: "muted" }, ("Pilih bintang terakhir untuk memberi nilai." + ((r0) => r0 && r0.total_count ? " Rating gabungan " + r0.avg.toFixed(1) + "/5 dari " + r0.total_count + " entri (situs + IMDb + Letterboxd)." : "")(srv.rat[fkey(selectedFilm.title)]))))))),
+                authUser && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestFilmPermission(selectedFilm) }, "Ajukan izin edit arsip"),
                 React.createElement("div", { className: "detailbody" },
                     React.createElement("div", { className: "detailcols" },
                         React.createElement("div", null,
@@ -1190,6 +1234,7 @@ function App() {
                         React.createElement("span", { className: "pill" }, selectedOrg.type),
                         React.createElement("h2", null, selectedOrg.name))),
                 React.createElement("button", { className: "action", onClick: () => { setSelectedOrg(null); openProfile(String(selectedOrg.name).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); } }, "Lihat Profil"),
+                authUser && selectedOrg.organizationId && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestOrganizationMembership(selectedOrg) }, "Minta bergabung sebagai anggota"),
                 React.createElement("p", null,
                     React.createElement("b", null, "Nama Studio/Sekolah/Komunitas"),
                     React.createElement("br", null),
@@ -1347,6 +1392,32 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     authUser.account_id === account.account_id && React.createElement("span", { className: "account-active" }, "Aktif"))),
                 React.createElement("button", { className: "linkbtn account-add", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "+ Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun"))),
+        modal === 'account-access' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+            React.createElement("div", { className: "profile-modal account-settings-modal", onClick: e => e.stopPropagation() },
+                React.createElement("button", { className: "close", onClick: () => setModal('account-settings') }, "×"),
+                React.createElement("h2", null, "Organisasi & izin arsip"),
+                React.createElement("p", { className: "muted" }, "Keanggotaan organisasi dan akses edit film diproses melalui persetujuan. Akun yang belum terverifikasi tidak dapat meminta akses."),
+                accessNotice && React.createElement("p", { className: "muted" }, accessNotice),
+                accessBusy && React.createElement("p", { className: "muted" }, "Memuat / memproses…"),
+                React.createElement("h3", null, "Keanggotaan saya"),
+                (accountAccess?.memberships||[]).length ? accountAccess.memberships.map(item=>React.createElement("div",{className:"related-list",key:item.membership_id},
+                    React.createElement("b",null,item.organization_name),
+                    React.createElement("small",null,item.member_role+" · "+item.membership_status)
+                )) : React.createElement("p",{className:"muted"},"Belum ada keanggotaan organisasi."),
+                React.createElement("h3", null, "Permintaan anggota yang saya kelola"),
+                (accountAccess?.managed_memberships||[]).length ? accountAccess.managed_memberships.map(item=>React.createElement("div",{className:"related-list",key:item.membership_id},
+                    React.createElement("b",null,item.full_name+" (@"+(item.username||"akun lama")+")"),
+                    React.createElement("small",null,item.organization_name),
+                    React.createElement("button",{className:"tinybtn",disabled:accessBusy,onClick:()=>reviewOrganizationMembership(item.membership_id,"active","member")},"Setujui"),
+                    React.createElement("button",{className:"tinybtn",disabled:accessBusy,onClick:()=>reviewOrganizationMembership(item.membership_id,"active","editor")},"Jadikan editor"),
+                    React.createElement("button",{className:"tinybtn",disabled:accessBusy,onClick:()=>reviewOrganizationMembership(item.membership_id,"rejected")},"Tolak")
+                )) : React.createElement("p",{className:"muted"},"Tidak ada permintaan anggota yang menunggu."),
+                React.createElement("h3", null, "Izin edit aktif"),
+                (accountAccess?.permissions||[]).length ? accountAccess.permissions.map(item=>React.createElement("p",{className:"muted",key:item.permission_id},item.entity_type+" · "+item.entity_id+" · "+item.permission_level)) : React.createElement("p",{className:"muted"},"Belum ada izin edit aktif."),
+                React.createElement("h3", null, "Permintaan izin saya"),
+                (accountAccess?.permission_requests||[]).length ? accountAccess.permission_requests.map(item=>React.createElement("p",{className:"muted",key:item.request_id},item.entity_type+" · "+item.entity_id+" · "+item.permission_level+" · "+item.request_status)) : React.createElement("p",{className:"muted"},"Belum ada permintaan izin edit.")
+            )
+        ),
         modal === 'account-settings' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
             React.createElement("div", { className: "profile-modal account-settings-modal", onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setModal('') }, "\u00D7"),
@@ -1357,6 +1428,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     React.createElement("span", null, accountTypeLabel(authUser.account_type)),
                     React.createElement("span", { className: authUser.verification_status === 'verified' ? "verified-status" : "pending-status" }, authUser.verification_status === 'verified' ? "Terverifikasi" : authUser.verification_status === 'pending' ? "Klaim identitas menunggu admin" : "Belum terverifikasi")),
                 React.createElement("button", { className: "action", onClick: () => { setModal(''); openProfile(authUser.username).then(() => setProfileEditMode(true)); } }, "Edit Profile"),
+                React.createElement("button", { className: "action secondary-action", onClick: openAccountAccess }, "Kelola organisasi & izin edit"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
 ['event', 'document', 'feedback', 'cinema', 'profile-correction', 'festival-info', 'festival-schedule', 'festival-update', 'film-submit'].includes(modal) && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
