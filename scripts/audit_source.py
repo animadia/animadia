@@ -324,6 +324,11 @@ if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
+if "const v6RequiredColumns = {" not in worker_text or "missing_columns: missingColumns" not in worker_text:
+    raise SystemExit("FAIL: v6 readiness must verify existing-table columns, not table names alone")
+for required_column in ("visitor_key_hash","dedupe_bucket","unique_viewers","computed_at","search_event_id"):
+    if required_column not in worker_text or required_column not in (ROOT / "database/migrations/LIVE_D1_PREPARE_0006.sql").read_text(encoding="utf-8"):
+        raise SystemExit(f"FAIL: live D1 preflight/readiness contract is missing {required_column}")
 if re.search(r"\borganization_members\b", worker_text):
     raise SystemExit("FAIL: account runtime must not target a missing organization_members table")
 if re.search(r"\bcontent_edit_permissions\b", worker_text):
