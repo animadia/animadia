@@ -855,13 +855,13 @@ function App() {
       e.preventDefault(); const fields=e.currentTarget.elements;
       const title=fields.namedItem('title').value.trim(), detail=fields.namedItem('detail').value;
       const name=fields.namedItem('name').value || currentAccount?.name || 'Anonim', date=fields.namedItem('date')?.value || '';
-      const kindMap={event:'festival_info',cinema:'festival_schedule',feedback:'data_report',document:'film_information','profile-correction':'profile_correction','festival-update':'festival_update','festival-info':'festival_info','festival-schedule':'festival_schedule','film-submit':'film_information'};
+      const kindMap={event:'festival_info',cinema:'festival_schedule',feedback:'data_report',document:'documentation_submission','profile-correction':'profile_correction','festival-update':'festival_update','festival-info':'festival_info','festival-schedule':'festival_schedule','film-submit':'film_information'};
       const contribution_type=kindMap[modal]||'other';
       const source=fields.namedItem('source_url')?.value || '';
       const item={kind:modal,title,detail,name,date,createdAt:Date.now()};
       try {
         const section_key=fields.namedItem('section_key')?.value||'';
-        const result=await post('/api/v1/contributions',{contribution_type,title,section_key,body:detail,contributor_name:name,event_date:date,source_url:source,entity_type:modal==='document'||modal==='film-submit'?'film':modal.includes('festival')||modal==='event'||modal==='cinema'?'festival':modal==='profile-correction'?'organization':'',entity_id:selectedFilm?.serverFilmId||selectedFestival?.event_id||selectedFestival?.['Nama Festival / Platform']||selectedOrg?.name||selectedCreator?.name||''});
+        const result=await post('/api/v1/contributions',{contribution_type,title,section_key,body:detail,contributor_name:name,event_date:date,source_url:source,entity_type:modal==='document'||modal==='film-submit'?'film':modal.includes('festival')||modal==='event'||modal==='cinema'?'festival':modal==='profile-correction'?'organization':'',entity_id:modal==='document'?(selectedFilm?.serverFilmId||''):selectedFilm?.serverFilmId||selectedFestival?.event_id||selectedFestival?.['Nama Festival / Platform']||selectedOrg?.name||selectedCreator?.name||'',related_film_title:modal==='document'?(selectedFilm?.title||''):''});
         if(!result?.ok) throw new Error(result?.error||'Kontribusi belum berhasil dikirim.');
         setSubmissions(old=>[item,...old]); setModal(''); setProfileNotice('Usulan terkirim dan menunggu pemeriksaan admin.');
       } catch(error) { setAuthMessage({type:'error',text:error.message}); }
