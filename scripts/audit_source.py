@@ -98,8 +98,19 @@ with sqlite3.connect(":memory:") as db:
     if table_count != 29:
         raise SystemExit(f"FAIL: expected 29 tables after v6+v7 local migration test, found {table_count}")
 
-# Worker syntax.
+# Verify the repository's selected software license and product identity.
+license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+if not license_text.startswith("MIT License"):
+    raise SystemExit("FAIL: root LICENSE must remain the selected MIT License")
+policy_text = (ROOT / "docs/LICENSING_POLICY.md").read_text(encoding="utf-8")
+if "**Selected software license: MIT License.**" not in policy_text:
+    raise SystemExit("FAIL: licensing policy must identify MIT as the selected software license")
+
+# Worker syntax and system identity.
 worker = ROOT / "api/animasia-api-worker-system-v1.js"
+worker_text = worker.read_text(encoding="utf-8")
+if '"Animadia - Sistem v1"' not in worker_text:
+    raise SystemExit("FAIL: API Worker system identity must report Animadia - Sistem v1")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
 if result.returncode:
     print(result.stderr)
@@ -109,6 +120,8 @@ inline_counts = {}
 for relative in ("website/index.html", "website/admin.html", "website/editor.html"):
     inline_counts[relative] = check_inline_scripts(ROOT / relative)
 
+print("PASS: MIT software license and licensing policy")
+print("PASS: API Worker reports Animadia - Sistem v1")
 print("PASS: Worker JavaScript syntax")
 print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" for k, v in inline_counts.items()))
 print("PASS: v6 migration declares 23 tables")
