@@ -566,9 +566,24 @@ async function handleAdmin(request, env, db, url, origin) {
       const body=await request.json().catch(()=>({}));
       const status=String(body.review_status||"");
       if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status kontribusi tidak valid."},400,origin);
-      const contribution=await db.prepare("SELECT contribution_id,contribution_type,section_key,title,body,account_id FROM v8_contributions WHERE contribution_id=? AND review_status='pending'").bind(id).first();
+      const contribution=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id FROM v8_contributions WHERE contribution_id=? AND review_status='pending'").bind(id).first();
       if(!contribution) return json({error:"Kontribusi tidak ditemukan atau sudah diproses."},404,origin);
       let createdOrganizationId=null;
+      if(status==="approved"&&contribution.contribution_type==="documentation_submission"){
+        if(contribution.entity_type!=="film"||!contribution.entity_id) return json({error:"Dokumentasi tidak memiliki hubungan film yang valid."},409,origin);
+        const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(contribution.entity_id).first();
+        if(!film) return json({error:"Film terkait tidak ditemukan. Dokumentasi tidak dibuat."},404,origin);
+        const source=contribution.source_url||null;
+        if(source&&!validHttps(source)) return json({error:"URL sumber dokumentasi tidak valid."},422,origin);
+        const documentationId="doc_"+crypto.randomUUID().replace(/-/g,"");
+        await db.batch([
+          db.prepare("INSERT INTO documentation_entries(documentation_id,film_id,title,summary,body_markdown,documentation_type,publication_status,verification_status,source_url,author_credit,rights_status,permission_note,created_at,updated_at) VALUES(?,?,?,?,?,'article','draft','needs_review',?,?, 'unknown',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+            .bind(documentationId,contribution.entity_id,contribution.title,String(contribution.body||"").slice(0,5000)||null,String(contribution.body||"").slice(0,30000)||null,source,String(contribution.contributor_name||"Anonim").slice(0,250),source?"Sumber pengirim tercatat. Admin harus memeriksa izin penggunaan sebelum menerbitkan.":"Hak penggunaan belum diperiksa. Admin perlu meninjau sumber dan izin sebelum menerbitkan."),
+          db.prepare("UPDATE v8_contributions SET review_status='approved',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
+            .bind(String(body.reviewer_note||"Diterima sebagai draft. Verifikasi hak penggunaan sebelum menerbitkan.").slice(0,1000),id)
+        ]);
+        return json({ok:true,contribution_id:id,review_status:"approved",documentation_id:documentationId,publication_status:"draft",message:"Usulan dokumentasi dipindahkan ke tab Dokumentasi sebagai draft. Verifikasi hak penggunaan sebelum menerbitkan."},200,origin);
+      }
       if(status==="approved"&&contribution.contribution_type==="organization_application"){
         const group=contribution.section_key;
         if(!["studio","community"].includes(group)) return json({error:"Jenis profil organisasi tidak valid."},409,origin);
@@ -1546,7 +1561,7 @@ async function handleV8(request,env,db,url,origin) {
   }
   if(p==="/api/v1/contributions"&&method==="POST"){
     const type=String(body.contribution_type||"other");
-    const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","organization_application","other"]);
+    const allowed=new Set(["data_report","profile_correction","festival_info","festival_schedule","festival_update","film_information","documentation_submission","organization_application","other"]);
     const title=v8CleanText(body.title,180);
     let detail=v8CleanText(body.body,5000);
     const date=v8CleanText(body.event_date,32);
@@ -1559,6 +1574,22 @@ async function handleV8(request,env,db,url,origin) {
     if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
     if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
     const auth=await v8Session(request,db,false);
+    if(type==="documentation_submission"){
+      if(contributionEntityType!=="film") return json({error:"Dokumentasi harus terkait dengan satu film."},400,origin);
+      const requestedFilm=contributionEntityId?await db.prepare("SELECT film_id,title FROM films WHERE film_id=? AND archived_at IS NULL").bind(contributionEntityId).first():null;
+      let film=requestedFilm;
+      if(!film){
+        const relatedTitle=v8CleanText(body.related_film_title,240);
+        if(relatedTitle){
+          const matches=await db.prepare("SELECT film_id,title FROM films WHERE lower(trim(title))=lower(trim(?)) AND archived_at IS NULL AND publication_status='published' LIMIT 2").bind(relatedTitle).all();
+          if((matches.results||[]).length===1) film=matches.results[0];
+          else if((matches.results||[]).length>1) return json({error:"Ada lebih dari satu film dengan judul tersebut. Pilih film yang sudah terhubung ke arsip."},409,origin);
+        }
+      }
+      if(!film) return json({error:"Film belum terhubung dengan arsip database. Dokumentasi belum dapat dikirim."},404,origin);
+      contributionEntityId=film.film_id;
+      sectionKey="documentation";
+    }
     if(type==="organization_application"){
       if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Pengajuan profil organisasi hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
       if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum mengajukan profil organisasi."},403,origin);
