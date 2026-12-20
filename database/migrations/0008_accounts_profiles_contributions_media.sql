@@ -116,7 +116,7 @@ CREATE TABLE IF NOT EXISTS v8_comments (
   visitor_hash TEXT NOT NULL,
   display_name TEXT NOT NULL,
   body TEXT NOT NULL,
-  moderation_status TEXT NOT NULL DEFAULT 'published' CHECK (moderation_status IN ('published','pending','hidden','rejected')),
+  moderation_status TEXT NOT NULL DEFAULT 'pending' CHECK (moderation_status IN ('published','pending','hidden','rejected')),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_v8_comments_film ON v8_comments(film_id, moderation_status, created_at);
