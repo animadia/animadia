@@ -9,5 +9,10 @@
       "database_name": "animasipar-database",
       "database_id": "f57550ac-a369-4c0e-9ff5-4c1a602f380c"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": [
+      "0 3 * * *"
+    ]
+  }
 }
