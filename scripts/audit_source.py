@@ -111,6 +111,8 @@ worker = ROOT / "api/animasia-api-worker-system-v1.js"
 worker_text = worker.read_text(encoding="utf-8")
 if '"Animadia - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report Animadia - Sistem v1")
+if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
+    raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)
 if result.returncode:
     print(result.stderr)
@@ -122,6 +124,7 @@ for relative in ("website/index.html", "website/admin.html", "website/editor.htm
 
 print("PASS: MIT software license and licensing policy")
 print("PASS: API Worker reports Animadia - Sistem v1")
+print("PASS: API system status reports v7 runtime table readiness")
 print("PASS: Worker JavaScript syntax")
 print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" for k, v in inline_counts.items()))
 print("PASS: v6 migration declares 23 tables")
