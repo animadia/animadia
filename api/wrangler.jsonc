@@ -15,5 +15,6 @@
       "0 3 * * *"
     ]
   },
-  "previews": {}
+  "previews": {},
+  "preview_urls": true
 }
