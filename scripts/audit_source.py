@@ -118,6 +118,13 @@ if result.returncode:
     print(result.stderr)
     raise SystemExit("FAIL: Worker JavaScript syntax check")
 
+# Verify the split visible header/footer brand fragments are current.
+public_html = (ROOT / "website/index.html").read_text(encoding="utf-8")
+if public_html.count('React.createElement("span", null, "Sia")') != 0:
+    raise SystemExit("FAIL: public website still contains an obsolete split brand fragment")
+if public_html.count('React.createElement("span", null, "Sipar")') < 2:
+    raise SystemExit("FAIL: public website header and footer must both display AnimaSipar")
+
 # Verify the public-facing document titles use the current product name.
 title_expectations = {
     "website/index.html": "<title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>",
@@ -137,6 +144,7 @@ print("PASS: MIT software license and licensing policy")
 print("PASS: API Worker reports AnimaSipar - Sistem v1")
 print("PASS: API system status reports v7 runtime table readiness")
 print("PASS: public website, Admin, and Editor titles use AnimaSipar")
+print("PASS: public website header and footer display AnimaSipar")
 print("PASS: Worker JavaScript syntax")
 print("PASS: HTML inline JavaScript syntax: " + ", ".join(f"{k} ({v} scripts)" for k, v in inline_counts.items()))
 print("PASS: v6 migration declares 23 tables")
