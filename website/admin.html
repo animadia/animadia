@@ -23,7 +23,7 @@
 <section class="panel"><h1>Masuk ke panel admin</h1><p class="muted">Masukkan secret <code>ADMIN_API_KEY</code> yang sudah dibuat di Cloudflare. Kunci hanya disimpan sementara pada tab browser ini.</p>
 <div class="connect"><div class="field"><label for="apiKey">Admin API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Tempel secret ADMIN_API_KEY"></div><button class="btn" id="connectBtn">Hubungkan</button></div><div id="connection" class="status">Belum terhubung.</div>
 <div class="status" id="v6SchemaStatus" style="margin-top:10px">Skema tambahan D1 v6 belum diperiksa.</div>
-<button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6</button>
+<button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6 + metadata v10</button>
 </section>
 <section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><button class="tab" data-kind="review">Review Pengguna</button></div>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
@@ -210,19 +210,16 @@ function openEditor(row=null){
 async function loadRows(){const cfg=configs[kind];$('listTitle').textContent=cfg.title;$('listHint').textContent=`Kelola ${cfg.singular}; poster/logo, tautan video, sumber, dan status juga dapat diperbarui.`;$('rows').innerHTML='<div class="empty">Memuat data…</div>';try{const data=await request('/api/v1/admin/'+kind);rows=unwrap(data);renderRows();}catch(e){rows=[];$('rows').innerHTML=`<div class="empty">Gagal memuat daftar: ${escapeHtml(e.message)}</div>`;}}
 async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
- box.textContent='Memeriksa tabel migrasi D1 v6…';
+ box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
  try{
   const res=await fetch(API+'/api/v1/system/status',{cache:'no-store'});
   const data=await res.json();
   if(!res.ok)throw Error(data.error||'HTTP '+res.status);
-  const m=data.migration_v6||{};
-  if(m.status==='ready'){
-   box.textContent='Skema D1 v6 siap: '+m.present+'/'+m.required+' tabel tambahan terdeteksi.';
-   box.style.borderColor='#3c9b70';
-  }else{
-   box.textContent='Migrasi D1 v6 '+(m.status||'belum siap')+': '+m.present+'/'+m.required+' tabel. '+(m.missing?.length?'Belum ada: '+m.missing.join(', '):'');
-   box.style.borderColor='#c58b3c';
-  }
+  const m=data.migration_v6||{},v10=data.migration_v10||{};
+  const v6Text='D1 v6: '+(m.status||'belum diperiksa')+' ('+(m.present??0)+'/'+(m.required??23)+' tabel)';
+  const v10Text='Metadata dokumentasi/video v10: '+(v10.status||'belum diperiksa')+' ('+(v10.present??0)+'/'+(v10.required??16)+' kolom)';
+  box.textContent=v6Text+' · '+v10Text+(v10.missing?.length?' · Belum ada: '+v10.missing.join(', '):'');
+  box.style.borderColor=m.status==='ready'&&v10.status==='ready'?'#3c9b70':'#c58b3c';
  }catch(e){box.textContent='Tidak dapat memeriksa skema v6: '+e.message;box.style.borderColor='#c76b6b';}
 }
 $('checkV6Btn').onclick=checkV6Schema;
