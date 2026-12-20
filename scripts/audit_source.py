@@ -189,7 +189,7 @@ for table in ("v8_organization_memberships", "v8_content_edit_permissions"):
 
 if "v8_comment_reactions" not in worker_text or "v8_comment_reactions" not in v9_sql:
     raise SystemExit("FAIL: v8_comment_reactions must exist in both the Worker contract and v9 migration")
-if '"documentation_submission"' not in worker_text or 'document:"documentation_submission"' not in (ROOT / "website/index.html").read_text(encoding="utf-8"):
+if '"documentation_submission"' not in worker_text or "document:'documentation_submission'" not in (ROOT / "website/index.html").read_text(encoding="utf-8"):
     raise SystemExit("FAIL: guest documentation submissions must be accepted by the API and public form")
 if 'contribution_type==="documentation_submission"' not in worker_text or "VALUES(?,?,?,?,?,'article','draft','needs_review'" not in worker_text:
     raise SystemExit("FAIL: approved guest documentation must become a non-public draft until rights and verification are completed")
