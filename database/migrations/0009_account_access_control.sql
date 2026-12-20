@@ -88,3 +88,20 @@ CREATE TABLE IF NOT EXISTS v8_content_edit_permissions (
 );
 CREATE INDEX IF NOT EXISTS idx_v8_content_edit_permissions_user
   ON v8_content_edit_permissions(user_id,entity_type,entity_id,is_active,expires_at);
+
+
+-- One active reaction per actor and comment. actor_key distinguishes an
+-- authenticated account from a guest browser visitor without storing raw IDs.
+CREATE TABLE IF NOT EXISTS v8_comment_reactions (
+  reaction_id TEXT PRIMARY KEY,
+  comment_id TEXT NOT NULL REFERENCES v8_comments(comment_id) ON DELETE CASCADE,
+  actor_key TEXT NOT NULL,
+  account_id TEXT REFERENCES v8_accounts(account_id),
+  visitor_hash TEXT NOT NULL,
+  reaction_type TEXT NOT NULL CHECK (reaction_type IN ('like','dislike')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(comment_id,actor_key)
+);
+CREATE INDEX IF NOT EXISTS idx_v8_comment_reactions_comment
+  ON v8_comment_reactions(comment_id,reaction_type);
