@@ -141,6 +141,21 @@ CREATE TABLE IF NOT EXISTS v8_contributions (
 );
 CREATE INDEX IF NOT EXISTS idx_v8_contributions_queue ON v8_contributions(review_status, created_at);
 
+CREATE TABLE IF NOT EXISTS v8_profile_media (
+  media_id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES v8_accounts(account_id),
+  asset_role TEXT NOT NULL CHECK (asset_role IN ('avatar','cover')),
+  source_url TEXT NOT NULL,
+  public_url TEXT NOT NULL,
+  storage_key TEXT NOT NULL DEFAULT '',
+  rights_status TEXT NOT NULL DEFAULT 'unverified' CHECK (rights_status IN ('unverified','approved','rejected')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  archive_status TEXT NOT NULL DEFAULT 'pending' CHECK (archive_status IN ('pending','archived','skipped','failed')),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(account_id, asset_role, source_url)
+);
+CREATE INDEX IF NOT EXISTS idx_v8_profile_media_archive ON v8_profile_media(archive_status, created_at);
+
 CREATE TABLE IF NOT EXISTS v8_media_archive_jobs (
   asset_id TEXT PRIMARY KEY,
   entity_type TEXT NOT NULL,
