@@ -393,6 +393,7 @@ function App() {
     const [history, setHistory] = useState(readStore('animasipar.v3.history', [])), [views, setViews] = useState(readStore('animasipar.v3.views', {}));
     const [submissions, setSubmissions] = useState(readStore('animasipar.v3.submissions', []));
     const [replyTo, setReplyTo] = useState(null);
+    const [commentNotice, setCommentNotice] = useState('');
     const API = 'https://animasipar-api.augies270.workers.dev';
     const fkey = t => norm(t).replace(/ /g, '-').slice(0, 120);
     const vid = (() => { let v = readStore('animasipar.vid', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.vid', v); } return v; })();
@@ -420,6 +421,7 @@ function App() {
     useEffect(() => { if (!showSugg) return; const t = setTimeout(() => fetch(API + '/api/v1/search/suggestions?q=' + encodeURIComponent(query.trim())).then(r => r.json()).then(d => setSugg((d.results || []).map(x => x.display_query))).catch(() => setSugg([])), 220); return () => clearTimeout(t); }, [query, showSugg]);
     useEffect(() => {
       if(!selectedFilm) return;
+      setCommentNotice('');
       let active=true;
       const filmId=String(selectedFilm.serverFilmId||selectedFilm.id);
       fetch(API+'/api/v1/comments?film_id='+encodeURIComponent(filmId),{credentials:'include',headers:{'X-Device-ID':deviceId}})
@@ -514,6 +516,12 @@ function App() {
       const result=await post('/api/v1/comments',{film_id:filmId,parent_id:parentId||null,body,display_name:name||'Anonim'});
       if(!result?.ok){setAuthMessage({type:'error',text:result?.error||'Komentar belum berhasil dikirim.'});return;}
       const row=result.comment||{};
+      if(row.moderation_status==='pending'){
+        setCommentNotice('Komentar sudah diterima dan menunggu pemeriksaan admin sebelum ditampilkan.');
+        setReplyTo(null);
+        return;
+      }
+      setCommentNotice('Komentar berhasil ditambahkan.');
       const node={id:row.comment_id||Date.now()+Math.random(),name:row.display_name||name||'Anonim',text:row.body||body,replies:[]};
       let arr=[...(comments[id]||[])];
       if(parentId){
@@ -1164,6 +1172,7 @@ function App() {
                                 React.createElement("p", null, "Ruang ini dapat diisi dengan foto dan caption dari kontributor.")))),
                     React.createElement("section", { className: "comments" },
                         React.createElement("h3", null, "Diskusi komunitas"),
+                        commentNotice && React.createElement("p", { className: "muted" }, commentNotice),
                         React.createElement("form", { onSubmit: e => { e.preventDefault(); addComment(selectedFilm.id, null, e.target.msg.value, currentAccount?.name); e.target.reset(); } },
                             React.createElement("textarea", { className: "commentform", name: "msg", rows: "3", placeholder: "Tulis komentar... (akun tidak wajib)", required: true }),
                             React.createElement("div", { className: "comment-submit" },
