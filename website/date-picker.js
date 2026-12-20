@@ -61,23 +61,40 @@
       pop.hidden=true;
       trigger.setAttribute('aria-expanded','false');
       if(outsideHandler){doc.removeEventListener('pointerdown',outsideHandler,true);outsideHandler=null;}
-      if(repositionHandler){doc.defaultView.removeEventListener('resize',repositionHandler);doc.defaultView.removeEventListener('scroll',repositionHandler,true);repositionHandler=null;}
+      if(repositionHandler){
+        const viewport=doc.defaultView.visualViewport;
+        doc.defaultView.removeEventListener('resize',repositionHandler);
+        doc.defaultView.removeEventListener('scroll',repositionHandler,true);
+        if(viewport){viewport.removeEventListener('resize',repositionHandler);viewport.removeEventListener('scroll',repositionHandler);}
+        repositionHandler=null;
+      }
       if(pop.parentNode===doc.body)wrap.appendChild(pop);
     };
     const positionPopover=()=>{
+      const win=doc.defaultView;
+      const viewport=win.visualViewport;
+      const viewLeft=viewport?viewport.offsetLeft:0;
+      const viewTop=viewport?viewport.offsetTop:0;
+      const viewWidth=viewport?viewport.width:win.innerWidth;
+      const viewHeight=viewport?viewport.height:win.innerHeight;
       const rect=trigger.getBoundingClientRect();
-      const width=Math.max(220,Math.min(340,doc.defaultView.innerWidth-28));
-      const maxHeight=Math.max(180,doc.defaultView.innerHeight-24);
+      const gutter=10;
+      const width=Math.max(0,Math.min(340,viewWidth-gutter*2));
+      const maxHeight=Math.max(120,viewHeight-gutter*2);
       pop.style.position='fixed';
+      pop.style.boxSizing='border-box';
       pop.style.width=width+'px';
       pop.style.maxHeight=maxHeight+'px';
       pop.style.overflowY='auto';
+      pop.style.overscrollBehavior='contain';
       const height=Math.min(pop.scrollHeight||360,maxHeight);
-      const below=doc.defaultView.innerHeight-rect.bottom;
-      const above=rect.top;
-      const placeAbove=below<height+12&&above>below;
-      const top=placeAbove?Math.max(12,rect.top-height-8):Math.min(rect.bottom+8,Math.max(12,doc.defaultView.innerHeight-height-12));
-      const left=Math.max(12,Math.min(rect.left,doc.defaultView.innerWidth-width-12));
+      const below=viewTop+viewHeight-rect.bottom;
+      const above=rect.top-viewTop;
+      const placeAbove=below<height+8&&above>below;
+      const top=placeAbove
+        ? Math.max(viewTop+gutter,rect.top-height-8)
+        : Math.min(rect.bottom+8,viewTop+viewHeight-height-gutter);
+      const left=Math.max(viewLeft+gutter,Math.min(rect.left,viewLeft+viewWidth-width-gutter));
       pop.style.top=top+'px';
       pop.style.left=left+'px';
     };
@@ -127,6 +144,8 @@
       doc.addEventListener('pointerdown',outsideHandler,true);
       doc.defaultView.addEventListener('resize',repositionHandler);
       doc.defaultView.addEventListener('scroll',repositionHandler,true);
+      const viewport=doc.defaultView.visualViewport;
+      if(viewport){viewport.addEventListener('resize',repositionHandler);viewport.addEventListener('scroll',repositionHandler);}
     });
     input.addEventListener('change',updateLabel);input.addEventListener('input',updateLabel);
     doc.addEventListener('keydown',event=>{if(event.key==='Escape'&&!pop.hidden){close();trigger.focus();}});
