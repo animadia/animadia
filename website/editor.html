@@ -34,7 +34,7 @@
 <div class="context hidden" id="contextMenu"><button data-action="text">Edit teks</button><button data-action="image">Ganti gambar / crop</button><button data-action="link">Edit tautan</button><button data-action="insert">Tambah gambar setelah elemen</button><button data-action="move">Geser / tata letak</button><button data-action="hide">Sembunyikan elemen</button><button data-action="reset">Reset perubahan elemen</button></div>
 <div class="toast hidden" id="toast"></div>
 <script>
-const API='https://animasia-api.augies270.workers.dev';
+const API='https://animasipar-api.augies270.workers.dev';
 const $=id=>document.getElementById(id);
 const frame=$('siteFrame'); let key=sessionStorage.getItem('animasia_admin_key')||''; let frameReady=false;
 let selected=null, selectedKey='', mode='select', patches=new Map(), history=[], historyIndex=-1, published=[];
