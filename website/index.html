@@ -220,8 +220,8 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       const group = row.organization_group;
       if (group === 'studio') {
         const existing = db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; }
-        else db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id,
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        else db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
           'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '' });
       } else if (group === 'education') {
@@ -231,8 +231,8 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '' });
       } else if (group === 'community') {
         const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; }
-        else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id,
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '' });
       }
     }
@@ -472,7 +472,7 @@ function App() {
     useEffect(() => saveStore('animasipar.v3.views', views), [views]);
     useEffect(() => saveStore('animasipar.v3.submissions', submissions), [submissions]);
     const studios = useMemo(() => {
-        const base = DB.studios.map(x => ({ name: x['Nama Studio'], organizationId: x.organizationId || null, type: 'Studio', city: clean(x['Kota / Basis']) || 'Belum tercatat', note: clean(x['Judul / Catatan']), source: 'Rekap Studio' })).filter(x => x.name);
+        const base = DB.studios.map(x => ({ name: x['Nama Studio'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Studio', city: clean(x['Kota / Basis']) || 'Belum tercatat', note: clean(x['Judul / Catatan']), source: 'Rekap Studio' })).filter(x => x.name);
         const known = new Set(base.map(x => norm(x.name)));
         films.forEach(f => {
             const nm = clean(f.studio);
@@ -485,7 +485,7 @@ function App() {
     }, [films]);
     const campuses = useMemo(() => { const base = DB.campuses.map(x => ({ name: x['Nama'], type: /SMK|Sekolah/i.test(x['Jenis'] || '') ? 'Sekolah' : 'Kampus', category: x['Jenis'] || 'Kampus', city: clean(x['Kota']) || 'Belum tercatat', note: clean(x['Catatan']), source: 'Rekap Kampus & SMK' })).filter(x => x.name); const known = new Set(base.map(x => norm(x.name))); films.forEach(f => { const nm = clean(f.studio); if (!nm || known.has(norm(nm)) || !['Kampus', 'Sekolah'].includes(f.category))
         return; base.push({ name: nm, type: f.category, category: f.category, city: 'Belum tercatat', note: 'Tercantum pada katalog film', source: 'Katalog film' }); known.add(norm(nm)); }); return base; }, [films]);
-    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Rekap Asosiasi & Komunitas' })).filter(x => x.name), []);
+    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Rekap Asosiasi & Komunitas' })).filter(x => x.name), []);
     const directory = [...studios, ...communities, ...campuses];
     const creators = useMemo(() => {
         const names = [...new Set(films.map(f => clean(f.creator)).filter(Boolean))];
@@ -1284,7 +1284,7 @@ function App() {
                     React.createElement("div", null,
                         React.createElement("span", { className: "pill" }, selectedOrg.type),
                         React.createElement("h2", null, selectedOrg.name))),
-                React.createElement("button", { className: "action", onClick: () => { setSelectedOrg(null); openProfile(String(selectedOrg.name).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); } }, "Lihat Profil"),
+                React.createElement("button", { className: "action", onClick: () => { setSelectedOrg(null); openProfile(selectedOrg.profileSlug || String(selectedOrg.name).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); } }, "Lihat Profil"),
                 authUser && selectedOrg.organizationId && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestOrganizationMembership(selectedOrg) }, "Minta bergabung sebagai anggota"),
                 accessNotice && React.createElement("p", { className: "muted" }, accessNotice),
                 React.createElement("p", null,
