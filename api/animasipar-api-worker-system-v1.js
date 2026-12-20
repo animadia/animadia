@@ -298,7 +298,7 @@ async function handleAdmin(request, env, db, url, origin) {
 
 
   if (url.pathname === "/api/v1/admin/accounts" || url.pathname === "/api/v1/admin/contributions" || url.pathname === "/api/v1/admin/comments" || url.pathname.startsWith("/api/v1/admin/accounts/") || url.pathname.startsWith("/api/v1/admin/contributions/") || url.pathname.startsWith("/api/v1/admin/comments/")) {
-    await ensureV8(db);
+    try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
     if (url.pathname === "/api/v1/admin/accounts" && request.method === "GET") {
       const status = String(url.searchParams.get("status") || "");
       const where = status ? "WHERE a.verification_status=?" : "";
@@ -690,12 +690,26 @@ const V8_DDL = [
   "CREATE TABLE IF NOT EXISTS v8_profile_media (media_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), asset_role TEXT NOT NULL CHECK(asset_role IN ('avatar','cover')), source_url TEXT NOT NULL, public_url TEXT NOT NULL, storage_key TEXT NOT NULL DEFAULT '', rights_status TEXT NOT NULL DEFAULT 'unverified' CHECK(rights_status IN ('unverified','approved','rejected')), created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, UNIQUE(account_id,asset_role,source_url))",
   "CREATE INDEX IF NOT EXISTS idx_v8_profile_media_archive ON v8_profile_media(archive_status,created_at)",
   "CREATE TABLE IF NOT EXISTS v8_media_archive_jobs (asset_id TEXT PRIMARY KEY, entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, asset_role TEXT NOT NULL, eligible_after TEXT NOT NULL, archive_status TEXT NOT NULL DEFAULT 'pending' CHECK(archive_status IN ('pending','archived','skipped','failed')), last_error TEXT, archived_at TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)",
-  "CREATE INDEX IF NOT EXISTS idx_v8_archive_queue ON v8_media_archive_jobs(archive_status,eligible_after)"
+  "CREATE INDEX IF NOT EXISTS idx_v8_archive_queue ON v8_media_archive_jobs(archive_status,eligible_after)",
+  "CREATE TABLE IF NOT EXISTS v8_permission_requests (request_id TEXT PRIMARY KEY, account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), entity_type TEXT NOT NULL CHECK(entity_type IN ('film','organization','person','festival')), entity_id TEXT NOT NULL, permission_level TEXT NOT NULL DEFAULT 'edit' CHECK(permission_level IN ('view','edit','manage')), requester_note TEXT NOT NULL DEFAULT '', request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','withdrawn','needs_information')), reviewer_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_account ON v8_permission_requests(account_id,created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS idx_v8_permission_requests_queue ON v8_permission_requests(request_status,created_at)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_permission_requests_pending_unique ON v8_permission_requests(account_id,entity_type,entity_id) WHERE request_status='pending'"
+];
+const V8_REQUIRED_TABLES = [
+  "v8_accounts","v8_account_credentials","v8_profiles","v8_profile_links","v8_profile_posts",
+  "v8_sessions","v8_device_accounts","v8_identity_claim_requests","v8_login_attempts",
+  "v8_comments","v8_contributions","v8_profile_media","v8_media_archive_jobs","v8_permission_requests"
 ];
 let v8Ready = false;
 async function ensureV8(db) {
   if (v8Ready) return;
-  await db.batch(V8_DDL.map(sql => db.prepare(sql)));
+  const placeholders=V8_REQUIRED_TABLES.map(()=>"?").join(",");
+  const rows=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ("+placeholders+")")
+    .bind(...V8_REQUIRED_TABLES).all();
+  const present=new Set((rows.results||[]).map(row=>row.name));
+  const missing=V8_REQUIRED_TABLES.filter(name=>!present.has(name));
+  if(missing.length) throw new Error("Skema akun belum siap. Terapkan migrasi 0008 dan 0009 setelah backup dan uji staging. Tabel belum tersedia: "+missing.join(", "));
   v8Ready = true;
 }
 const V8_COOKIE = "__Host-animasipar_session";
@@ -857,7 +871,7 @@ async function handleV8(request,env,db,url,origin) {
   const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p.startsWith("/api/v1/profiles/")||
     p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/contributions";
   if(!isV8) return null;
-  await ensureV8(db);
+  try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
   const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
   if(p==="/api/v1/auth/name-check"&&method==="POST"){
     const fullName=v8CleanText(body.full_name,120);
@@ -888,9 +902,14 @@ async function handleV8(request,env,db,url,origin) {
     const passwordHash=await argon2id({password,salt:v8Random(),parallelism:1,iterations:3,memorySize:19456,hashLength:32,outputType:"encoded"});
     const accountId="usr_"+crypto.randomUUID().replace(/-/g,"");
     const verification=archive?"pending":"unverified";
-    await db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification).run();
-    await db.prepare("INSERT INTO v8_account_credentials(account_id,password_hash,hash_algorithm) VALUES(?,?,'argon2id')").bind(accountId,passwordHash).run();
-    await db.prepare("INSERT INTO v8_profiles(account_id,username,display_name) VALUES(?,?,?)").bind(accountId,username,nickname||fullName).run();
+    // Match v8 account IDs to the existing app_users primary key so legacy
+    // organization_members and content_edit_permissions remain the shared ACL layer.
+    await db.batch([
+      db.prepare("INSERT INTO app_users(user_id,display_name,account_type) VALUES(?,?,?)").bind(accountId,nickname||fullName,role),
+      db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification),
+      db.prepare("INSERT INTO v8_account_credentials(account_id,password_hash,hash_algorithm) VALUES(?,?,'argon2id')").bind(accountId,passwordHash),
+      db.prepare("INSERT INTO v8_profiles(account_id,username,display_name) VALUES(?,?,?)").bind(accountId,username,nickname||fullName)
+    ]);
     if(archive){
       await db.prepare("INSERT INTO v8_identity_claim_requests(claim_id,account_id,entity_type,entity_id,requested_name,request_status) VALUES(?,?,?,?,?,'pending')")
         .bind("claim_"+crypto.randomUUID().replace(/-/g,""),accountId,archive.entity_type,archive.entity_id,fullName).run();
