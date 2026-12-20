@@ -17,7 +17,7 @@
 .import-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}.import-options .field{min-width:min(360px,100%);flex:1}.import-summary{margin-top:12px;font-size:13px;color:var(--muted)}.import-progress{margin-top:12px;min-height:20px;font-size:13px;color:var(--green)}
 .item-info{display:flex;align-items:center;gap:12px;min-width:0}.row-thumb{width:54px;height:70px;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:#f4e9e7;flex-shrink:0}.field-help{display:block;color:var(--muted);font-size:11px;margin-top:5px}.image-preview{margin-top:8px;min-height:72px;border:1px dashed var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#f8f2f0;color:var(--muted);font-size:11px}.image-preview img{display:block;max-width:100%;max-height:190px;object-fit:contain}.clear-image{margin-top:6px;border:1px solid var(--line);border-radius:7px;padding:6px 9px;background:#f7eeec;color:#752b3d;font-size:11px;font-weight:700}.video-preview{margin-top:8px;aspect-ratio:16/9;min-height:70px;border:1px dashed var(--line);border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#21171a;color:#f0dcdf;font-size:11px;text-align:center}.video-preview iframe{width:100%;height:100%;border:0}.item-sub a{color:var(--red);text-decoration:none;font-weight:650}body.modal-open{overflow:hidden}
 @media(max-width:680px){.modal-backdrop{padding:8px}.modal-card{max-height:calc(100vh - 16px);padding:15px}.modal-head{top:-15px}}
-</style></head>
+.review-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}.review-heading h2{margin:0}.review-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.review-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}.review-card h3{font-size:14px;margin:0 0 10px}.review-list{display:grid;gap:9px}.review-item{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--surface,#fff);min-width:0}.review-item b{display:block;font-size:12px;overflow-wrap:anywhere}.review-item p{margin:5px 0;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}.review-meta{font-size:10px;color:var(--muted)}.review-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}.review-actions .btn{font-size:10px;padding:7px 9px}.review-actions select{max-width:170px;font-size:10px;border:1px solid var(--line);border-radius:7px;padding:6px;background:var(--surface,#fff)}.review-empty{font-size:11px;color:var(--muted);padding:10px 2px}@media(max-width:760px){.review-grid{grid-template-columns:1fr}}</style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand">AnimaSipar<small>Panel pengelolaan arsip</small></div><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
 <section class="panel"><h1>Masuk ke panel admin</h1><p class="muted">Masukkan secret <code>ADMIN_API_KEY</code> yang sudah dibuat di Cloudflare. Kunci hanya disimpan sementara pada tab browser ini.</p>
@@ -25,9 +25,20 @@
 <div class="status" id="v6SchemaStatus" style="margin-top:10px">Skema tambahan D1 v6 belum diperiksa.</div>
 <button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6</button>
 </section>
-<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button></div>
+<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button><button class="tab" data-kind="review">Review Pengguna</button></div>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
 <div class="rows" id="rows"><div class="empty">Memuat data…</div></div>
+<div id="reviewPanel" class="hidden">
+  <div class="review-heading"><h2>Moderasi & verifikasi</h2><button class="btn secondary" id="refreshReview" type="button">Muat ulang</button></div>
+  <div class="review-grid">
+    <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Media film / logo</h3><div id="reviewMedia" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
+  </div>
+  <p class="note">Admin hanya melihat metadata akun. Password dan hash kredensial tidak disediakan oleh API ini.</p>
+</div>
 </section>
 <div class="modal-backdrop hidden" id="editorBackdrop"><section class="modal-card" id="editor" role="dialog" aria-modal="true" aria-labelledby="editorTitle"><div class="modal-head"><h2 id="editorTitle">Tambah data</h2><button type="button" class="close-btn" id="closeEditor" aria-label="Tutup">×</button></div><p class="note">Konten film publik hanya tampil setelah status verifikasi <b>verified</b> dan status publikasi <b>published</b>.</p><form id="dataForm"><div class="formgrid" id="formFields"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelBtn">Batal</button><button type="submit" class="btn" id="saveBtn">Simpan</button></div></form></section></div>
 <div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook AnimaSipar. Sistem membaca sheet sesuai tab yang sedang dibuka: <b>FILM</b>, <b>ORGANISASI</b>, atau <b>FESTIVAL_ACARA</b>. Baris dengan ID yang sudah ada akan diperbarui; baris baru juga dapat ditambahkan otomatis. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
@@ -145,7 +156,81 @@ $('dataForm').onsubmit=async e=>{
  finally{$('saveBtn').disabled=false;$('saveBtn').textContent='Simpan';}
 };
 async function archiveRow(row){const id=idOf(row);if(!id){alert('ID data tidak ditemukan.');return;}if(!confirm(`Arsipkan “${titleOf(row)}”? Data tidak dihapus permanen.`))return;try{await request('/api/v1/admin/'+kind+'/'+encodeURIComponent(id)+'/archive',{method:'POST',body:'{}'});status('Data berhasil diarsipkan.','ok');await loadRows();}catch(e){alert('Gagal mengarsipkan: '+e.message);}}
-document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));kind=b.dataset.kind;closeEditor();await loadRows();});
+
+function reviewCard(title,detail,meta,buttons){
+ return '<article class="review-item"><b>'+escapeHtml(title)+'</b>'+(detail?'<p>'+escapeHtml(detail)+'</p>':'')+(meta?'<div class="review-meta">'+escapeHtml(meta)+'</div>':'')+'<div class="review-actions">'+(buttons||'')+'</div></article>';
+}
+function reviewButton(label,attrs,secondary=false){
+ return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
+}
+async function reviewAction(path,payload,success){
+ try{await request(path,{method:'PATCH',body:JSON.stringify(payload)});status(success,'ok');await loadReview();}
+ catch(e){status('Gagal memproses review: '+e.message,'bad');}
+}
+async function loadReview(){
+ ['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
+ const jobs=await Promise.allSettled([
+  request('/api/v1/admin/accounts?status=pending'),
+  request('/api/v1/admin/accounts?status=unverified'),
+  request('/api/v1/admin/contributions?status=pending'),
+  request('/api/v1/admin/comments'),
+  request('/api/v1/admin/media'),
+  request('/api/v1/admin/profile-media')
+ ]);
+ const val=i=>jobs[i].status==='fulfilled'?unwrap(jobs[i].value):[];
+ const failure=i=>jobs[i].status==='rejected'?jobs[i].reason.message:'';
+ const accountRows=[...val(0),...val(1)].filter((x,i,a)=>a.findIndex(y=>y.account_id===x.account_id)===i);
+ $('reviewAccounts').innerHTML=accountRows.length?accountRows.map(x=>{
+  const claim=x.claim_id&&x.claim_status==='pending';
+  const label=x.full_name+' (@'+x.username+')';
+  const meta=x.account_type+' · '+x.verification_status+(claim?' · klaim menunggu':'');
+  const approve=reviewButton(claim?'Setujui klaim':'Verifikasi akun','data-review-account="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"');
+  const reject=reviewButton('Tolak','data-review-account-reject="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"',true);
+  return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject);
+ }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
+ $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
+  const detail=[x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
+  return reviewCard(x.title,detail,x.contribution_type+' · '+x.contributor_name+' · '+x.created_at,
+   reviewButton('Setujui','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="approved"')+
+   reviewButton('Perlu info','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="needs_information"',true)+
+   reviewButton('Tolak','data-review-contribution="'+escapeHtml(x.contribution_id)+'" data-status="rejected"',true));
+ }).join(''):(failure(2)?'<div class="review-empty">'+escapeHtml(failure(2))+'</div>':'<div class="review-empty">Tidak ada kiriman baru.</div>');
+ $('reviewComments').innerHTML=val(3).length?val(3).map(x=>reviewCard(x.display_name+' · '+x.film_id,x.body,x.created_at,
+  reviewButton('Tampilkan','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="published"')+
+  reviewButton('Sembunyikan','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="hidden"',true)+
+  reviewButton('Tolak','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(3)?'<div class="review-empty">'+escapeHtml(failure(3))+'</div>':'<div class="review-empty">Tidak ada komentar.</div>');
+ $('reviewMedia').innerHTML=val(4).length?val(4).map(x=>reviewCard(x.asset_role+' · '+x.entity_type+'/'+x.entity_id,x.source_url||x.public_url,x.license_status+' · '+x.approval_status+' · '+x.created_at,
+  '<select data-license="'+escapeHtml(x.asset_id)+'"><option value="unverified">Hak belum diverifikasi</option><option value="permission_granted">Izin diberikan</option><option value="licensed">Berlisensi</option><option value="public_domain">Domain publik</option><option value="rejected">Ditolak</option></select>'+
+  reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="approved"')+
+  reviewButton('Tolak media','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="rejected"',true)
+ )).join(''):(failure(4)?'<div class="review-empty">'+escapeHtml(failure(4))+'</div>':'<div class="review-empty">Tidak ada media yang tercatat.</div>');
+ $('reviewProfileMedia').innerHTML=val(5).length?val(5).map(x=>reviewCard(x.asset_role+' · '+x.account_id,x.source_url,x.rights_status+' · '+x.archive_status+' · '+x.created_at,
+  reviewButton('Izinkan arsip','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="approved"')+
+  reviewButton('Tolak','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="rejected"',true)
+ )).join(''):(failure(5)?'<div class="review-empty">'+escapeHtml(failure(5))+'</div>':'<div class="review-empty">Belum ada foto profil yang dapat direview.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-account]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/accounts/'+encodeURIComponent(b.dataset.reviewAccount),{verification_status:'verified',claim_id:b.dataset.claim||undefined},'Akun / klaim telah disetujui.'));
+ $('reviewPanel').querySelectorAll('[data-review-account-reject]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/accounts/'+encodeURIComponent(b.dataset.reviewAccountReject),{verification_status:'rejected',claim_id:b.dataset.claim||undefined},'Klaim akun ditolak.'));
+ $('reviewPanel').querySelectorAll('[data-review-contribution]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/contributions/'+encodeURIComponent(b.dataset.reviewContribution),{review_status:b.dataset.status},'Status kontribusi diperbarui.'));
+ $('reviewPanel').querySelectorAll('[data-review-comment]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/comments/'+encodeURIComponent(b.dataset.reviewComment),{moderation_status:b.dataset.status},'Moderasi komentar diperbarui.'));
+ $('reviewPanel').querySelectorAll('[data-review-media]').forEach(b=>b.onclick=()=>{
+  const select=$('reviewPanel').querySelector('[data-license="'+CSS.escape(b.dataset.reviewMedia)+'"]');
+  const license=select?select.value:'unverified';
+  reviewAction('/api/v1/admin/media/'+encodeURIComponent(b.dataset.reviewMedia),{approval_status:b.dataset.approval,license_status:b.dataset.approval==='approved'?license:(license==='unverified'?'rejected':license)},'Status hak media diperbarui.');
+ });
+ $('reviewPanel').querySelectorAll('[data-review-profile-media]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/profile-media/'+encodeURIComponent(b.dataset.reviewProfileMedia),{rights_status:b.dataset.rights},'Status hak foto profil diperbarui.'));
+}
+$('refreshReview').onclick=loadReview;
+document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
+ closeEditor();
+ const review=b.dataset.kind==='review';
+ $('reviewPanel').classList.toggle('hidden',!review);
+ $('rows').classList.toggle('hidden',review);
+ document.querySelector('.toolbar').classList.toggle('hidden',review);
+ if(review){kind='films';await loadReview();}
+ else {kind=b.dataset.kind;await loadRows();}
+});
 
 const exportSheets=[
  {kind:'films',sheet:'FILM',headers:['film_id','legacy_no','title','release_year','year_or_period_note','synopsis','production_category','festival_or_path','legacy_creator_text','legacy_studio_text','trailer_url','official_watch_url','poster_asset_id','poster_url','poster_alt_text','source_url','source_title','source_label','verification_status','publication_status','created_at','updated_at','archived_at']},
