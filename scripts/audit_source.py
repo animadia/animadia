@@ -88,7 +88,7 @@ print("PASS: repository paths and text files use only the AnimaSipar identity")
 
 # Verify the embedded public catalogue without modifying it.
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
-m = re.search(r"window\.ANIMASIA_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
+m = re.search(r"window\.ANIMASIPAR_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
 if not m:
     raise SystemExit("FAIL: embedded website catalogue JSON not found")
 data = json.loads(m.group(1))
