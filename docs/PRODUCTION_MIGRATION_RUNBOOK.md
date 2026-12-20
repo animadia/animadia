@@ -6,7 +6,7 @@ Dokumen ini adalah urutan operasional untuk menyelesaikan migrasi database produ
 
 ## Target yang diaudit
 
-- D1: `animasia-database`
+- D1: database produksi yang ID-nya tercantum di bawah.
 - Database ID: `f57550ac-a369-4c0e-9ff5-4c1a602f380c`
 - Hasil inventaris: 46 tabel aplikasi (48 tabel jika dua tabel internal SQLite dihitung).
 - Migrasi v6: 6 dari 23 tabel target sudah tersedia.
