@@ -164,6 +164,53 @@ with sqlite3.connect(":memory:") as db:
             raise SystemExit(f"FAIL: v10 missing columns in {table_name}: " + ", ".join(sorted(missing_columns)))
 
 
+# Reproduce the live production gap found in Cloudflare D1: the base film,
+# user, media, and video tables exist, but both documentation tables are absent.
+# The v10 migration must repair this partial rollout without replacing existing data.
+with sqlite3.connect(":memory:") as db:
+    db.executescript("""
+        CREATE TABLE films (film_id TEXT PRIMARY KEY);
+        CREATE TABLE app_users (user_id TEXT PRIMARY KEY);
+        CREATE TABLE media_assets (asset_id TEXT PRIMARY KEY);
+        CREATE TABLE film_video_embeds (
+            video_id TEXT PRIMARY KEY,
+            film_id TEXT NOT NULL,
+            provider TEXT NOT NULL,
+            video_role TEXT NOT NULL DEFAULT 'trailer',
+            source_url TEXT NOT NULL,
+            embed_url TEXT NOT NULL,
+            external_video_id TEXT,
+            thumbnail_url TEXT,
+            title TEXT,
+            description TEXT,
+            language TEXT,
+            duration_seconds INTEGER,
+            rights_status TEXT NOT NULL DEFAULT 'unknown',
+            is_primary INTEGER NOT NULL DEFAULT 0,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            display_order INTEGER NOT NULL DEFAULT 0,
+            source_id TEXT,
+            verification_status TEXT NOT NULL DEFAULT 'needs_review',
+            created_by_user_id TEXT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            archived_at TEXT
+        );
+    """)
+    db.executescript(v10_sql)
+    for table_name in ("documentation_entries", "documentation_media"):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
+            raise SystemExit(f"FAIL: v10 did not restore missing production table {table_name}")
+    for table_name, required_columns in {
+        "documentation_entries": {"source_url","rights_status","license_name","permission_note"},
+        "documentation_media": {"media_type","alt_text","creator_credit","rights_status","license_name","permission_note"},
+        "film_video_embeds": {"source_title","creator_credit","license_name","permission_note"},
+    }.items():
+        found = {row[1] for row in db.execute(f"PRAGMA table_info({table_name})").fetchall()}
+        if required_columns - found:
+            raise SystemExit(f"FAIL: production-compatible v10 migration missing columns in {table_name}: " + ", ".join(sorted(required_columns - found)))
+print("PASS: v10 migration repairs partial production schema when documentation tables are missing")
+
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
 if not license_text.startswith("MIT License"):
