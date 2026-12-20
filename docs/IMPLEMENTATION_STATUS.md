@@ -6,15 +6,16 @@
 
 | Area | State |
 |---|---|
-| Repository namespace | Being aligned to AnimaSipar |
+| Repository namespace | Repository content uses AnimaSipar; GitHub account/repository URL settings are managed separately |
 | Product identity | AnimaSipar |
-| Public website Worker | Source branding updated; Cloudflare resource rename and new URL verification pending |
-| API Worker | System identity reports AnimaSipar - Sistem v1; Cloudflare resource rename and new URL verification pending |
-| API deployment integration | Connected to the production branch; verify/reconnect after namespace rename |
+| Public website Worker | `animasipar`, renamed in place; https://animasipar.augies270.workers.dev/ verified serving the site |
+| API Worker | `animasipar-api`, renamed in place; https://animasipar-api.augies270.workers.dev/ verified healthy |
+| Worker GitHub Builds | Both integrations remain connected to the production branch; site root `/`, API root `api` |
 | API deploy command | `npx wrangler deploy` |
-| Website latest observed build | Prior production build succeeded; verify a fresh deployment after the coordinated rename |
-| API latest observed build | Prior production build succeeded; verify a fresh deployment after the coordinated rename |
-| API D1 binding | `DB` points to the existing production database; preserve its data |
+| Latest source validation | Repository source/integrity checks passed on the identity-cleanup branch |
+| Post-cleanup production build | Pending PR merge and Cloudflare build verification |
+| API D1 binding | `DB` still points to the same existing production database ID; D1 data has not been copied or altered |
+| D1 resource name | Still requires a separate data-preserving export/import; no in-place rename is available |
 | R2 media binding | Not present at last inspection; Worker upload endpoint returns 501 when unavailable |
 | Cron trigger | Not configured at last inspection |
 | Production schema migration | Not completed; do not apply v6 blindly |
