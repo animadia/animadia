@@ -12,6 +12,13 @@ All public and operational resources should use one product identity.
 | Public website | Publish the exact Workers or custom-domain URL after deployment verification |
 | API origin | Publish the exact API URL after deployment verification |
 
+## Current verified state
+
+- The website Worker is now named `animasipar` and serves at `https://animasipar.augies270.workers.dev/`.
+- The API Worker is now named `animasipar-api` and serves at `https://animasipar-api.augies270.workers.dev/`.
+- Both Worker names were changed in place. Deployment history, the encrypted admin secret, and the existing D1 binding ID were preserved.
+- The D1 resource name remains a separate migration item because the dashboard has no in-place rename control. Its existing data and ID have not been modified.
+
 ## Coordinated migration
 
 1. Inspect current Worker deployments, domains, Git integration, D1 binding, environment variables, and secrets.
