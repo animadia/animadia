@@ -266,6 +266,36 @@ async function handleAdmin(request, env, db, url, origin) {
     return uploadMedia(request, env, db, origin);
   }
 
+  if (url.pathname === "/api/v1/admin/media" && request.method === "GET") {
+    const rows=await db.prepare("SELECT asset_id,entity_type,entity_id,asset_role,storage_key,public_url,source_url,mime_type,file_size_bytes,license_status,approval_status,created_at,updated_at FROM media_assets WHERE archived_at IS NULL ORDER BY created_at DESC LIMIT 500").all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
+  if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
+    const assetId=decodeURIComponent(url.pathname.slice("/api/v1/admin/media/".length));
+    const body=await request.json().catch(()=>({}));
+    const approval=String(body.approval_status||"");
+    const license=String(body.license_status||"");
+    if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status persetujuan media tidak valid."},400,origin);
+    if(!["unverified","permission_granted","licensed","public_domain","rejected"].includes(license)) return json({error:"Status lisensi media tidak valid."},400,origin);
+    if(approval==="approved"&&!["permission_granted","licensed","public_domain"].includes(license)) return json({error:"Media hanya dapat disetujui untuk arsip jika hak penggunaannya jelas."},400,origin);
+    const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
+    return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
+  }
+  if (url.pathname === "/api/v1/admin/profile-media" && request.method === "GET") {
+    await ensureV8(db);
+    const rows=await db.prepare("SELECT media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status,created_at FROM v8_profile_media ORDER BY created_at DESC LIMIT 300").all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
+  if (url.pathname.startsWith("/api/v1/admin/profile-media/") && request.method === "PATCH") {
+    await ensureV8(db);
+    const mediaId=decodeURIComponent(url.pathname.slice("/api/v1/admin/profile-media/".length));
+    const body=await request.json().catch(()=>({}));
+    const rights=String(body.rights_status||"");
+    if(!["approved","rejected","unverified"].includes(rights)) return json({error:"Status hak penggunaan tidak valid."},400,origin);
+    const result=await db.prepare("UPDATE v8_profile_media SET rights_status=?,updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(rights,mediaId).run();
+    return result.meta?.changes?json({ok:true,media_id:mediaId,rights_status:rights},200,origin):json({error:"Media profil tidak ditemukan."},404,origin);
+  }
+
 
   if (url.pathname === "/api/v1/admin/accounts" || url.pathname === "/api/v1/admin/contributions" || url.pathname === "/api/v1/admin/comments" || url.pathname.startsWith("/api/v1/admin/accounts/") || url.pathname.startsWith("/api/v1/admin/contributions/") || url.pathname.startsWith("/api/v1/admin/comments/")) {
     await ensureV8(db);
