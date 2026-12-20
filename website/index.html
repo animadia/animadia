@@ -962,7 +962,7 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
     applyAll();
   }); }
   window.__ANIMASIPAR_SITE_EDITS_READY=(async()=>{
-    const editorMode=new URLSearchParams(location.search).get('animasia-editor')==='1';
+    const editorMode=new URLSearchParams(location.search).get('animasipar-editor')==='1';
     if(!editorMode){ try{
       const r=await fetch(API+'/api/v1/site-edits',{cache:'no-store'});
       if(r.ok){const j=await r.json(); edits=Array.isArray(j.edits)?j.edits:[];}
