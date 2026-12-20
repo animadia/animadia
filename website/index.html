@@ -313,11 +313,11 @@ function App() {
         const org = findOrg(f.studio) || { name: f.studio, type: f.category === 'Kampus' ? 'Kampus' : f.category === 'Sekolah' ? 'Sekolah' : 'Studio', city: 'Belum tercatat' };
         return React.createElement("span", { className: "film-org" }, logoButton(org, true));
     };
-    const filmCard = f => React.createElement("article", { className: "poster", key: f.id, role: "button", tabIndex: 0, onClick: () => openFilm(f), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') {
+    const filmCard = f => React.createElement("article", { className: "poster", "data-ani-entity": "film:" + String(f.id), key: f.id, role: "button", tabIndex: 0, onClick: () => openFilm(f), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             openFilm(f);
         } } },
-        React.createElement("div", { className: "art", style: { '--c1': posterColors[f.id % 7][0], '--c2': posterColors[f.id % 7][1] } },
+        React.createElement("div", { className: "art", "data-ani-media-key": "film:" + String(f.id) + ":poster", style: { '--c1': posterColors[f.id % 7][0], '--c2': posterColors[f.id % 7][1] } },
             f.posterUrl ? React.createElement("img", { className: "art-photo", src: f.posterUrl, alt: f.posterAlt || ('Poster ' + f.title), loading: "lazy" }) : React.createElement(React.Fragment, null,
                 filmLogo(f),
                 React.createElement("span", { className: "artyear" }, yearOf(f) || '—'),
@@ -654,10 +654,10 @@ function App() {
                 React.createElement("span", null, "\u00A9 2026 AnimaSipar \u00B7 Arsip Animasi Indonesia"),
                 React.createElement("span", null, "Data sumber diperbarui 17 Desember 2026."))),
         selectedFilm && React.createElement("div", { className: "overlay", onClick: () => setSelectedFilm(null) },
-            React.createElement("article", { className: "detail", onClick: e => e.stopPropagation() },
+            React.createElement("article", { className: "detail", "data-ani-entity": "film:" + String(selectedFilm.id), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", "aria-label": "Tutup", onClick: () => setSelectedFilm(null) }, "\u00D7"),
-                React.createElement("div", { className: "detailhero" },
-                    React.createElement("div", { className: "detailposter art", style: { '--c1': posterColors[selectedFilm.id % 7][0], '--c2': posterColors[selectedFilm.id % 7][1] } },
+                React.createElement("div", { className: "detailhero", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":banner" },
+                    React.createElement("div", { className: "detailposter art", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":poster", style: { '--c1': posterColors[selectedFilm.id % 7][0], '--c2': posterColors[selectedFilm.id % 7][1] } },
                         selectedFilm.posterUrl ? React.createElement("img", { className: "art-photo", src: selectedFilm.posterUrl, alt: selectedFilm.posterAlt || ('Poster ' + selectedFilm.title) }) : React.createElement(React.Fragment, null,
                             React.createElement("span", { className: "art-shape shape-one" }),
                             React.createElement("span", { className: "art-shape shape-two" }),
@@ -878,7 +878,7 @@ function App() {
                 React.createElement("label", { className: "fieldlabel" }, "Nama kontributor"),
                 React.createElement("input", { className: "field", name: "name", defaultValue: currentAccount?.name || '', placeholder: "Nama lengkap" }),
                 React.createElement("label", { className: "fieldlabel" }, "Tanggal (opsional)"),
-                React.createElement("input", { className: "field", name: "date", placeholder: "Contoh: 12 Mei 2027" }),
+                React.createElement("input", { className: "field", name: "date", type: "date", "aria-label": "Pilih tanggal" }),
                 React.createElement("button", { className: "action" }, "Simpan usulan"))),
         hoverTip && React.createElement("div", { className: 'floating-tooltip ' + (hoverTip.above ? 'above' : 'below'), style: { left: hoverTip.left, top: hoverTip.top, width: hoverTip.width } },
             React.createElement("b", null, hoverTip.title),
@@ -893,6 +893,10 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
   let edits=[]; let lastPage=''; let scheduled=false;
   const esc = s => String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
   function pageName(){ return String(window.__ANIMASIPAR_CURRENT_PAGE || 'home'); }
+  function entityScope(el){
+    const owner=el && el.closest ? el.closest('[data-ani-entity]') : null;
+    return owner && owner.dataset.aniEntity ? 'entity:'+String(owner.dataset.aniEntity).slice(0,180) : 'site';
+  }
   function makeKey(el){
     const parts=[]; let cur=el;
     while(cur && cur.nodeType===1 && cur!==document.body){
@@ -904,7 +908,8 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
       parts.unshift(tag+':nth-of-type('+(same.indexOf(cur)+1)+')');
       cur=parent;
     }
-    return pageName()+'::body > '+parts.join(' > ');
+    const scope=entityScope(el);
+    return pageName()+(scope==='site'?'':'::'+scope)+'::body > '+parts.join(' > ');
   }
   function stamp(root){
     const nodes=[];
@@ -925,9 +930,21 @@ window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElemen
       if(el.children.length===0){ if(el.textContent!==p.text) el.textContent=p.text; }
       else { const direct=[...el.childNodes].filter(n=>n.nodeType===3); if(direct.length){ direct[0].nodeValue=p.text; for(const n of direct.slice(1)) n.nodeValue=''; } }
     }
-    if(p.image){
-      if(el.tagName==='IMG'){ if(p.image.src && el.getAttribute('src')!==p.image.src) el.setAttribute('src',p.image.src); if(p.image.alt!==undefined) el.alt=p.image.alt; if(p.image.title!==undefined) el.title=p.image.title; }
-      else if(p.image.background && p.image.src){ el.style.backgroundImage='url(\"'+p.image.src+'\")'; el.style.backgroundSize=(p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover'); el.style.backgroundPosition=p.styles?.objectPosition||'center'; }
+    if(p.image && p.image.src){
+      const mediaKey=String(p.mediaKey||p.media_key||'');
+      const peers=mediaKey?Array.from(document.querySelectorAll('[data-ani-media-key]')).filter(x=>x.dataset.aniMediaKey===mediaKey):[el];
+      for(const target of (peers.length?peers:[el])){
+        const image=target.tagName==='IMG'?target:target.querySelector?.('img.art-photo,img');
+        if(image){
+          image.setAttribute('src',p.image.src);
+          if(p.image.alt!==undefined) image.alt=p.image.alt;
+          if(p.image.title!==undefined) image.title=p.image.title;
+        }else if(p.image.background||target.hasAttribute('data-ani-media-key')){
+          target.style.backgroundImage='url("'+p.image.src.replace(/"/g,'%22')+'")';
+          target.style.backgroundSize=(p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover');
+          target.style.backgroundPosition=p.styles?.objectPosition||'center';
+        }
+      }
     }
     if(p.link){ const linkEl=el.tagName==='A'?el:el.closest('a'); if(linkEl){ linkEl.href=p.link.href; linkEl.target=p.link.target||'_blank'; linkEl.rel='noopener noreferrer'; } }
     if(p.styles){
@@ -982,4 +999,5 @@ window.ANIMASIPAR_SYSTEM_STATUS = fetch(window.ANIMASIPAR_SYSTEM_V0.api + '/api/
   .then(data => { window.ANIMASIPAR_SYSTEM_STATUS_DATA = data; return data; })
   .catch(() => null);
 </script>
+<script src="/date-picker.js" defer></script>
 </body></html>
