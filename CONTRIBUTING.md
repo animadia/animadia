@@ -14,7 +14,7 @@ Read:
 ## Development principles
 
 1. Extend the existing product. Do not replace established screens or remove approved features without an explicit request.
-2. Use the four canonical account types only: \`consumer\`, \`creator\`, \`studio\`, and \`community\`.
+2. Use the four canonical account types only: `consumer`, `creator`, `studio`, and `community`.
 3. Preserve old infrastructure identifiers and browser storage keys until a compatibility migration is planned.
 4. Preserve the master workbook and existing archive rows. Resolve records before importing or publishing.
 5. Keep database migrations additive, tested, and backed up.
@@ -24,12 +24,12 @@ Read:
 
 Requirements: Node.js and Python 3.
 
-\`\`\`bash
+```bash
 node --check api/animasia-api-worker-system-v1.js
 python scripts/audit_source.py
-\`\`\`
+```
 
-GitHub Actions runs the same baseline checks on pull requests and pushes to \`main\`.
+GitHub Actions runs the same baseline checks on pull requests and pushes to `main`.
 
 ## Database changes
 
