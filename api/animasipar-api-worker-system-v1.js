@@ -1502,9 +1502,18 @@ export default {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null,{status:204,headers:corsHeaders(origin)});
     const db = env.DB || env.ID;
-    if (!db) return json({ error:"D1 binding missing. Hubungkan binding DB ke database produksi." },500,origin);
+    if (url.pathname === "/" || url.pathname === "/health") {
+      return json({
+        ok:true,
+        service:"AnimaSipar API",
+        status:"healthy",
+        database_binding:db?"available":"not_configured",
+        environment:db?"bound":"preview_without_database",
+        version:"system-v1.0.0"
+      },200,origin);
+    }
+    if (!db) return json({ error:"D1 binding is not configured for this Worker environment. Configure a separate staging D1 binding for preview; production D1 is intentionally not inherited.", code:"d1_binding_missing" },503,origin);
     try {
-      if (url.pathname === "/" || url.pathname === "/health") return json({ok:true,service:"AnimaSipar API",status:"healthy",database_binding:"available",version:"system-v1.0.0"},200,origin);
       if (url.pathname.startsWith("/media/") && request.method === "GET") {
         if (!env.MEDIA) return new Response("Media storage is not configured.",{status:503,headers:{"Cache-Control":"no-store"}});
         const key=decodeURIComponent(url.pathname.slice("/media/".length));
