@@ -322,7 +322,7 @@ async function handleAdmin(request, env, db, url, origin) {
     }
     if (url.pathname === "/api/v1/admin/contributions" && request.method === "GET") {
       const status=String(url.searchParams.get("status")||"pending");
-      const rows=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,title,body,event_date,source_url,contributor_name,review_status,reviewer_note,created_at FROM v8_contributions WHERE review_status=? ORDER BY created_at ASC LIMIT 300").bind(status).all();
+      const rows=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,review_status,reviewer_note,created_at FROM v8_contributions WHERE review_status=? ORDER BY created_at ASC LIMIT 300").bind(status).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/contributions/") && request.method === "PATCH") {
