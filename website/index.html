@@ -884,7 +884,7 @@ function App() {
 page === 'profile' && React.createElement(React.Fragment, null,
                 profileView?.loading ? React.createElement("div", { className: "empty-state" }, "Memuat profil…") :
                 profileView?.error ? React.createElement("div", { className: "empty-state" }, profileView.error, React.createElement("button", { className: "action", onClick: () => go('home') }, "Kembali")) :
-                profileView?.profile ? React.createElement("section", { className: "profile-page", "data-ani-entity": "profile:" + String(profileView.profile.username),
+                profileView?.profile ? React.createElement("section", { className: "profile-page", "data-ani-entity": "profile:" + String(profileView.profile.username) },
                     React.createElement("div", { className: "profile-cover", "data-ani-media-key": "profile:" + String(profileView.profile.username) + ":cover", style: profileView.profile.cover_url ? { backgroundImage: "url(" + profileView.profile.cover_url + ")" } : {} }),
                     React.createElement("div", { className: "profile-page-head" },
                         profileView.profile.avatar_url ? React.createElement("img", { className: "profile-page-avatar", "data-ani-media-key": "profile:" + String(profileView.profile.username) + ":avatar", src: profileView.profile.avatar_url, alt: "Foto profil " + profileView.profile.display_name }) : React.createElement("div", { className: "profile-page-avatar avatar-placeholder" }, initials(profileView.profile.display_name || profileView.profile.full_name)),
