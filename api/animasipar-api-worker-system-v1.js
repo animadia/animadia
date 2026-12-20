@@ -1117,7 +1117,7 @@ async function archiveEligibleMedia(env,db) {
     }
     const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
     await db.batch([
-      db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,source_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.key,publicUrl,saved.finalUrl,saved.mime,saved.size,asset.asset_id),
+      db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.key,publicUrl,saved.mime,saved.size,asset.asset_id),
       db.prepare("UPDATE v8_media_archive_jobs SET archive_status='archived',archived_at=CURRENT_TIMESTAMP,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id)
     ]);
     archived++;
@@ -1137,8 +1137,8 @@ async function archiveEligibleMedia(env,db) {
       continue;
     }
     const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
-    await db.prepare("UPDATE v8_profile_media SET storage_key=?,public_url=?,source_url=?,archive_status='archived',updated_at=CURRENT_TIMESTAMP WHERE media_id=?")
-      .bind(saved.key,publicUrl,saved.finalUrl,media.media_id).run();
+    await db.prepare("UPDATE v8_profile_media SET storage_key=?,public_url=?,archive_status='archived',updated_at=CURRENT_TIMESTAMP WHERE media_id=?")
+      .bind(saved.key,publicUrl,media.media_id).run();
     const column=media.asset_role==="avatar"?"avatar_url":"cover_url";
     await db.prepare("UPDATE v8_profiles SET "+column+"=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
     if(media.asset_role==="avatar") await db.prepare("UPDATE v8_accounts SET avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
