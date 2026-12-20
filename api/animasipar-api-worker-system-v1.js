@@ -759,9 +759,10 @@ async function v8IssueSession(db,accountId,deviceId) {
   const deviceHash=await v8Hash(deviceId);
   await db.prepare("DELETE FROM v8_device_accounts WHERE device_hash=? AND expires_at<=CURRENT_TIMESTAMP").bind(deviceHash).run();
   const existing=await db.prepare("SELECT display_order FROM v8_device_accounts WHERE device_hash=? AND account_id=?").bind(deviceHash,accountId).first();
-  const count=await db.prepare("SELECT COUNT(*) AS n FROM v8_device_accounts WHERE device_hash=? AND expires_at>CURRENT_TIMESTAMP").bind(deviceHash).first();
-  if(!existing && Number(count?.n||0)>=5) throw new Error("Batas lima akun pada perangkat ini sudah tercapai.");
-  const order=existing?.display_order || (Number(count?.n||0)+1);
+  const slotRows=await db.prepare("SELECT display_order FROM v8_device_accounts WHERE device_hash=? AND expires_at>CURRENT_TIMESTAMP").bind(deviceHash).all();
+  const taken=new Set((slotRows.results||[]).map(row=>Number(row.display_order)));
+  if(!existing && taken.size>=5) throw new Error("Batas lima akun pada perangkat ini sudah tercapai.");
+  const order=existing?.display_order || [1,2,3,4,5].find(slot=>!taken.has(slot));
   await db.prepare("INSERT INTO v8_device_accounts(device_hash,account_id,display_order,last_authenticated_at,expires_at) VALUES(?,?,?,CURRENT_TIMESTAMP,datetime('now','+90 days')) ON CONFLICT(device_hash,account_id) DO UPDATE SET last_authenticated_at=CURRENT_TIMESTAMP,expires_at=datetime('now','+90 days')")
     .bind(deviceHash,accountId,order).run();
   const token=v8Random(), csrf=v8Random();
@@ -949,8 +950,12 @@ async function handleV8(request,env,db,url,origin) {
       .bind(displayName,bio,location,website,avatar,cover,id).run();
     await db.prepare("UPDATE v8_accounts SET display_name=?,avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(displayName,avatar||null,id).run();
     for (const [assetRole,sourceUrl] of [["avatar",avatar],["cover",cover]]) {
-      if (sourceUrl) await db.prepare("INSERT OR IGNORE INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status) VALUES(?,?,?,?,?,'unverified','pending')")
-        .bind("pmedia_"+crypto.randomUUID().replace(/-/g,""),id,assetRole,sourceUrl,sourceUrl).run();
+      if (sourceUrl) {
+        await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND asset_role=? AND source_url<>? AND archive_status='pending'")
+          .bind(id,assetRole,sourceUrl).run();
+        await db.prepare("INSERT OR IGNORE INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,rights_status,archive_status) VALUES(?,?,?,?,?,'unverified','pending')")
+          .bind("pmedia_"+crypto.randomUUID().replace(/-/g,""),id,assetRole,sourceUrl,sourceUrl).run();
+      }
     }
     if(Array.isArray(body.links)){
       if(body.links.length>7) return json({error:"Maksimal tujuh tautan profil."},400,origin);
@@ -1079,11 +1084,12 @@ async function putApprovedDirectMedia(env, sourceUrl, key, metadata={}) {
     async cancel(reason){try{await reader.cancel(reason);}catch{}}
   });
   try{
-    await env.MEDIA.put(key,limitedStream,{
+    const finalKey=key+"."+ext;
+    await env.MEDIA.put(finalKey,limitedStream,{
       httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
       customMetadata:{sourceUrl:current.toString(),archivedAt:new Date().toISOString(),...metadata}
     });
-    return {ok:true,mime,extension:ext,size:length||total,finalUrl:current.toString()};
+    return {ok:true,key:finalKey,mime,extension:ext,size:length||total,finalUrl:current.toString()};
   }catch(error){
     return {ok:false,reason:String(error?.message||"r2_put_failed").slice(0,180)};
   }
@@ -1100,7 +1106,7 @@ async function archiveEligibleMedia(env,db) {
     const safe=archiveSourceUrl(source);
     if(!safe){skipped++;await db.prepare("UPDATE v8_media_archive_jobs SET archive_status='skipped',last_error='external video or unsafe/non-direct URL',updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id).run();continue;}
     const key="archives/"+asset.entity_type+"/"+String(asset.entity_id).replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+asset.asset_role+"/"+asset.asset_id;
-    const saved=await putApprovedDirectMedia(env,safe.toString(),key,{assetId:asset.asset_id,entityType:asset.entity_type,entityId:asset.entity_id,assetRole:asset.asset_role});
+    let saved;try{saved=await putApprovedDirectMedia(env,safe.toString(),key,{assetId:asset.asset_id,entityType:asset.entity_type,entityId:asset.entity_id,assetRole:asset.asset_role});}catch(error){saved={ok:false,reason:String(error?.message||"external_fetch_failed").slice(0,180)};}
     if(!saved.ok){
       if(saved.reason==="unsupported_or_non_direct_mime"||saved.reason==="source_not_a_public_direct_https_media_url"||saved.reason==="unsafe_redirect"||saved.reason==="redirect_limit"){
         skipped++;await db.prepare("UPDATE v8_media_archive_jobs SET archive_status='skipped',last_error=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.reason,asset.asset_id).run();
@@ -1109,9 +1115,9 @@ async function archiveEligibleMedia(env,db) {
       }
       continue;
     }
-    const publicUrl=API_ORIGIN+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+    const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
     await db.batch([
-      db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,source_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(key,publicUrl,saved.finalUrl,saved.mime,saved.size,asset.asset_id),
+      db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,source_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.key,publicUrl,saved.finalUrl,saved.mime,saved.size,asset.asset_id),
       db.prepare("UPDATE v8_media_archive_jobs SET archive_status='archived',archived_at=CURRENT_TIMESTAMP,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id)
     ]);
     archived++;
@@ -1121,7 +1127,7 @@ async function archiveEligibleMedia(env,db) {
     const safe=archiveSourceUrl(media.source_url);
     if(!safe){skipped++;await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(media.media_id).run();continue;}
     const key="archives/profiles/"+media.account_id+"/"+media.asset_role+"/"+media.media_id;
-    const saved=await putApprovedDirectMedia(env,safe.toString(),key,{mediaId:media.media_id,accountId:media.account_id,assetRole:media.asset_role});
+    let saved;try{saved=await putApprovedDirectMedia(env,safe.toString(),key,{mediaId:media.media_id,accountId:media.account_id,assetRole:media.asset_role});}catch(error){saved={ok:false,reason:String(error?.message||"external_fetch_failed").slice(0,180)};}
     if(!saved.ok){
       if(saved.reason==="unsupported_or_non_direct_mime"||saved.reason==="source_not_a_public_direct_https_media_url"||saved.reason==="unsafe_redirect"||saved.reason==="redirect_limit"){
         skipped++;await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(media.media_id).run();
@@ -1130,9 +1136,9 @@ async function archiveEligibleMedia(env,db) {
       }
       continue;
     }
-    const publicUrl=API_ORIGIN+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+    const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
     await db.prepare("UPDATE v8_profile_media SET storage_key=?,public_url=?,source_url=?,archive_status='archived',updated_at=CURRENT_TIMESTAMP WHERE media_id=?")
-      .bind(key,publicUrl,saved.finalUrl,media.media_id).run();
+      .bind(saved.key,publicUrl,saved.finalUrl,media.media_id).run();
     const column=media.asset_role==="avatar"?"avatar_url":"cover_url";
     await db.prepare("UPDATE v8_profiles SET "+column+"=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
     if(media.asset_role==="avatar") await db.prepare("UPDATE v8_accounts SET avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
