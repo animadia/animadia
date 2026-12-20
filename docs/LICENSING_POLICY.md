@@ -1,59 +1,56 @@
-# Animadia Licensing Policy (Draft)
+# Animadia Software Licensing Policy
 
-**Status: proposal only. No new Creative Commons license has been applied by this document.**
+**Selected software license: MIT License.**
 
-This draft separates the legal treatment of software, original archive/database material, and third-party works. The current repository still contains the root MIT License. Do not interpret this draft as replacing that license or relicensing existing contributions.
+The root `LICENSE` file is the authoritative license for Animadia software in this repository. The project is retaining MIT; it is not switching to Apache License 2.0 or Creative Commons.
 
-## Why a single Creative Commons license should not cover the whole repository
+## Scope
 
-Creative Commons recommends against using CC licenses for software. Software-specific licenses address source-code distribution and related software rights more directly. CC licenses are intended for creative works and can also be used for databases. See the official CC FAQ and License Chooser:
+The MIT License applies to the repository's software and associated software documentation, including:
 
-- https://creativecommons.org/faq/
-- https://creativecommons.org/chooser/
+- API Worker source code.
+- Public website, Admin, and Visual Editor source code.
+- Scripts, configuration, and software-specific documentation required to use, modify, or deploy the software.
 
-## Proposed license layers
+The complete license text and required copyright notice are in the root [LICENSE](../LICENSE) file. Keep that file in source distributions and substantial copies of the software.
 
-| Material | Proposed treatment | Notes |
-|---|---|---|
-| Application source code, API Worker, scripts, and software components | Keep MIT | Retain the existing software license rather than replacing it with CC. |
-| Original Animadia documentation, original editorial text, and original database compilation/metadata that Animadia has the rights to license | Consider CC BY 4.0 | Requires attribution. Allows commercial reuse and adaptations. It must not be applied to rows or fields whose rights are not held by Animadia. |
-| Contributions submitted by studios, creators, communities, or users | Separate contributor terms | Obtain an explicit, documented license grant before publishing or sublicensing contributions. Do not assume that submitting a file transfers copyright. |
-| Film posters, stills, trailers, film footage, studio logos, screenshots, and other third-party materials | Keep each item under its actual rights/license status | A repository-wide CC license must not imply Animadia owns or relicenses these assets. Logos and trademarks should not be blanket-licensed under CC. |
-| Animadia name, logo, and brand marks | Separate trademark/brand rules | A CC copyright license is not a trademark permission. |
+## Materials not automatically relicensed by the software license
 
-## Choosing the CC terms for original data and documentation
+The root MIT license must not be interpreted as proof that Animadia owns or can relicense every item stored or displayed by the platform.
 
-The current recommendation for original archive metadata and documentation is **CC BY 4.0**, provided the goal is broad educational, research, cultural, and commercial reuse with attribution.
+The following remain subject to the relevant rights holder's copyright, license, permission, and attribution requirements:
 
-- **CC BY 4.0**: allows sharing and adaptation, including commercially, with attribution.
-- **CC BY-SA 4.0**: also allows commercial reuse, but adaptations must use the same or a compatible license.
-- **CC BY-NC 4.0 / CC BY-NC-SA 4.0**: restricts reuse to noncommercial purposes. This may prevent some institutions, publishers, data services, or commercial partners from reusing the material.
-- **CC BY-ND 4.0**: does not allow distribution of adapted versions, which is usually a poor fit for reusable archive metadata.
+- Animated films, shorts, episodes, footage, clips, and trailers.
+- Posters, still frames, key art, screenshots, and promotional images.
+- Studio, festival, community, and partner logos or trademarks.
+- User- or contributor-submitted media, biographies, portfolio assets, and other works.
+- Source workbook records, externally sourced metadata, and archive materials where Animadia does not hold all relevant rights.
 
-Official license summaries:
-- https://creativecommons.org/licenses/by/4.0/
-- https://creativecommons.org/licenses/by-sa/4.0/
-- https://creativecommons.org/licenses/by-nc/4.0/
-- https://creativecommons.org/licenses/by-nc-sa/4.0/
-- https://creativecommons.org/licenses/by-nd/4.0/
+Preserve source URLs, creator/rights-holder attribution, permission evidence, and rights/verification statuses. Do not add a blanket CC or MIT notice to third-party materials.
 
-Creative Commons confirms that its 4.0 licenses can cover applicable sui generis database rights. It also cautions against using NC or ND terms for databases intended for scholarly or scientific use. The scope of any license must still be limited to rights actually held by the licensor.
+## Contributions
 
-## Required safeguards before changing the effective license
+Contributors must only submit code and materials they are authorized to contribute. Code contributions to this repository are intended to be distributed under the repository's MIT License unless a separate written agreement explicitly says otherwise. A pull request does not transfer ownership of third-party films, images, logos, or other material included in or referenced by a change.
 
-1. Confirm which assets and database fields are original Animadia material and which are sourced from third parties.
-2. Preserve source attribution and rights/provenance metadata for every imported poster, still, trailer, logo, and other media asset.
-3. Confirm the rights holder for the original workbook and repository documentation. The fact that a file is in the repository does not prove that Animadia owns all included rights.
-4. Decide whether the dataset/documentation should be CC BY 4.0, CC BY-SA 4.0, or another specific CC 4.0 license.
-5. Add the selected CC legal code and human-readable attribution instructions only for the defined content/data scope.
-6. Update the website/API metadata and contributor terms so that users can identify what is and is not covered.
-7. Do not purport to change the license on previously submitted third-party or contributor-owned materials without a valid rights grant.
+Before accepting a new media contribution or importing a large external dataset, record its source and the permission or license basis for publication and reuse.
 
-## Current effective status
+## Why MIT is retained
 
-- Root `LICENSE`: MIT License, unchanged.
-- Content/data CC license: not yet selected or applied.
-- Third-party archive media: remains governed by its respective rights/license status.
-- Contributor license grant: requires a separate, explicit policy and terms.
+MIT is already the repository's effective software license. Retaining it avoids a disruptive relicensing change and keeps the current distribution terms consistent for existing code and contributors.
 
-This draft is an engineering and product policy proposal, not legal advice. Obtain legal review before publishing license terms that affect contributor submissions or third-party content.
+Apache License 2.0 is not selected for this repository at this time. A future change requires an explicit decision by the repository owner, a review of existing contributions and dependencies, and coordinated updates to the root license, notices, README, and distribution metadata.
+
+Creative Commons is not selected for the software. No repository-wide Creative Commons license is applied to the archive or third-party media.
+
+## Current license status
+
+| Material | Current treatment |
+|---|---|
+| Repository software | MIT License |
+| Software-specific documentation | MIT License as associated software documentation |
+| Third-party film and promotional materials | Their respective rights and licenses |
+| Contributor-submitted media and works | Explicit permission/license basis required |
+| Source workbook and imported archive metadata | Preserve provenance; do not assume blanket reuse rights |
+| Animadia name, logo, and brand marks | Separate brand/trademark permissions |
+
+This document records the project's repository policy. It is not a legal opinion and does not replace item-level rights review.

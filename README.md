@@ -47,6 +47,14 @@ python scripts/audit_source.py
 
 The audit is a source-snapshot check. It does not connect to Cloudflare or prove production D1 compatibility. The v7 migration is an extracted, idempotent copy of the Worker runtime table setup; inspect live D1 and back up before deciding whether to apply it.
 
+## License
+
+The repository's software and software-specific documentation use the **MIT License** in the root `LICENSE` file. The MIT license is not a blanket grant for third-party films, posters, trailers, logos, user-submitted media, or imported archive records. See [Licensing Policy](docs/LICENSING_POLICY.md) for the scope.
+
+## Development and contribution
+
+Read [AGENTS.md](AGENTS.md) for project-wide implementation rules and [CONTRIBUTING.md](CONTRIBUTING.md) for local validation, database safety, and pull request expectations.
+
 ## Documentation
 
 - [Product specification](docs/PRODUCT_SPEC.md)
@@ -55,7 +63,7 @@ The audit is a source-snapshot check. It does not connect to Cloudflare or prove
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
-- [Licensing policy draft](docs/LICENSING_POLICY.md)
+- [Licensing policy (MIT)](docs/LICENSING_POLICY.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)
 - [GitHub import guide](UPLOAD_TO_GITHUB.md)

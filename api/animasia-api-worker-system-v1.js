@@ -376,17 +376,26 @@ const V6_TABLES = [
   "trusted_device_accounts"
 ];
 
+const V7_TABLES = [
+  "v7_view_events", "v7_search_events", "v7_site_ratings",
+  "v7_external_ratings", "v7_rating_summary", "v7_film_media"
+];
+
 async function getSystemStatus(db) {
   const rows = await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
   const presentSet = new Set((rows.results || []).map(x => x.name));
   const present = V6_TABLES.filter(name => presentSet.has(name));
   const missing = V6_TABLES.filter(name => !presentSet.has(name));
   const status = missing.length === 0 ? "ready" : (present.length === 0 ? "pending" : "partial");
+  const runtimePresent = V7_TABLES.filter(name => presentSet.has(name));
+  const runtimeMissing = V7_TABLES.filter(name => !presentSet.has(name));
+  const runtimeStatus = runtimeMissing.length === 0 ? "ready" : (runtimePresent.length === 0 ? "pending" : "partial");
   return {
     system: "Animadia - Sistem v1",
     api_version: "system-v1.0.0",
     database: "connected",
-    migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, tables: present }
+    migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, tables: present },
+    v7_runtime: { status: runtimeStatus, present: runtimePresent.length, required: V7_TABLES.length, missing: runtimeMissing, tables: runtimePresent }
   };
 }
 

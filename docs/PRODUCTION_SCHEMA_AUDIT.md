@@ -7,11 +7,17 @@
 
 ## Verified deployment state
 
-Cloudflare Workers Builds successfully completed the API Worker build from merge commit f9767b049b13a6fda823002a6ae70a74a9c3ed0a on main. This build redeployed the unchanged API Worker source as part of the repository deployment workflow.
+Cloudflare Workers Builds successfully completed both production Worker builds from main commit dc026365e8d71b2ad8021ab2fcc0e4ea6fb73fd4. The website and API source were redeployed by the repository's Cloudflare Workers integration.
 
-- Build ID: 146e5384-8b4c-4085-845a-d0f9cb7aee2b
+**API Worker**
+- Build ID: cbd4a01f-f162-419e-9362-24eee76e5071
 - Worker: animasia-api
-- Version ID: 69ff89f0-b086-4681-8972-9a8d17ce9db4
+- Version ID: 53c915d0-d9ca-4e0f-959d-c9f457b73ff6
+
+**Website Worker**
+- Build ID: 7a9e3dda-f6cc-4699-bd50-3f56567c21dd
+- Worker: animasia
+- Version ID: 06002ece-a2aa-449f-afc4-087c10fbef9d
 - Build result: success
 - Cloudflare D1 binding: DB -> animasia-database
 - Production API URL: https://animasia-api.augies270.workers.dev
@@ -29,7 +35,7 @@ The production /api/v1/db-check endpoint previously reported a connected databas
 - search_query_events
 - comment_reactions
 
-The production /api/v1/system/status response observed before the latest successful build reported v6 as **partial: 6 of 23 required tables**, with 17 missing. The live endpoint must be re-queried after deployment before treating that count as the current status.
+The production /api/v1/system/status response observed before the latest successful build reported v6 as **partial: 6 of 23 required tables**, with 17 missing. The current repository-readiness change also adds a separate read-only `v7_runtime` readiness summary for the six runtime tables. Re-query the live endpoint after the new build to obtain the actual result; the code change does not create or migrate any tables.
 
 The database also contains names that may represent earlier versions or related concepts:
 
@@ -68,4 +74,4 @@ After reviewing those definitions:
 
 ## Scope and limitations
 
-The deployment build result is verified from GitHub's Cloudflare Workers check run. The D1 schema compatibility SQL has been committed to the working branch but has not been executed against production because the available browser connection is read-only and no D1 SQL execution interface is exposed to this session. No production schema has been changed by this audit.
+The deployment build result is verified from GitHub's Cloudflare Workers check run. The D1 schema compatibility SQL is committed at database/checks/01_LIVE_SCHEMA_COMPATIBILITY.sql but has not been executed against production because the available Cloudflare browser access in this session is read-only and no D1 SQL execution interface is exposed. No production schema has been changed by this audit.

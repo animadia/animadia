@@ -12,7 +12,8 @@
 | API Worker | animasia-api, deployed at https://animasia-api.augies270.workers.dev |
 | API Git integration | Connected to animadia/animadia, production branch main, root directory api |
 | API deploy command | npx wrangler deploy |
-| API latest observed build | Success; commit f9767b0, build 146e5384-8b4c-4085-845a-d0f9cb7aee2b, version 69ff89f0-b086-4681-8972-9a8d17ce9db4 |
+| Website latest observed build | Success; commit dc02636, build 7a9e3dda-f6cc-4699-bd50-3f56567c21dd, version 06002ece-a2aa-449f-afc4-087c10fbef9d |
+| API latest observed build | Success; commit dc02636, build cbd4a01f-f162-419e-9362-24eee76e5071, version 53c915d0-d9ca-4e0f-959d-c9f457b73ff6 |
 | API D1 binding | DB -> animasia-database |
 | R2 media binding | Not present at last inspection; Worker upload endpoint returns 501 when unavailable |
 | Cron trigger | Not configured at last inspection |
@@ -41,6 +42,8 @@
 - The embedded website catalogue contains 548 films. The reconciliation reports 547 shared titles, 40 workbook-only titles, and one site-only legacy title (Nussa (Film)).
 
 ## Production D1 state and caution
+
+The API system-status route is being extended in the current readiness PR to report the six v7 runtime tables separately from the 23 v6 migration tables. This is a read-only sqlite_master check and does not create or alter tables.
 
 The production /api/v1/db-check endpoint previously reported a connected database and the six v6 tables film_media_assignments, film_video_embeds, film_view_events, film_popularity_windows, search_query_events, and comment_reactions.
 
@@ -72,7 +75,18 @@ The source package describes catalogue/detail/directory/events/search/navigation
 
 ## Licensing
 
-The repository root LICENSE is currently MIT. See [Licensing Policy Draft](LICENSING_POLICY.md) for a proposed split: keep MIT for software and consider a specific CC 4.0 license only for original Animadia material/data whose rights are held by Animadia. The CC license choice is pending; third-party film materials and contributor submissions are not blanket-licensed by this proposal.
+The repository software license is **MIT License** (root LICENSE). CC and Apache 2.0 are not selected. Third-party films, posters, trailers, logos, imported archive records, and contributor-submitted media remain subject to their own rights and permissions. See [Licensing Policy](LICENSING_POLICY.md).
+
+## Repository quality gates
+
+The repository now includes:
+- `AGENTS.md`: project-wide implementation, compatibility, database, security, and reporting rules.
+- `CONTRIBUTING.md`: contributor workflow and local validation commands.
+- `.github/workflows/validate.yml`: GitHub Actions checks on pull requests and pushes to `main`.
+- `.github/pull_request_template.md`: scope, data-safety, migration, and validation checklist.
+- `scripts/audit_source.py`: validates the preserved archive baseline, account types, migration declarations, MIT license selection, and Worker system identity.
+
+The new validation workflow is introduced in the current repository-readiness change. Its first successful run on `main` is the final confirmation that the baseline gates are active.
 
 ## Known inconsistencies and constraints
 
@@ -91,4 +105,4 @@ The repository root LICENSE is currently MIT. See [Licensing Policy Draft](LICEN
 - v6 table declarations and v7 Worker table references enumerated.
 - Latest observed Cloudflare Workers build for animasia-api completed successfully.
 
-Not yet performed: production D1 schema compatibility query, production backup/restore test, database migration on a copy, post-deployment live API smoke test after the latest build, browser rendering regression tests, authentication/security tests, Cron verification, and complete end-to-end workflow testing.
+Not yet performed: production D1 schema compatibility query, production backup/restore test, database migration on a copy, live API smoke test using a fresh request after the latest build, browser rendering regression tests, authentication/security tests, Cron verification, and complete end-to-end workflow testing.
