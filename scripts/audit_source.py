@@ -186,6 +186,12 @@ if re.search(r"\bcontent_edit_permissions\b", worker_text):
 for table in ("v8_organization_memberships", "v8_content_edit_permissions"):
     if table not in worker_text or table not in v9_sql:
         raise SystemExit(f"FAIL: {table} must exist in the Worker contract and v9 migration")
+if "created_by_user_id TEXT NOT NULL REFERENCES v8_accounts(account_id)" not in worker_text:
+    raise SystemExit("FAIL: organization profile posts must reference the v8 account identity")
+if "created_by_user_id TEXT NOT NULL REFERENCES v8_accounts(account_id)" not in v9_sql:
+    raise SystemExit("FAIL: v9 organization profile posts must reference v8_accounts")
+if "created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id)" in worker_text or "created_by_user_id TEXT NOT NULL REFERENCES app_users(user_id)" in v9_sql:
+    raise SystemExit("FAIL: organization profile posts must not reference legacy app_users")
 
 if "v8_comment_reactions" not in worker_text or "v8_comment_reactions" not in v9_sql:
     raise SystemExit("FAIL: v8_comment_reactions must exist in both the Worker contract and v9 migration")
