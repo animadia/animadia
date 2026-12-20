@@ -1021,10 +1021,136 @@ async function handleV8(request,env,db,url,origin) {
   return null;
 }
 
+
+function archiveSourceUrl(value) {
+  try {
+    const u=new URL(String(value||""));
+    const host=u.hostname.toLowerCase();
+    if(u.protocol!=="https:" || u.username || u.password || (u.port && u.port!=="443")) return null;
+    if(!host || host==="localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".onion")) return null;
+    if(/^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(":")) return null;
+    if(/(^|\.)((youtube\.com)|(youtu\.be)|(youtube-nocookie\.com)|(vimeo\.com)|(player\.vimeo\.com))$/.test(host)) return null;
+    u.hash="";
+    return u;
+  } catch { return null; }
+}
+async function putApprovedDirectMedia(env, sourceUrl, key, metadata={}) {
+  if(!env.MEDIA) return {ok:false,reason:"r2_binding_missing"};
+  let current=archiveSourceUrl(sourceUrl);
+  if(!current) return {ok:false,reason:"source_not_a_public_direct_https_media_url"};
+  let response=null;
+  for(let hop=0;hop<=3;hop++){
+    response=await fetch(current.toString(),{
+      method:"GET",
+      redirect:"manual",
+      headers:{Accept:"image/jpeg,image/png,image/webp,video/mp4"}
+    });
+    if([301,302,303,307,308].includes(response.status)){
+      const location=response.headers.get("Location");
+      try{await response.body?.cancel();}catch{}
+      if(!location || hop===3) return {ok:false,reason:"redirect_limit"};
+      const next=archiveSourceUrl(new URL(location,current).toString());
+      if(!next) return {ok:false,reason:"unsafe_redirect"};
+      current=next;
+      continue;
+    }
+    break;
+  }
+  if(!response || !response.ok || !response.body) return {ok:false,reason:"source_fetch_failed"};
+  const mime=(response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+  const extMap={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4"};
+  const ext=extMap[mime];
+  if(!ext){try{await response.body.cancel();}catch{}return {ok:false,reason:"unsupported_or_non_direct_mime"};}
+  const maxBytes=mime==="video/mp4"?80*1024*1024:20*1024*1024;
+  const length=Number(response.headers.get("Content-Length")||0);
+  if(length>maxBytes){try{await response.body.cancel();}catch{}return {ok:false,reason:"file_too_large"};}
+  const reader=response.body.getReader();
+  let total=0;
+  const limitedStream=new ReadableStream({
+    async pull(controller){
+      try{
+        const part=await reader.read();
+        if(part.done){controller.close();return;}
+        total+=part.value.byteLength;
+        if(total>maxBytes){await reader.cancel();controller.error(new Error("archive_file_limit_exceeded"));return;}
+        controller.enqueue(part.value);
+      }catch(error){controller.error(error);}
+    },
+    async cancel(reason){try{await reader.cancel(reason);}catch{}}
+  });
+  try{
+    await env.MEDIA.put(key,limitedStream,{
+      httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
+      customMetadata:{sourceUrl:current.toString(),archivedAt:new Date().toISOString(),...metadata}
+    });
+    return {ok:true,mime,extension:ext,size:length||total,finalUrl:current.toString()};
+  }catch(error){
+    return {ok:false,reason:String(error?.message||"r2_put_failed").slice(0,180)};
+  }
+}
+async function archiveEligibleMedia(env,db) {
+  if(!env.MEDIA) return {enabled:false,reason:"R2 binding MEDIA belum tersedia.",archived:0,skipped:0,failed:0};
+  await ensureV8(db);
+  const eligible=await db.prepare("SELECT asset_id,entity_type,entity_id,asset_role,source_url,public_url,created_at FROM media_assets WHERE archived_at IS NULL AND storage_key LIKE 'external:%' AND approval_status='approved' AND license_status IN ('permission_granted','licensed','public_domain') AND ((entity_type='film' AND created_at<=datetime('now','-5 months')) OR (entity_type='organization' AND asset_role='logo' AND created_at<=datetime('now','-3 months'))) ORDER BY created_at ASC LIMIT 20").all();
+  let archived=0,skipped=0,failed=0;
+  for(const asset of eligible.results||[]){
+    const eligibleAfter=asset.entity_type==="organization"?new Date(new Date(asset.created_at+"Z").getTime()+90*86400000).toISOString():new Date(new Date(asset.created_at+"Z").setUTCMonth(new Date(asset.created_at+"Z").getUTCMonth()+5)).toISOString();
+    await db.prepare("INSERT INTO v8_media_archive_jobs(asset_id,entity_type,entity_id,asset_role,eligible_after,archive_status) VALUES(?,?,?,?,?,'pending') ON CONFLICT(asset_id) DO UPDATE SET eligible_after=excluded.eligible_after,updated_at=CURRENT_TIMESTAMP").bind(asset.asset_id,asset.entity_type,asset.entity_id,asset.asset_role,eligibleAfter).run();
+    const source=asset.source_url||asset.public_url;
+    const safe=archiveSourceUrl(source);
+    if(!safe){skipped++;await db.prepare("UPDATE v8_media_archive_jobs SET archive_status='skipped',last_error='external video or unsafe/non-direct URL',updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id).run();continue;}
+    const key="archives/"+asset.entity_type+"/"+String(asset.entity_id).replace(/[^a-zA-Z0-9_-]/g,"_")+"/"+asset.asset_role+"/"+asset.asset_id;
+    const saved=await putApprovedDirectMedia(env,safe.toString(),key,{assetId:asset.asset_id,entityType:asset.entity_type,entityId:asset.entity_id,assetRole:asset.asset_role});
+    if(!saved.ok){
+      if(saved.reason==="unsupported_or_non_direct_mime"||saved.reason==="source_not_a_public_direct_https_media_url"||saved.reason==="unsafe_redirect"||saved.reason==="redirect_limit"){
+        skipped++;await db.prepare("UPDATE v8_media_archive_jobs SET archive_status='skipped',last_error=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.reason,asset.asset_id).run();
+      }else{
+        failed++;await db.prepare("UPDATE v8_media_archive_jobs SET archive_status='failed',last_error=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.reason,asset.asset_id).run();
+      }
+      continue;
+    }
+    const publicUrl=API_ORIGIN+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+    await db.batch([
+      db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,source_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(key,publicUrl,saved.finalUrl,saved.mime,saved.size,asset.asset_id),
+      db.prepare("UPDATE v8_media_archive_jobs SET archive_status='archived',archived_at=CURRENT_TIMESTAMP,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id)
+    ]);
+    archived++;
+  }
+  const profiles=await db.prepare("SELECT media_id,account_id,asset_role,source_url,created_at FROM v8_profile_media WHERE archive_status='pending' AND rights_status='approved' AND created_at<=datetime('now','-30 days') ORDER BY created_at ASC LIMIT 20").all();
+  for(const media of profiles.results||[]){
+    const safe=archiveSourceUrl(media.source_url);
+    if(!safe){skipped++;await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(media.media_id).run();continue;}
+    const key="archives/profiles/"+media.account_id+"/"+media.asset_role+"/"+media.media_id;
+    const saved=await putApprovedDirectMedia(env,safe.toString(),key,{mediaId:media.media_id,accountId:media.account_id,assetRole:media.asset_role});
+    if(!saved.ok){
+      if(saved.reason==="unsupported_or_non_direct_mime"||saved.reason==="source_not_a_public_direct_https_media_url"||saved.reason==="unsafe_redirect"||saved.reason==="redirect_limit"){
+        skipped++;await db.prepare("UPDATE v8_profile_media SET archive_status='skipped',updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(media.media_id).run();
+      }else{
+        failed++;await db.prepare("UPDATE v8_profile_media SET archive_status='failed',updated_at=CURRENT_TIMESTAMP WHERE media_id=?").bind(media.media_id).run();
+      }
+      continue;
+    }
+    const publicUrl=API_ORIGIN+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+    await db.prepare("UPDATE v8_profile_media SET storage_key=?,public_url=?,source_url=?,archive_status='archived',updated_at=CURRENT_TIMESTAMP WHERE media_id=?")
+      .bind(key,publicUrl,saved.finalUrl,media.media_id).run();
+    const column=media.asset_role==="avatar"?"avatar_url":"cover_url";
+    await db.prepare("UPDATE v8_profiles SET "+column+"=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
+    if(media.asset_role==="avatar") await db.prepare("UPDATE v8_accounts SET avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,media.account_id).run();
+    archived++;
+  }
+  return {enabled:true,archived,skipped,failed};
+}
+
+
 export default {
   async scheduled(event, env, ctx) {
     const db = env.DB || env.ID; if (!db) return;
-    ctx.waitUntil((async () => { await recomputeRatings(db); await db.batch([db.prepare("DELETE FROM v7_view_events WHERE viewed_at < datetime('now','-3 days')"), db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')")]); })());
+    ctx.waitUntil((async () => {
+      await recomputeRatings(db);
+      await ensureV8(db);
+      await db.batch([db.prepare("DELETE FROM v7_view_events WHERE viewed_at < datetime('now','-3 days')"), db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')")]);
+      await archiveEligibleMedia(env,db);
+    })());
   },
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1034,8 +1160,22 @@ export default {
     if (!db) return json({ error:"D1 binding missing. Hubungkan binding DB ke database produksi." },500,origin);
     try {
       if (url.pathname === "/" || url.pathname === "/health") return json({ok:true,service:"AnimaSipar API",status:"healthy",database_binding:"available",version:"system-v1.0.0"},200,origin);
+      if (url.pathname.startsWith("/media/") && request.method === "GET") {
+        if (!env.MEDIA) return new Response("Media storage is not configured.",{status:503,headers:{"Cache-Control":"no-store"}});
+        const key=decodeURIComponent(url.pathname.slice("/media/".length));
+        if(!key||key.includes("..")||key.startsWith("/")||key.includes("\\")) return new Response("Invalid media key.",{status:400});
+        const object=await env.MEDIA.get(key);
+        if(!object) return new Response("Media not found.",{status:404,headers:{"Cache-Control":"public, max-age=60"}});
+        const headers=new Headers({
+          "Content-Type":object.httpMetadata?.contentType||"application/octet-stream",
+          "Cache-Control":object.httpMetadata?.cacheControl||"public, max-age=31536000, immutable",
+          "X-Content-Type-Options":"nosniff",
+          "Cross-Origin-Resource-Policy":"cross-origin"
+        });
+        return new Response(object.body,{status:200,headers});
+      }
       if (url.pathname === "/api/v1/system/status" && request.method === "GET") {
-        return json({ ok: true, ...(await getSystemStatus(db)) }, 200, origin);
+        return json({ ok: true, ...(await getSystemStatus(db)), media_archive:{enabled:!!env.MEDIA,scheduled:"0 3 * * * UTC",profile_age_days:30,film_age_months:5,organization_logo_age_months:3,requires_admin_approval:true} }, 200, origin);
       }
       if (url.pathname === "/api/v1/db-check" && request.method === "GET") {
         const r=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
