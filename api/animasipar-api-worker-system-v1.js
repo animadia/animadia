@@ -276,6 +276,7 @@ async function handleAdmin(request, env, db, url, origin) {
         if (!raw || typeof raw.key !== "string" || raw.key.length > 1800 || typeof raw.page !== "string") continue;
         const p = { key: raw.key, page: raw.page.slice(0,80) };
         if (typeof raw.text === "string") p.text = raw.text.slice(0,12000);
+        if (typeof raw.mediaKey === "string" && /^[a-z0-9:_-]{1,240}$/i.test(raw.mediaKey)) p.mediaKey = raw.mediaKey;
         if (raw.image && typeof raw.image === "object") {
           const src = String(raw.image.src || "");
           if (validHttps(src)) p.image = { src, alt: String(raw.image.alt || "").slice(0,500), title: String(raw.image.title || "").slice(0,500), background: raw.image.background === true };
