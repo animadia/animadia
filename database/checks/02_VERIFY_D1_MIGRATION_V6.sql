@@ -1,5 +1,5 @@
--- AnimaSia - Sistem v0
--- Jalankan setelah AnimaSia_D1_Migration_v6.sql.
+-- AnimaSipar: verifikasi migrasi D1 v6.
+-- Jalankan setelah migrasi tambahan v6.
 -- Semua 23 baris harus menunjukkan READY.
 WITH required(table_name) AS (
   VALUES ('film_media_assignments'),('film_video_embeds'),('site_editor_blocks'),('site_editor_revisions'),
