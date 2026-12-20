@@ -1379,7 +1379,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
         hoverTip && React.createElement("div", { className: 'floating-tooltip ' + (hoverTip.above ? 'above' : 'below'), style: { left: hoverTip.left, top: hoverTip.top, width: hoverTip.width } },
             React.createElement("b", null, hoverTip.title),
             hoverTip.kicker && React.createElement("small", { className: "tip-kicker" }, hoverTip.kicker),
-            (hoverTip.lines || []).map((line, i) => React.createElement("small", { key: i }, line))));
+            (hoverTip.lines || []).map((line, i) => React.createElement("small", { key: i }, line)))));
 }
 window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App, null)));
 </script><script>
