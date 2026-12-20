@@ -2,30 +2,19 @@
 
 **AnimaSipar** is an archive, discovery platform, and community network for animation works and the people and organizations behind them, initially focused on Indonesian animation.
 
-## Public website
+## Public release
 
-**Website publik AnimaSipar:** https://animasia.augies270.workers.dev/
+The public release is being aligned with the AnimaSipar Cloudflare resources. The verified public URL will be listed here after the resource rename and live smoke test are complete.
 
-The current public site still uses the existing Cloudflare Worker address. The hostname is intentionally retained as a compatibility identifier; it has not been renamed as part of the AnimaSipar brand update.
+## Repository structure
 
-## Project identity
-
-The supplied source package used the name **AnimaSia**, followed by **Animadia** as an intermediate brand. The current product name is **AnimaSipar**. This is a product/brand change, not permission to blindly rename deployed infrastructure. Existing API hostnames, Cloudflare Worker names, D1 identifiers, storage paths, browser storage keys, cookies, and JavaScript globals are retained as compatibility identifiers until a separate migration is tested.
-
-## Repository baseline
-
-This repository contains the current source snapshot from **AnimaSia Sistem v1**, with product-facing labels updated to AnimaSipar and baseline project documentation. The original ZIP and workbook are preserved for provenance.
-
-### Structure
-
-- `website/` — public catalogue, Admin, and Visual Editor static HTML.
-- `api/` — Cloudflare Worker API. The legacy filename is intentionally preserved for continuity.
-- `database/migrations/` — additive D1 migrations (`0006_legacy_v6.sql`, `0007_worker_v1_runtime_tables.sql`).
+- `website/` — public catalogue, Admin, and Visual Editor.
+- `api/` — Cloudflare Worker API source and configuration.
+- `database/migrations/` — ordered, additive D1 migrations.
 - `database/checks/` — D1 pre-check and post-migration verification SQL.
-- `source/` — React reference source from the supplied package.
-- `data/source/` — original master workbook, preserved without modification.
+- `source/` — retained React reference source.
+- `data/source/` — preserved master archive workbook.
 - `data/archive-reconciliation.*` — audit of 587 workbook records against the 548 embedded website records.
-- `legacy/` — original ZIP and original package instructions for provenance.
 - `docs/` — product requirements, decisions, data model, implementation status, and migration plan.
 
 ## Product account types
@@ -47,11 +36,11 @@ Exactly four account types are defined: `consumer` (Penonton), `creator` (Kreato
 Requirements: Node.js 18+ and Python 3.10+ for the audit helper.
 
 ```bash
-node --check api/animasia-api-worker-system-v1.js
+node --check api/animasipar-api-worker-system-v1.js
 python scripts/audit_source.py
 ```
 
-The audit is a source-snapshot check. It does not connect to Cloudflare or prove production D1 compatibility. The v7 migration is an extracted, idempotent copy of the Worker runtime table setup; inspect live D1 and back up before deciding whether to apply it.
+The audit is a source-snapshot check. It does not connect to Cloudflare or prove production D1 compatibility. Database migrations require a backup and a representative test copy before production use.
 
 ## License
 
@@ -70,7 +59,7 @@ Read [AGENTS.md](AGENTS.md) for project-wide implementation rules and [CONTRIBUT
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
-- [Licensing policy (MIT)](docs/LICENSING_POLICY.md)
+- [Licensing policy](docs/LICENSING_POLICY.md)
+- [Deployment identity](docs/LEGACY_IDENTIFIER_MAP.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)
-- [GitHub import guide](UPLOAD_TO_GITHUB.md)
