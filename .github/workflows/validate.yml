@@ -12,10 +12,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: validate-animadia-\${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   validate:
     name: Source and integrity checks
