@@ -150,7 +150,7 @@ async function addSource(db, kind, entityId, sourceUrl, sourceTitle) {
     const entityType = TABLES[kind].entity;
     const latest = await db.prepare("SELECT source_id,source_url,notes FROM sources WHERE entity_type=? AND entity_id=? ORDER BY created_at DESC LIMIT 1").bind(entityType,entityId).first();
     if (latest?.source_id) {
-      const note = [latest.notes || "", latest.source_url ? "URL sumber sebelumnya: " + latest.source_url : "", "URL sumber dikosongkan melalui Admin Animadia."].filter(Boolean).join("\n");
+      const note = [latest.notes || "", latest.source_url ? "URL sumber sebelumnya: " + latest.source_url : "", "URL sumber dikosongkan melalui Admin AnimaSipar."].filter(Boolean).join("\n");
       await db.prepare("UPDATE sources SET source_url=NULL,notes=? WHERE source_id=?").bind(note.slice(0,4000),latest.source_id).run();
     }
     return;
@@ -167,7 +167,7 @@ async function addSource(db, kind, entityId, sourceUrl, sourceTitle) {
   const sourceId = "src_" + crypto.randomUUID().replace(/-/g, "");
   await db.prepare(`INSERT INTO sources
     (source_id,entity_type,entity_id,source_title,source_url,checked_at,verification_status,notes,created_at)
-    VALUES (?,?,?,?,?,NULL,'needs_review','Ditambahkan melalui Admin Animadia.',CURRENT_TIMESTAMP)`)
+    VALUES (?,?,?,?,?,NULL,'needs_review','Ditambahkan melalui Admin AnimaSipar.',CURRENT_TIMESTAMP)`)
     .bind(sourceId, entityType, entityId, String(sourceTitle || "Sumber arsip").slice(0,500), sourceUrl).run();
   return sourceId;
 }
@@ -257,7 +257,7 @@ async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
 
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
-    return json({ ok: true, message: "Admin API terhubung. Versi Animadia - Sistem v1." }, 200, origin);
+    return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
   }
 
   if (url.pathname === "/api/v1/admin/media" && request.method === "POST") {
@@ -391,7 +391,7 @@ async function getSystemStatus(db) {
   const runtimeMissing = V7_TABLES.filter(name => !presentSet.has(name));
   const runtimeStatus = runtimeMissing.length === 0 ? "ready" : (runtimePresent.length === 0 ? "pending" : "partial");
   return {
-    system: "Animadia - Sistem v1",
+    system: "AnimaSipar - Sistem v1",
     api_version: "system-v1.0.0",
     database: "connected",
     migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, tables: present },
@@ -705,7 +705,7 @@ export default {
       }
       return json({error:"Endpoint not found"},404,origin);
     } catch (error) {
-      console.error("Animadia API error",error);
+      console.error("AnimaSipar API error",error);
       return json({error:"Internal server error",detail:String(error?.message||error).slice(0,500)},500,origin);
     }
   }
