@@ -727,14 +727,38 @@ function App() {
       e.preventDefault(); const fields=new FormData(e.currentTarget);
       const providers=['website','instagram','x','facebook','letterboxd','imdb','linkedin'];
       const links=providers.map(provider=>({provider,url:String(fields.get('link_'+provider)||'').trim()})).filter(item=>item.url);
-      const existingLayout=profileView?.profile?.profile_layout||{};
+      const profile=profileView?.profile;
+      if(profile?.is_organization_profile){
+        const payload={
+          display_name:String(fields.get('display_name')||'').trim(),
+          organization_type:String(fields.get('organization_type')||'').trim(),
+          foundation_year:String(fields.get('foundation_year')||'').trim(),
+          address:String(fields.get('address')||'').trim(),
+          biography:String(fields.get('biography')||'').trim(),
+          location:String(fields.get('location')||'').trim(),
+          website:String(fields.get('website')||'').trim(),
+          links
+        };
+        try{
+          await authRequest('/api/v1/organizations/'+encodeURIComponent(profile.organization_id)+'/profile',{method:'PATCH',body:JSON.stringify(payload)});
+          setProfileEditMode(false);
+          await openProfile(profile.username);
+          setProfileNotice('Profil organisasi berhasil diperbarui.');
+        }catch(error){setProfileNotice(error.message);}
+        return;
+      }
+      const existingLayout=profile?.profile_layout||{};
       const customSections=[...(Array.isArray(existingLayout.customSections)?existingLayout.customSections:[])];
       const customTitle=String(fields.get('custom_title')||'').trim(),customBody=String(fields.get('custom_body')||'').trim();
       if(customTitle&&customBody)customSections.push({id:'section-'+Date.now().toString(36),title:customTitle,body:customBody,visible:true});
       const profile_layout={sections:{about:fields.get('show_about')==='on',links:fields.get('show_links')==='on',posts:fields.get('show_posts')==='on'},customSections};
       const payload={display_name:fields.get('display_name'),biography:fields.get('biography'),location:fields.get('location'),website:fields.get('website'),avatar_url:fields.get('avatar_url'),cover_url:fields.get('cover_url'),links,profile_layout};
-      try { const data=await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)}); setProfileNotice('Perubahan profil berhasil disimpan.'); await openProfile(authUser.username); setProfileEditMode(false); }
-      catch(error) { setProfileNotice(error.message); }
+      try{
+        await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)});
+        setProfileEditMode(false);
+        await openProfile(profile.username);
+        setProfileNotice('Perubahan profil berhasil disimpan.');
+      }catch(error){setProfileNotice(error.message);}
     };
     const removeCustomProfileSection = async sectionId => {
       const layout=profileView?.profile?.profile_layout||{};
@@ -746,7 +770,7 @@ function App() {
       e.preventDefault(); const fields=new FormData(e.currentTarget);
       const url=String(fields.get('media_url')||'').trim();
       const media=url?[{url,alt:String(fields.get('media_alt')||'').trim()}]:[];
-      try { await authRequest('/api/v1/profile/posts',{method:'POST',body:JSON.stringify({body:fields.get('body'),media})}); await openProfile(authUser.username); }
+      try { const profile=profileView?.profile; await authRequest('/api/v1/profile/posts',{method:'POST',body:JSON.stringify({body:fields.get('body'),media,...(profile?.is_organization_profile?{organization_id:profile.organization_id}:{})})}); await openProfile(profile?.username||authUser.username); }
       catch(error) { setProfileNotice(error.message); }
     };
     const submitForm = async e => {
@@ -779,7 +803,7 @@ function App() {
         React.createElement("button", { className: "action", onClick: () => go('home') }, "Kembali"));
       const profile = profileView?.profile;
       if (!profile) return React.createElement("div", { className: "empty-state" }, "Profil belum tersedia.");
-      const own = !!authUser && authUser.username === profile.username;
+      const own = !!authUser && (profile.is_organization_profile ? !!profile.can_manage : authUser.username === profile.username);
       const layout = profile.profile_layout || {};
       const sections = layout.sections || {};
       const customSections = Array.isArray(layout.customSections) ? layout.customSections : [];
@@ -807,23 +831,26 @@ function App() {
             React.createElement("h2", null, "Edit Profile"),
             React.createElement("div", { className: "profile-edit-grid" },
               React.createElement("label", null, "Nama tampilan", React.createElement("input", { className: "field", name: "display_name", defaultValue: profile.display_name || '' })),
+              profile.is_organization_profile && React.createElement("label", null, "Jenis organisasi", React.createElement("input", { className: "field", name: "organization_type", defaultValue: profile.organization_type || '' })),
+              profile.is_organization_profile && React.createElement("label", null, "Tahun berdiri", React.createElement("input", { className: "field", name: "foundation_year", inputMode: "numeric", maxLength: 4, defaultValue: profile.foundation_year || '' })),
+              profile.is_organization_profile && React.createElement("label", null, "Alamat", React.createElement("input", { className: "field", name: "address", defaultValue: profile.address || '' })),
               React.createElement("label", null, "Lokasi", React.createElement("input", { className: "field", name: "location", defaultValue: profile.location || '' })),
               React.createElement("label", null, "Website", React.createElement("input", { className: "field", name: "website", type: "url", defaultValue: profile.website || '' })),
-              React.createElement("label", null, "URL Foto Profil", React.createElement("input", { className: "field", name: "avatar_url", type: "url", defaultValue: profile.avatar_url || '' })),
-              React.createElement("label", null, "URL Cover", React.createElement("input", { className: "field", name: "cover_url", type: "url", defaultValue: profile.cover_url || '' }))),
+              !profile.is_organization_profile && React.createElement("label", null, "URL Foto Profil", React.createElement("input", { className: "field", name: "avatar_url", type: "url", defaultValue: profile.avatar_url || '' })),
+              !profile.is_organization_profile && React.createElement("label", null, "URL Cover", React.createElement("input", { className: "field", name: "cover_url", type: "url", defaultValue: profile.cover_url || '' }))),
             React.createElement("label", null, "Bio / Deskripsi", React.createElement("textarea", { className: "field", name: "biography", rows: 4, defaultValue: profile.biography || '' })),
             React.createElement("h3", null, "Tautan sosial"),
             React.createElement("div", { className: "profile-edit-grid" },
               providers.map(provider => React.createElement("label", { key: provider }, provider === 'x' ? "X" : provider[0].toUpperCase() + provider.slice(1),
                 React.createElement("input", { className: "field", type: "url", name: "link_" + provider, defaultValue: links.find(link => link.provider === provider)?.url || (provider === 'website' ? profile.website || '' : '') })))),
-            React.createElement("h3", null, "Bagian profil"),
-            React.createElement("div", { className: "profile-section-toggles" },
+            !profile.is_organization_profile && React.createElement("h3", null, "Bagian profil"),
+            !profile.is_organization_profile && React.createElement("div", { className: "profile-section-toggles" },
               React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_about", defaultChecked: sections.about !== false }), " Tentang"),
               React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_links", defaultChecked: sections.links !== false }), " Tautan"),
               React.createElement("label", null, React.createElement("input", { type: "checkbox", name: "show_posts", defaultChecked: sections.posts !== false }), " Postingan")),
-            React.createElement("h3", null, "Tambahkan bagian bebas"),
-            React.createElement("input", { className: "field", name: "custom_title", placeholder: "Judul bagian, misalnya Portofolio / Penghargaan" }),
-            React.createElement("textarea", { className: "field", name: "custom_body", rows: 3, placeholder: "Isi bagian baru…" }),
+            !profile.is_organization_profile && React.createElement("h3", null, "Tambahkan bagian bebas"),
+            !profile.is_organization_profile && React.createElement("input", { className: "field", name: "custom_title", placeholder: "Judul bagian, misalnya Portofolio / Penghargaan" }),
+            !profile.is_organization_profile && React.createElement("textarea", { className: "field", name: "custom_body", rows: 3, placeholder: "Isi bagian baru…" }),
             React.createElement("button", { className: "action" }, "Simpan perubahan"),
             profileNotice && React.createElement("p", { className: "auth-message info" }, profileNotice)),
           sections.about !== false && React.createElement("section", { className: "profile-bio" },
@@ -835,7 +862,7 @@ function App() {
             links.length
               ? links.map(link => React.createElement("a", { key: link.provider, href: link.url, target: "_blank", rel: "noreferrer" }, link.provider === 'x' ? "X" : link.provider[0].toUpperCase() + link.provider.slice(1) + " ↗"))
               : React.createElement("p", { className: "muted" }, "Belum ada tautan sosial.")),
-          customSections.filter(section => section.visible !== false).map(section => React.createElement("section", { className: "profile-custom-section", key: section.id },
+          !profile.is_organization_profile && customSections.filter(section => section.visible !== false).map(section => React.createElement("section", { className: "profile-custom-section", key: section.id },
             React.createElement("h2", null, section.title),
             React.createElement("p", null, section.body),
             own && React.createElement("button", { className: "tinybtn", onClick: () => removeCustomProfileSection(section.id) }, "Hapus bagian"))),
