@@ -4,8 +4,8 @@ This file preserves product decisions that must not disappear during code mainte
 
 ## Confirmed decisions
 
-### D-001 — Product name
-The current product name is **AnimaSipar**. It supersedes the former product name **AnimaSia** and the intermediate brand **Animadia**. Use AnimaSipar in all new visible titles, labels, website copy, Admin/Editor interfaces, documentation headings, and API system identity. Keep historical names only when describing former source packages or provenance. Preserve infrastructure and compatibility identifiers until a separate migration has been designed and verified.
+### D-001 — Product identity
+The sole public product name is **AnimaSipar**. All public titles, labels, page copy, Admin/Editor surfaces, API identity, repository namespace, Cloudflare resources, and release documentation must use AnimaSipar. Do not publish alternate product names or branding history.
 
 ### D-002 — Preserve the existing UI
 Do not rebuild or redesign the website from zero during maintenance. Preserve approved layouts, navigation, components, and revisions. Make focused fixes and additions. A redesign requires a separate explicit decision.
@@ -39,6 +39,10 @@ Never commit `ADMIN_API_KEY`, passwords, password hashes, session tokens, cookie
 ### D-010 — Preserve user revisions
 Before changing a feature, check this log, product specification, and implementation status. A requested revision that is not represented in available files must be recorded as unresolved instead of guessed.
 
-## Compatibility note
+## Resource migration policy
 
-The supplied v1 source still contains legacy `ANIMASIA_*` JavaScript globals, `animasia.*` browser storage keys, the old Worker hostnames, media object prefixes, and database references. These are intentionally retained to avoid losing browser state or breaking existing deployments. Rename them only through an explicit compatibility migration.
+- Change existing resource names in place wherever the provider supports it.
+- When a resource cannot be renamed, create a replacement only after a verified export/backup, import plan, and rollback procedure are prepared.
+- Preserve existing D1 records, user accounts, media, and local browser data.
+- Update API origins, CORS, deployment settings, and release URLs as one coordinated cutover.
+- Do not publish the new URL or mark a resource rename complete until a live smoke test succeeds.
