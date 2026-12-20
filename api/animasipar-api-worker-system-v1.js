@@ -808,7 +808,25 @@ async function getSystemStatus(db) {
   const presentSet = new Set((rows.results || []).map(x => x.name));
   const present = V6_TABLES.filter(name => presentSet.has(name));
   const missing = V6_TABLES.filter(name => !presentSet.has(name));
-  const status = missing.length === 0 ? "ready" : (present.length === 0 ? "pending" : "partial");
+  // A table name alone is not enough: the live D1 database contains older
+  // same-name versions of several v6 tables. Check the columns used by v6.
+  const v6RequiredColumns = {
+    film_view_events: ["view_id","film_id","visitor_key_hash","viewed_at","dedupe_bucket","referrer_group"],
+    film_popularity_windows: ["popularity_id","film_id","window_start","window_end","view_count","unique_viewers","computed_at"],
+    search_query_events: ["search_event_id","normalized_query","visitor_key_hash","searched_at","result_count","is_suggestion_click"],
+    comment_reactions: ["reaction_id","comment_id","user_id","reaction_type","created_at","updated_at"],
+    film_media_assignments: ["assignment_id","film_id","asset_id","media_role","placement_slot","is_primary","is_active","display_order","rights_status","created_by_user_id","created_at","updated_at","archived_at"],
+    film_video_embeds: ["video_id","film_id","provider","video_role","source_url","embed_url","external_video_id","thumbnail_url","title","description","language","duration_seconds","rights_status","is_primary","is_active","display_order","source_id","verification_status","created_by_user_id","created_at","updated_at","archived_at"]
+  };
+  const missingColumns = [];
+  for (const [table, required] of Object.entries(v6RequiredColumns)) {
+    if (!presentSet.has(table)) continue;
+    const info = (await db.prepare("PRAGMA table_info("+table+")").all()).results || [];
+    const columns = new Set(info.map(row => row.name));
+    for (const column of required) if (!columns.has(column)) missingColumns.push(table+"."+column);
+  }
+  const status = missing.length === 0 && missingColumns.length === 0
+    ? "ready" : (present.length === 0 ? "pending" : "partial");
   const runtimePresent = V7_TABLES.filter(name => presentSet.has(name));
   const runtimeMissing = V7_TABLES.filter(name => !presentSet.has(name));
   const runtimeStatus = runtimeMissing.length === 0 ? "ready" : (runtimePresent.length === 0 ? "pending" : "partial");
@@ -830,7 +848,7 @@ async function getSystemStatus(db) {
     system: "AnimaSipar - Sistem v1",
     api_version: "system-v1.0.0",
     database: "connected",
-    migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, tables: present },
+    migration_v6: { status, present: present.length, required: V6_TABLES.length, missing, missing_columns: missingColumns, tables: present },
     v7_runtime: { status: runtimeStatus, present: runtimePresent.length, required: V7_TABLES.length, missing: runtimeMissing, tables: runtimePresent },
     migration_v10: { status: documentationStatus, present: documentationPresent, required: documentationRequired, missing: documentationMissing }
   };
