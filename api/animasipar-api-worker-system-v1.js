@@ -1021,8 +1021,8 @@ async function handleV8(request,env,db,url,origin) {
     const passwordHash=await argon2id({password,salt:v8Random(),parallelism:1,iterations:3,memorySize:19456,hashLength:32,outputType:"encoded"});
     const accountId="usr_"+crypto.randomUUID().replace(/-/g,"");
     const verification=archive?"pending":"unverified";
-    // Match v8 account IDs to the existing app_users primary key so legacy
-    // v8_organization_memberships and v8_content_edit_permissions remain the shared ACL layer.
+    // Keep the legacy app_users identifier aligned with this account ID.
+    // New account ACL relations use dedicated additive v8 tables.
     await db.batch([
       db.prepare("INSERT INTO app_users(user_id,display_name,account_type) VALUES(?,?,?)").bind(accountId,nickname||fullName,role),
       db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification),
