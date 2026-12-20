@@ -55,6 +55,37 @@ def check_inline_scripts(path: Path):
     return checked
 
 
+# Public repository identity audit: block obsolete brand strings in paths and text files.
+# The blocked markers are assembled from character codes so they are not repeated in this file.
+blocked_markers = [
+    "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
+    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
+    "".join(chr(n) for n in [65, 78, 73, 77, 65, 83, 73, 65]),
+    "".join(chr(n) for n in [97, 110, 105, 109, 97, 115, 105, 97]),
+]
+text_suffixes = {
+    ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
+    ".sql", ".py", ".yml", ".yaml", ".csv", ".toml", ".ini", ".sh", ".ps1", ".xml"
+}
+identity_findings = []
+for candidate in ROOT.rglob("*"):
+    if not candidate.is_file() or ".git" in candidate.parts:
+        continue
+    relative = candidate.relative_to(ROOT).as_posix()
+    if any(marker.casefold() in relative.casefold() for marker in blocked_markers):
+        identity_findings.append(relative)
+        continue
+    if candidate.suffix.lower() in text_suffixes:
+        try:
+            candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
+        except OSError as error:
+            raise SystemExit(f"FAIL: cannot inspect {relative}: {error}")
+        if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
+            identity_findings.append(relative)
+if identity_findings:
+    raise SystemExit("FAIL: obsolete brand strings remain in repository files: " + ", ".join(identity_findings))
+print("PASS: repository paths and text files use only the AnimaSipar identity")
+
 # Verify the embedded public catalogue without modifying it.
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
 m = re.search(r"window\.ANIMASIA_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
