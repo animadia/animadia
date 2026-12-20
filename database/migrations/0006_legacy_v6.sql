@@ -1,4 +1,4 @@
--- AnimaSia D1 expansion v6
+-- AnimaSipar D1 expansion v6
 -- Additive migration only. No DROP, DELETE, or destructive rewrite.
 -- Assumes the existing v1 core tables: films, people, organizations,
 -- film_credits, film_organizations, media_assets, festival_events,
