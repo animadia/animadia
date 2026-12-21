@@ -44,7 +44,7 @@
 | Klaim identitas arsip dan badge verifikasi | Sudah di-deploy; menunggu uji end-to-end | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
 | Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Sudah di-deploy; sebagian; unggah avatar/cover menunggu R2 | Tabel profil dan postingan tersedia di D1. Fitur profil sudah di-deploy dan perlu diuji; unggah avatar/cover masih menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia di D1; kode sudah di main, integrasi seluruh aksi/publikasi masih perlu diuji. |
-| Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di main; perlu pengujian otorisasi dengan akun nyata setelah deploy. |
+| Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di-deploy; perlu pengujian otorisasi dengan akun nyata. |
 | Komentar pengunjung dan balasan | Sudah di-deploy; menunggu uji end-to-end | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
 | Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Sudah di-deploy; menunggu uji end-to-end | Satu reaksi aktif per aktor/komentar, tersimpan di D1; menekan reaksi yang sama membatalkannya. |
 | Kontribusi/koreksi data, profil, dan informasi/jadwal festival dengan antrean review | Sudah di-deploy; menunggu uji end-to-end | Hasil yang belum disetujui tidak boleh ditampilkan sebagai data resmi. |
