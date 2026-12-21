@@ -1,12 +1,12 @@
 # AnimaSipar - Status Implementasi Fitur
 
 **Pembaruan:** 21 Desember 2026  
-**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Skema D1 produksi untuk migrasi v6 sampai v10 sudah diterapkan dan diverifikasi pada 21 Desember 2026. PR #10 sudah digabung ke main. Fitur baru tetap menunggu deployment Worker/website dan uji end-to-end produksi sebelum dinyatakan aktif.
+**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Skema D1 produksi untuk migrasi v6 sampai v10 sudah diterapkan dan diverifikasi pada 21 Desember 2026. PR #10 sudah digabung ke main. Website Worker dan API Worker berhasil di-deploy ke Cloudflare pada 21 Desember 2026 melalui GitHub Actions run #50705114718. Fitur baru tetap menunggu uji end-to-end produksi sebelum dinyatakan aktif.
 
 ## Arti status
 
 - **Sudah ada di main:** kode tersedia pada branch produksi saat ini; tetap perlu uji regresi setelah perubahan.
-- **Sudah di main; menunggu deploy:** kode sudah digabung dan CI lulus, tetapi belum dianggap aktif sebelum deployment dan uji end-to-end produksi.
+- **Sudah di-deploy; menunggu uji end-to-end:** kode sudah digabung dan Worker sudah ter-deploy, tetapi fitur belum dianggap aktif sebelum alur nyata diuji di produksi.
 - **Sebagian:** skema atau sebagian alur tersedia, tetapi UI, API, izin, atau pengujian end-to-end belum lengkap.
 - **Terblokir:** membutuhkan konfigurasi atau keputusan eksternal sebelum dapat aktif.
 - **Belum dikerjakan:** belum ada implementasi yang dapat diverifikasi.
@@ -31,23 +31,23 @@
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
 | Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Sudah di main; skema D1 siap, menunggu deploy | Tab Admin Video Film dan API multi-video sudah ada di main; migrasi v6/v10 sudah diterapkan di D1. Menunggu deployment dan uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian; kode sudah di main dan skema D1 siap, menunggu deploy | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di main; menunggu deployment. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian; kode sudah di-deploy dan skema D1 siap, menunggu uji end-to-end | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di main; menunggu deployment. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
 | Sumber, kredit, izin, dan status publikasi dokumentasi | Skema D1 siap; kode sudah di main, menunggu deploy | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui setelah Worker dari main dideploy. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
 
 | Kebutuhan | Status | Catatan |
 |---|---|---|
-| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel v8 sudah diterapkan di D1 produksi. Alur belum aktif di website sampai deployment dan uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
-| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di main; uji keamanan dan login nyata masih diperlukan setelah deploy. Jangan gunakan localStorage sebagai sumber identitas/password. |
+| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel v8 sudah diterapkan di D1 produksi. Alur belum dinyatakan aktif sampai uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
+| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di-deploy; uji keamanan dan login nyata masih diperlukan. Jangan gunakan localStorage sebagai sumber identitas/password. |
 | Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel perangkat tepercaya sudah tersedia di D1; kode switch account sudah di main dan perlu diuji setelah deploy. Password tidak ditampilkan ke Admin. |
-| Klaim identitas arsip dan badge verifikasi | Sudah di main; menunggu deploy | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
+| Klaim identitas arsip dan badge verifikasi | Sudah di-deploy; menunggu uji end-to-end | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
 | Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel profil dan postingan tersedia di D1. Kode profil sudah di main dan perlu diuji setelah deploy; avatar/cover upload menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia di D1; kode sudah di main, integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di main; perlu pengujian otorisasi dengan akun nyata setelah deploy. |
-| Komentar pengunjung dan balasan | Sudah di main; menunggu deploy | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
-| Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Sudah di main; menunggu deploy | Satu reaksi aktif per aktor/komentar, tersimpan di D1; menekan reaksi yang sama membatalkannya. |
-| Kontribusi/koreksi data, profil, dan informasi/jadwal festival dengan antrean review | Sudah di main; menunggu deploy | Hasil yang belum disetujui tidak boleh ditampilkan sebagai data resmi. |
+| Komentar pengunjung dan balasan | Sudah di-deploy; menunggu uji end-to-end | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
+| Like/dislike komentar, satu reaksi aktif per akun/pengunjung per komentar | Sudah di-deploy; menunggu uji end-to-end | Satu reaksi aktif per aktor/komentar, tersimpan di D1; menekan reaksi yang sama membatalkannya. |
+| Kontribusi/koreksi data, profil, dan informasi/jadwal festival dengan antrean review | Sudah di-deploy; menunggu uji end-to-end | Hasil yang belum disetujui tidak boleh ditampilkan sebagai data resmi. |
 
 ## 4. Rating, popularitas, dan pencarian
 
@@ -65,7 +65,7 @@
 | Kebutuhan | Status | Catatan |
 |---|---|---|
 | Date-picker untuk semua input tanggal yang relevan | Sebagian | Kalender sudah digunakan pada formulir publik dan Admin; audit semua field tanggal tetap diperlukan. |
-| Overlay kalender tidak menambah tinggi halaman | Sudah di main; menunggu deploy | Perbaikan memakai portal/fixed overlay, mengukur visual viewport, membatasi tinggi, dan membuka ke atas/bawah sesuai ruang. Sudah mencakup kalender umum, formulir publik, dan Admin. |
+| Overlay kalender tidak menambah tinggi halaman | Sudah di-deploy; menunggu uji end-to-end | Perbaikan memakai portal/fixed overlay, mengukur visual viewport, membatasi tinggi, dan membuka ke atas/bawah sesuai ruang. Sudah ter-deploy dan mencakup kalender umum, formulir publik, dan Admin. |
 | Tanggal/jam, zona waktu, periode publikasi, dan jadwal acara | Sebagian | Picker tanggal ada; kontrol waktu/zona waktu dan penyimpanan timestamp harus diverifikasi untuk setiap fitur. |
 
 ## 6. Admin dan Visual Editor
@@ -91,11 +91,11 @@
 
 ## Urutan pengerjaan berikutnya
 
-1. Tambahkan GitHub Actions secret CLOUDFLARE_API_TOKEN, lalu jalankan workflow Deploy AnimaSipar to Cloudflare dengan target both. Workflow ini memakai GitHub Actions biasa, tidak memakai layanan otomasi berbayar. Setelah deployment, periksa endpoint /api/v1/system/status dan jalankan uji end-to-end.
-2. Aktifkan R2 dan siapkan bucket serta binding `MEDIA` setelah persetujuan pemilik akun/billing; lalu uji upload, delivery, dan jadwal pengarsipan.
-3. Uji pengelolaan multi-video dan dokumentasi dari Admin sampai halaman detail publik setelah deploy.
-4. Uji like/dislike komentar dengan satu reaksi aktif per akun per komentar.
-5. Lengkapi alur snapshot rating eksternal yang diizinkan, serta verifikasi riwayat Terakhir Dilihat dan metadata media di semua slot.
+1. Jalankan smoke test endpoint `/api/v1/system/status`, lalu uji login empat tipe akun, sesi/cookie, pergantian akun, dan kontrol akses. Deployment Website Worker dan API Worker sudah berhasil pada run #50705114718.
+2. Audit alur Admin/API multi-video dan dokumentasi sampai tampil di halaman detail publik. Jangan mengaktifkan R2 atau layanan yang berpotensi menimbulkan biaya; upload lokal dan arsip biner tetap ditahan.
+3. Uji komentar, balasan, like/dislike, antrean moderasi, serta kontribusi dan koreksi data.
+4. Periksa konsistensi metadata media, lisensi, kredit, dan status publikasi pada seluruh slot.
+5. Verifikasi riwayat Terakhir Dilihat dan snapshot rating eksternal manual. Otomatisasi rating tetap tidak aktif tanpa sumber resmi yang mengizinkan.
 
 ## Aturan perubahan
 
