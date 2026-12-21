@@ -239,7 +239,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
       } else if (group === 'community') {
         const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
         else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
       }
