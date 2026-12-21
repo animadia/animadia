@@ -469,7 +469,15 @@ async function handleAdmin(request, env, db, url, origin) {
   }
 
   if (url.pathname === "/api/v1/admin/media" && request.method === "GET") {
-    const rows=await db.prepare("SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.storage_key,m.public_url,m.source_url,m.alt_text,m.mime_type,m.file_size_bytes,m.license_status,m.approval_status,m.created_at,m.updated_at,(SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url FROM media_assets m WHERE m.archived_at IS NULL ORDER BY m.created_at DESC LIMIT 500").all();
+    const rows=await db.prepare(`SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.storage_key,m.public_url,m.source_url,m.alt_text,m.mime_type,m.file_size_bytes,m.license_status,m.approval_status,m.created_at,m.updated_at,
+      CASE
+        WHEN m.entity_type='film' THEN (SELECT f.title FROM films f WHERE f.film_id=m.entity_id LIMIT 1)
+        WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
+        WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
+        ELSE NULL
+      END AS entity_name,
+      (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+      FROM media_assets m WHERE m.archived_at IS NULL ORDER BY m.created_at DESC LIMIT 500`).all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
   if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
@@ -480,6 +488,12 @@ async function handleAdmin(request, env, db, url, origin) {
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status persetujuan media tidak valid."},400,origin);
     if(!["unverified","permission_granted","licensed","public_domain","rejected"].includes(license)) return json({error:"Status lisensi media tidak valid."},400,origin);
     if(approval==="approved"&&!["permission_granted","licensed","public_domain"].includes(license)) return json({error:"Media hanya dapat disetujui untuk arsip jika hak penggunaannya jelas."},400,origin);
+    if(approval==="approved"){
+      const asset=await db.prepare("SELECT public_url,source_url FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
+      if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
+      const imageProblem=imageReferenceUrlProblem(asset.public_url||asset.source_url);
+      if(imageProblem) return json({error:imageProblem},409,origin);
+    }
     const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
     return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
