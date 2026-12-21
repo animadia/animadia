@@ -316,6 +316,11 @@ async function saveArchiveFilmMetadata(db, filmId, body) {
     const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND organization_group='studio' AND archived_at IS NULL LIMIT 1").bind(organizationId).first();
     if(!organization) throw new Error("Profil studio yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
   }
+  const studioSlug=values[keys.indexOf("studio_profile_slug")];
+  if(studioSlug&&!organizationId){
+    const studioName=String(body.legacy_studio_text||"").trim();
+    if(!studioName||v8Slug(studioName)!==studioSlug) throw new Error("Profil studio arsip tidak cocok dengan nama studio pada film.");
+  }
   await db.prepare(`INSERT INTO film_archive_metadata
     (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,creator_profile_username,creator_person_id,studio_organization_id,studio_profile_slug,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
@@ -1047,7 +1052,8 @@ async function handleAdmin(request, env, db, url, origin) {
       await db.prepare(`UPDATE ${cfg.table} SET ${sets} WHERE ${cfg.id}=?`).bind(...fields.map(f => data[f]), id).run();
     }
     await saveMetadata(db, kind, id, body);
-    if (!fields.length && !Object.prototype.hasOwnProperty.call(body,cfg.assetUrl) && !Object.prototype.hasOwnProperty.call(body,"source_url") && !V7_KEYS.some(k => k in body)) {
+    const archiveMetadataChanged=kind==="films"&&["studio_social_handle","creator_social_handle","poster_reference_notes","trailer_reference_notes","creator_profile_username","creator_person_id","studio_organization_id","studio_profile_slug"].some(k=>Object.prototype.hasOwnProperty.call(body,k));
+    if (!fields.length && !archiveMetadataChanged && !Object.prototype.hasOwnProperty.call(body,cfg.assetUrl) && !Object.prototype.hasOwnProperty.call(body,"source_url") && !V7_KEYS.some(k => k in body)) {
       return json({ error: "Tidak ada field yang diperbarui." }, 400, origin);
     }
     return json({ ok: true, changes: 1 }, 200, origin);
@@ -1200,8 +1206,14 @@ async function ensureV7(db) {
 async function attachV7FilmBanners(db, rows) {
   if(!Array.isArray(rows)||!rows.length) return rows||[];
   await ensureV7(db);
-  const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner'").all();
-  const byKey=new Map((result.results||[]).map(item=>[item.film_key,item.url]));
+  const keyed=[...new Set(rows.map(row=>titleKey(row.title)).filter(Boolean))];
+  if(!keyed.length)return rows;
+  const byKey=new Map();
+  for(let offset=0;offset<keyed.length;offset+=400){
+    const chunk=keyed.slice(offset,offset+400),placeholders=chunk.map(()=>"?").join(",");
+    const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner' AND film_key IN ("+placeholders+")").bind(...chunk).all();
+    for(const item of result.results||[])byKey.set(item.film_key,item.url);
+  }
   return rows.map(row=>({...row,banner_url:byKey.get(titleKey(row.title))||null}));
 }
 async function visitorHash(env, vid) {
