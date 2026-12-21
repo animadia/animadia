@@ -339,6 +339,12 @@ legacy_docs_end = worker_text.find('if (url.pathname === "/api/v1/popular")', le
 legacy_docs_route = worker_text[legacy_docs_start:legacy_docs_end] if legacy_docs_start >= 0 and legacy_docs_end > legacy_docs_start else ""
 if "verification_status='verified'" not in legacy_docs_route or "rights_status IN ('permission_granted','licensed','public_domain')" not in legacy_docs_route:
     raise SystemExit("FAIL: legacy public documentation endpoint must enforce verification and rights approval")
+
+legacy_video_start = worker_text.find("const videoMatch = url.pathname.match")
+legacy_video_end = worker_text.find("const extRatingMatch", legacy_video_start)
+legacy_video_route = worker_text[legacy_video_start:legacy_video_end] if legacy_video_start >= 0 and legacy_video_end > legacy_video_start else ""
+if "verification_status='verified'" not in legacy_video_route or "rights_status IN ('permission_granted','licensed','public_domain')" not in legacy_video_route:
+    raise SystemExit("FAIL: legacy public video endpoint must enforce verification and approved usage rights")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
 if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
