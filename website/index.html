@@ -65,6 +65,7 @@ body{overflow-x:hidden}
 .search{position:relative}.suggest{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:6px;z-index:40;display:flex;flex-direction:column;min-width:220px}.suggest button{background:none;border:0;color:var(--ink);text-align:left;padding:8px 10px;border-radius:10px}.suggest button:hover{background:var(--soft)}
 
 /* Account, profile and calendar interface additions */
+.password-field-wrap{position:relative;width:100%}.password-field-wrap .field{padding-right:49px}.password-visibility{position:absolute;right:7px;top:50%;transform:translateY(-50%);width:35px;height:35px;display:grid;place-items:center;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);cursor:pointer}.password-visibility:hover{background:var(--panel2);color:var(--ink)}.password-visibility:focus-visible{outline:2px solid var(--red);outline-offset:2px}
 .auth-mark{display:inline-flex;align-items:center;gap:7px;padding:6px 10px;border-radius:20px;background:var(--soft);color:var(--red);font-size:10px;font-weight:900;letter-spacing:.5px}
 .auth-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0 8px}
 .auth-actions .action{width:100%;justify-content:center}
@@ -401,6 +402,7 @@ function App() {
     const [authUser, setAuthUser] = useState(null), [authCsrf, setAuthCsrf] = useState('');
     const [authMode, setAuthMode] = useState('signup'), [authMessage, setAuthMessage] = useState(null);
     const [authNameMatch, setAuthNameMatch] = useState(false), [authBusy, setAuthBusy] = useState(false);
+    const [showAuthPassword, setShowAuthPassword] = useState(false);
     const [profileView, setProfileView] = useState(null), [profileEditMode, setProfileEditMode] = useState(false), [profileNotice, setProfileNotice] = useState('');
     const [accountAddMode, setAccountAddMode] = useState(false);
     const [accountAccess, setAccountAccess] = useState(null), [accessNotice, setAccessNotice] = useState(''), [accessBusy, setAccessBusy] = useState(false);
@@ -722,7 +724,7 @@ function App() {
       const signup = authMode === 'signup';
       const password = String(fields.get('password') || '');
       const identifier = String(fields.get('identifier') || '').trim();
-      setAuthBusy(true); setAuthMessage(null);
+      setAuthBusy(true); setAuthMessage(null); setShowAuthPassword(false);
       try {
         let payload;
         if (signup) {
@@ -1629,9 +1631,9 @@ function App() {
                         React.createElement("button", { className: "action secondary-action", onClick: () => setModal('festival-schedule') }, "Usulkan jadwal"),
                         React.createElement("button", { className: "action secondary-action", onClick: () => setModal('festival-update') }, "Kirim pembaruan informasi"))))),
         
-modal === 'account' && React.createElement("div", { className: "overlay", onClick: () => { setModal(''); setAccountAddMode(false); } },
+modal === 'account' && React.createElement("div", { className: "overlay", onClick: () => { setShowAuthPassword(false); setModal(''); setAccountAddMode(false); } },
             React.createElement("form", { className: "profile-modal auth-modal", onClick: e => e.stopPropagation(), onSubmit: submitAuthForm },
-                React.createElement("button", { type: "button", className: "close", onClick: () => { setModal(''); setAccountAddMode(false); } }, "\u00D7"),
+                React.createElement("button", { type: "button", className: "close", onClick: () => { setShowAuthPassword(false); setModal(''); setAccountAddMode(false); } }, "\u00D7"),
                 React.createElement("div", { className: "auth-mark" }, authMode === 'signup' ? "Buat akun" : accountAddMode ? "Tambahkan akun" : "Login"),
                 React.createElement("h2", null, authMode === 'signup' ? "Bergabung dengan AnimaSipar" : "Masuk ke akun"),
                 React.createElement("p", { className: "muted" }, authMode === 'signup' ? "Pilih jenis akun dan gunakan identitas yang dapat diverifikasi." : "Gunakan nama lengkap atau username untuk masuk."),
@@ -1652,11 +1654,17 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     React.createElement(React.Fragment, null,
                         React.createElement("label", { className: "fieldlabel" }, "Nama Lengkap / username"),
                         React.createElement("input", { className: "field", name: "identifier", required: true, autoComplete: "username", placeholder: "Nama lengkap atau @username" })),
-                React.createElement("label", { className: "fieldlabel" }, "Password"),
-                React.createElement("input", { className: "field", name: "password", type: "password", required: true, minLength: authMode === 'signup' ? 10 : undefined, maxLength: 128, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
+                React.createElement("label", { className: "fieldlabel", htmlFor: "auth-password" }, "Password"),
+                React.createElement("div", { className: "password-field-wrap" },
+                    React.createElement("input", { id: "auth-password", className: "field password-field-input", name: "password", type: showAuthPassword ? "text" : "password", required: true, minLength: authMode === 'signup' ? 10 : undefined, maxLength: 128, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
+                    React.createElement("button", { type: "button", className: "password-visibility", "aria-label": showAuthPassword ? "Sembunyikan password" : "Tampilkan password", "aria-pressed": showAuthPassword, title: showAuthPassword ? "Sembunyikan password" : "Tampilkan password", onMouseDown: e => e.preventDefault(), onClick: () => setShowAuthPassword(value => !value) },
+                        React.createElement("svg", { viewBox: "0 0 24 24", width: "19", height: "19", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
+                            React.createElement("path", { d: "M2.2 12s3.5-7 9.8-7 9.8 7 9.8 7-3.5 7-9.8 7-9.8-7-9.8-7Z" }),
+                            React.createElement("circle", { cx: "12", cy: "12", r: "3.1" }),
+                            !showAuthPassword && React.createElement("path", { d: "M3 3l18 18" }))))),
                 React.createElement("div", { className: "auth-actions" },
-                    React.createElement("button", { type: authMode === 'signup' ? "submit" : "button", className: "action secondary-action", onClick: () => { if(authMode === 'login'){setAuthMode('signup');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, "Buat Akun"),
-                    React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, authBusy ? "Memproses..." : "Login")),
+                    React.createElement("button", { type: authMode === 'signup' ? "submit" : "button", className: "action secondary-action", onClick: () => { if(authMode === 'login'){setAuthMode('signup');setAuthMessage(null);setAuthNameMatch(false);setShowAuthPassword(false);} }, disabled: authBusy }, "Buat Akun"),
+                    React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);setShowAuthPassword(false);} }, disabled: authBusy }, authBusy ? "Memproses..." : "Login")),
                 authMessage && React.createElement("div", { className: "auth-message " + (authMessage.type || "info") },
                     authMessage.text,
                     authMessage.type === "verified" && React.createElement("button", { type: "button", onClick: () => { setAuthMode('login'); setAuthMessage(null); } }, "Login")),
