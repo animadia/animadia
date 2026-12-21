@@ -214,6 +214,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       const mapped = {
         creator: clean(row.legacy_creator_text),
         creatorProfileUsername: clean(row.creator_profile_username),
+        creatorPersonId: clean(row.creator_person_id),
         studio: clean(row.legacy_studio_text),
         studioOrganizationId: clean(row.studio_organization_id),
         studioProfileSlug: clean(row.studio_profile_slug),
@@ -236,6 +237,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         for (const [key, value] of Object.entries(mapped)) if (value && value !== '—') existing[key] = value;
         existing.bannerUrl = mapped.bannerUrl || '';
         existing.creatorProfileUsername = mapped.creatorProfileUsername || '';
+        existing.creatorPersonId = mapped.creatorPersonId || '';
         existing.studioOrganizationId = mapped.studioOrganizationId || '';
         existing.studioProfileSlug = mapped.studioProfileSlug || '';
         existing.serverFilmId = row.film_id;
@@ -243,7 +245,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         let hash = 0;
         for (const ch of String(row.film_id || row.title)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
         db.films.push({ id: 1000000 + (hash % 800000000), title: row.title,
-          creator: mapped.creator || 'Belum tercatat', creatorProfileUsername:mapped.creatorProfileUsername,
+          creator: mapped.creator || 'Belum tercatat', creatorProfileUsername:mapped.creatorProfileUsername, creatorPersonId:mapped.creatorPersonId,
           studio: mapped.studio || '—', studioOrganizationId:mapped.studioOrganizationId, studioProfileSlug:mapped.studioProfileSlug,
           category: mapped.category || 'Belum terverifikasi', festival: mapped.festival || '—',
           note: mapped.note || '', year: mapped.year, bannerUrl:mapped.bannerUrl, studioAccount: mapped.studioAccount, creatorAccount: mapped.creatorAccount,
@@ -1044,7 +1046,7 @@ function App() {
         if(route.legacyProfile&&route.username)window.history.replaceState({profile:route.username},'','/profile/@'+encodeURIComponent(route.username));
         setPage(route.page);setQuery(route.query||'');
         const routedFilm=route.filmId?films.find(item=>String(item.serverFilmId||item.id)===String(route.filmId)||String(item.id)===String(route.filmId)):null;
-        const routedOrg=route.orgId?(directory.find(item=>[item.organizationId,item.profileSlug,item.name].some(value=>value&&String(value)===String(route.orgId)))||(()=>{const linkedFilm=films.find(item=>String(item.studioOrganizationId||'')===String(route.orgId)||(clean(item.studio)&&norm(item.studio)===norm(route.orgId)));return linkedFilm?{name:linkedFilm.studio,type:linkedFilm.category==='Kampus'?'Kampus':linkedFilm.category==='Sekolah'?'Sekolah':'Studio',city:'Belum tercatat',organizationId:linkedFilm.studioOrganizationId||null,profileSlug:linkedFilm.studioProfileSlug||null}:null;})()):null;
+        const routedOrg=route.orgId?(directory.find(item=>[item.organizationId,item.profileSlug,item.name].some(value=>value&&String(value)===String(route.orgId)))||(()=>{const linkedFilm=films.find(item=>String(item.studioOrganizationId||'')===String(route.orgId)||String(item.studioProfileSlug||'')===String(route.orgId)||(clean(item.studio)&&norm(item.studio)===norm(route.orgId)));return linkedFilm?{name:linkedFilm.studio,type:linkedFilm.category==='Kampus'?'Kampus':linkedFilm.category==='Sekolah'?'Sekolah':'Studio',city:'Belum tercatat',organizationId:linkedFilm.studioOrganizationId||null,profileSlug:linkedFilm.studioProfileSlug||null}:null;})()):null;
         setSelectedFilm(routedFilm||null);setSelectedOrg(routedOrg||null);setSelectedCreator(null);setSelectedFestival(null);setModal('');
         if(routedFilm)loadFilmDiscussion(routedFilm);
         if(route.page==='profile'&&route.username)openProfile(route.username,false);else setProfileView(null);
@@ -1777,7 +1779,7 @@ function App() {
                                 React.createElement("h3", null, "Kreator & kredit yang tercatat"),
                                 authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
                             React.createElement("div", { className: "creator-credit-list" },
-                                creators.filter(c => norm(c.name) === norm(selectedFilm.creator)).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => selectedFilm.creatorProfileUsername ? openProfile(selectedFilm.creatorProfileUsername) : setSelectedCreator(c) },
+                                creators.filter(c => norm(c.name) === norm(selectedFilm.creator)).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => selectedFilm.creatorProfileUsername ? openProfile(selectedFilm.creatorProfileUsername) : selectedFilm.creatorPersonId ? openProfile(profileSlugForName(selectedFilm.creator)) : setSelectedCreator(c) },
                                     React.createElement("span", { className: "avatar small-avatar" },
                                         initials(c.name),
                                         React.createElement("i", { className: 'presence ' + presence(c.name) })),
