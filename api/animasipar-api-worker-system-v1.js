@@ -2480,7 +2480,7 @@ export default {
       if(url.pathname==="/api/v1/profile/media"&&request.method==="POST") return uploadProfileMedia(request,env,db,origin);
       const v7 = await handleV7(request,env,db,url,origin); if (v7) return v7;
       const v8 = await handleV8(request,env,db,url,origin); if (v8) return v8;
-      if (url.pathname.startsWith("/api/v1/admin/")) return handleAdmin(request,env,db,url,origin);
+      if (url.pathname.startsWith("/api/v1/admin/")) return await handleAdmin(request,env,db,url,origin);
       const filmContentMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/content$/);
       if(filmContentMatch&&request.method==="GET"){
         const filmId=decodeURIComponent(filmContentMatch[1]);
@@ -2629,7 +2629,10 @@ export default {
       return json({error:"Endpoint not found"},404,origin);
     } catch (error) {
       console.error("AnimaSipar API error",error);
-      return json({error:"Internal server error",detail:String(error?.message||error).slice(0,500)},500,origin);
+      const authenticatedAdminRequest=url.pathname.startsWith("/api/v1/admin/")&&authorized(request,env);
+      const payload={error:"Internal server error"};
+      if(authenticatedAdminRequest) payload.detail=String(error?.message||error).slice(0,500);
+      return json(payload,500,origin);
     }
   }
 };
