@@ -1102,10 +1102,21 @@ function App() {
         const result=await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)});
         const updatedProfile=result.profile;
         if(updatedProfile){
+          // Update the active header immediately from the successful save response.
           setAuthUser(current=>current?.account_id===updatedProfile.account_id?{...current,...updatedProfile}:current);
           setAccounts(current=>current.map(account=>account.account_id===updatedProfile.account_id
             ?{...account,display_name:updatedProfile.display_name,avatar_url:updatedProfile.avatar_url}
             :account));
+        }
+        // Then re-read the canonical session to keep every device account entry aligned.
+        let synchronizedSession=null;
+        try{synchronizedSession=await authRequest('/api/v1/auth/session');}catch{}
+        const synchronizedUser=synchronizedSession?.user?.account_id===updatedProfile?.account_id
+          ? synchronizedSession.user
+          : null;
+        if(synchronizedUser?.account_id){
+          setAuthUser(current=>current?.account_id===synchronizedUser.account_id?{...current,...synchronizedUser}:current);
+          if(Array.isArray(synchronizedSession?.device_accounts)) setAccounts(synchronizedSession.device_accounts);
         }
         setProfileEditMode(false);
         await openProfile(profile.username);
