@@ -67,31 +67,44 @@ const a=selectedLink();$('linkGroup').classList.toggle('hidden',!a);if(a){$('lin
 const [x,y]=getTranslate(selected);$('moveX').value=p.styles?.moveX??x;$('moveY').value=p.styles?.moveY??y;$('width').value=p.styles?.width||'';$('height').value=p.styles?.height||'';$('padding').value=p.styles?.padding||css.padding||'';$('margin').value=p.styles?.margin||css.margin||'';$('fontSize').value=parseInt(p.styles?.fontSize||css.fontSize)||'';$('textColor').value=toHex(p.styles?.color||css.color);$('bgColor').value=toHex(p.styles?.backgroundColor||css.backgroundColor);$('align').value=p.styles?.textAlign||css.textAlign||'';$('hideBtn').textContent=p.hidden?'Tampilkan':'Sembunyikan';}
 function toHex(c){if(!c)return '#281d20';if(c.startsWith('#'))return c;const m=c.match(/\d+/g);return m&&m.length>=3?'#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join(''):'#281d20';}
 function previewPatch(p){
- const el=getTarget(p.key); if(!el)return;
+ const el=getTarget(p.key);if(!el)return;
  if(p.text!==undefined){
-  if(el.children.length===0)el.textContent=p.text;
-  else{const direct=[...el.childNodes].filter(n=>n.nodeType===3);if(direct.length){direct[0].nodeValue=p.text;for(const n of direct.slice(1))n.nodeValue='';}}
+  if(el.children.length===0){if(el.textContent!==p.text)el.textContent=p.text;}
+  else{
+   const direct=[...el.childNodes].filter(n=>n.nodeType===3);
+   if(direct.length){if(direct[0].nodeValue!==p.text)direct[0].nodeValue=p.text;for(const n of direct.slice(1))if(n.nodeValue)n.nodeValue='';}
+  }
  }
  if(p.image&&p.image.src){
   const mediaKey=String(p.mediaKey||p.media_key||'');
   const peers=mediaKey?[...frame.contentDocument.querySelectorAll('[data-ani-media-key]')].filter(x=>x.dataset.aniMediaKey===mediaKey):[el];
   for(const target of (peers.length?peers:[el])){
    const img=target.tagName==='IMG'?target:target.querySelector?.('img.art-photo,img');
-   if(img){img.src=p.image.src;img.alt=p.image.alt||'';img.title=p.image.title||'';}
-   else if(p.image.background||target.hasAttribute('data-ani-media-key')){
-    target.style.backgroundImage='url("'+p.image.src.replace(/"/g,'%22')+'")';
-    target.style.backgroundSize=(p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover');
-    target.style.backgroundPosition=p.styles?.objectPosition||'center';
+   if(img){
+    if(img.getAttribute('src')!==p.image.src)img.src=p.image.src;
+    const alt=p.image.alt||'',title=p.image.title||'';
+    if(img.alt!==alt)img.alt=alt;if(img.title!==title)img.title=title;
+   }else if(p.image.background||target.hasAttribute('data-ani-media-key')){
+    const background='url("'+p.image.src.replace(/"/g,'%22')+'")';
+    if(target.style.backgroundImage!==background)target.style.backgroundImage=background;
+    const size=p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover';
+    if(target.style.backgroundSize!==size)target.style.backgroundSize=size;
+    const position=p.styles?.objectPosition||'center';if(target.style.backgroundPosition!==position)target.style.backgroundPosition=position;
    }
   }
  }
- if(p.link){const a=el.tagName==='A'?el:el.closest('a');if(a){a.href=p.link.href;a.target=p.link.target||'_blank';a.rel='noopener noreferrer';}}
+ if(p.link){const a=el.tagName==='A'?el:el.closest('a');if(a){if(a.href!==p.link.href)a.href=p.link.href;a.target=p.link.target||'_blank';a.rel='noopener noreferrer';}}
  const st=p.styles||{};
- if(st.moveX!==undefined||st.moveY!==undefined)el.style.translate=(st.moveX||0)+'px '+(st.moveY||0)+'px';
+ if(st.moveX!==undefined||st.moveY!==undefined){const translate=(st.moveX||0)+'px '+(st.moveY||0)+'px';if(el.style.translate!==translate)el.style.translate=translate;}
  const map={width:'width',height:'height',fontSize:'fontSize',color:'color',backgroundColor:'backgroundColor',borderRadius:'borderRadius',objectFit:'objectFit',objectPosition:'objectPosition',textAlign:'textAlign',padding:'padding',margin:'margin',display:'display',zIndex:'zIndex'};
- for(const [k,v] of Object.entries(map))if(st[k]!==undefined)el.style[k]=st[k];
- if(p.hidden)el.style.display='none';else if(p.hidden===false)el.style.removeProperty('display');
- for(const item of p.insertAfter||[]){if(el.parentNode?.querySelector('[data-ani-inserted="'+item.id+'"]'))continue;const im=el.ownerDocument.createElement('img');im.dataset.aniInserted=item.id;im.src=item.src;im.alt=item.alt||'';im.title=item.title||'';im.style.cssText='display:block;max-width:100%;height:auto;margin:14px 0';el.parentNode?.insertBefore(im,el.nextSibling);}
+ for(const [k,v] of Object.entries(map))if(st[k]!==undefined&&el.style[k]!==String(st[k]))el.style[k]=st[k];
+ if(p.hidden&&el.style.display!=='none')el.style.display='none';
+ else if(p.hidden===false&&el.style.display==='none')el.style.removeProperty('display');
+ for(const item of p.insertAfter||[]){
+  if(el.parentNode?.querySelector('[data-ani-inserted="'+item.id+'"]'))continue;
+  const im=el.ownerDocument.createElement('img');im.dataset.aniInserted=item.id;im.src=item.src;im.alt=item.alt||'';im.title=item.title||'';
+  im.style.cssText='display:block;max-width:100%;height:auto;margin:14px 0';el.parentNode?.insertBefore(im,el.nextSibling);
+ }
 }
 function applyText(){if(!selected||!hasEditableText(selected))return;const p=currentPatch();p.text=$('textValue').value;savePatch(p);snapshot();}
 $('applyText').onclick=applyText;
@@ -117,8 +130,40 @@ function attachFrame(){let doc;try{doc=frame.contentDocument;}catch(e){setStatus
  frame.contentWindow.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointerId)return;drag.el.style.translate=(drag.baseX+e.clientX-drag.x)+'px '+(drag.baseY+e.clientY-drag.y)+'px';e.preventDefault();},true);
  const finishDrag=e=>{if(!drag||e.pointerId!==drag.pointerId)return;const [x,y]=getTranslate(drag.el);drag=null;const p=currentPatch();p.styles={...(p.styles||{}),moveX:Math.round(x),moveY:Math.round(y)};patches.set(selectedKey,p);fillInspector();snapshot();};
  frame.contentWindow.addEventListener('pointerup',finishDrag,true);frame.contentWindow.addEventListener('pointercancel',finishDrag,true);
- setMode(mode);setTimeout(()=>{for(const p of patches.values())previewPatch(p);},200);
- if(!doc.__aniEditorObserver){const root=doc.getElementById('root')||doc.body;const mo=new frame.contentWindow.MutationObserver(()=>requestAnimationFrame(()=>{for(const p of patches.values())previewPatch(p);}));mo.observe(root,{childList:true,subtree:true});doc.__aniEditorObserver=mo;}
+ setMode(mode);
+ if(!doc.__aniEditorObserver){
+  const root=doc.getElementById('root')||doc.body;
+  let queued=false,pending=[];
+  const mo=new frame.contentWindow.MutationObserver(records=>{
+   pending.push(...records);if(queued)return;queued=true;
+   frame.contentWindow.requestAnimationFrame(()=>{
+    queued=false;const batch=pending;pending=[];
+    const changedKeys=new Set(),changedMedia=new Set();
+    for(const record of batch){
+     if(record.type==='characterData'){
+      const target=record.target?.parentElement?.closest?.('[data-ani-key]');
+      if(target){const key=keyFor(target);if(key)changedKeys.add(key);}
+     }
+     for(const node of (record.addedNodes||[])){
+      if(node.nodeType!==1)continue;
+      const candidates=[];if(node.matches?.('[data-ani-key]'))candidates.push(node);
+      candidates.push(...node.querySelectorAll('[data-ani-key]'));
+      for(const el of candidates){
+       const key=keyFor(el);if(key)changedKeys.add(key);
+       if(el.dataset.aniMediaKey)changedMedia.add(el.dataset.aniMediaKey);
+      }
+     }
+    }
+    if(!changedKeys.size&&!changedMedia.size)return;
+    for(const patch of patches.values()){
+     const mediaKey=String(patch.mediaKey||patch.media_key||'');
+     if(changedKeys.has(patch.key)||(patch.image&&mediaKey&&changedMedia.has(mediaKey)))previewPatch(patch);
+    }
+   });
+  });
+  mo.observe(root,{childList:true,subtree:true,characterData:true});
+  doc.__aniEditorObserver=mo;
+ }
 }
 frame.addEventListener('load',async()=>{try{await frame.contentWindow.__ANIMASIPAR_SITE_EDITS_READY; }catch{}await new Promise(r=>setTimeout(r,350));attachFrame();frameReady=true;for(const p of patches.values())previewPatch(p);});
 $('deployBtn').onclick=async()=>{if(!key){toast('Kunci admin tidak ditemukan. Buka Admin, hubungkan API, lalu kembali ke Editor Website.');return;}if(!confirm('Deploy seluruh perubahan visual ke website publik?'))return;$('deployBtn').disabled=true;setStatus('Menerbitkan perubahan…');try{const edits=[...patches.values()];await api('/api/v1/admin/site-edits',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({edits})});published=edits;try{localStorage.setItem(DRAFT_KEY,JSON.stringify(edits));}catch{}setStatus('Perubahan berhasil diterbitkan.');toast('Deploy berhasil. Muat ulang website publik untuk melihat hasilnya.');}catch(e){setStatus('Gagal deploy');toast('Deploy gagal: '+e.message);}finally{$('deployBtn').disabled=false;}};
