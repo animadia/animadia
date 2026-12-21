@@ -317,14 +317,15 @@ async function saveArchiveFilmMetadata(db, filmId, body) {
     if(!organization) throw new Error("Profil studio yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
   }
   await db.prepare(`INSERT INTO film_archive_metadata
-    (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,creator_profile_username,studio_organization_id,studio_profile_slug,updated_at)
-    VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+    (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,creator_profile_username,creator_person_id,studio_organization_id,studio_profile_slug,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(film_id) DO UPDATE SET
       studio_social_handle=excluded.studio_social_handle,
       creator_social_handle=excluded.creator_social_handle,
       poster_reference_notes=excluded.poster_reference_notes,
       trailer_reference_notes=excluded.trailer_reference_notes,
       creator_profile_username=excluded.creator_profile_username,
+      creator_person_id=excluded.creator_person_id,
       studio_organization_id=excluded.studio_organization_id,
       studio_profile_slug=excluded.studio_profile_slug,
       updated_at=CURRENT_TIMESTAMP`).bind(filmId,...values).run();
