@@ -780,12 +780,12 @@ function App() {
       setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 }));
     };
     const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
-    const findOrg = (name,organizationId=null) => {
+    const findOrg = (name,organizationId=null,profileSlug=null) => {
       const linked=organizationId?directory.find(x=>String(x.organizationId||'')===String(organizationId)):null;
-      if(linked)return linked;
+      if(linked)return {...linked,profileSlug:profileSlug||linked.profileSlug||null};
       const found=directory.find(x=>norm(name)===norm(x.name))||directory.find(x=>norm(name).includes(norm(x.name))||norm(x.name).includes(norm(name)));
-      if(found)return organizationId?{...found,organizationId}:found;
-      return {name,type:'Studio',city:'Belum tercatat',organizationId:organizationId||null};
+      if(found)return {...found,organizationId:organizationId||found.organizationId||null,profileSlug:profileSlug||found.profileSlug||null};
+      return {name,type:'Studio',city:'Belum tercatat',organizationId:organizationId||null,profileSlug:profileSlug||null};
     };
     const youtube = url => { if (!url || url === '—')
         return ''; const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{6,})/); return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&mute=1&rel=0' : ''; };
@@ -1800,9 +1800,9 @@ function App() {
                             React.createElement("h3", null, "Informasi produksi"),
                             React.createElement("b", null, "Studio / instansi"),
                             clean(selectedFilm.studio) ? React.createElement("div", { className: "org-credit" },
-                                logoButton(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId), true),
+                                logoButton(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId,selectedFilm.studioProfileSlug), true),
                                 React.createElement("div", null,
-                                    React.createElement("button", { onClick: () => openOrg(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId)) }, selectedFilm.studio),
+                                    React.createElement("button", { onClick: () => openOrg(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId,selectedFilm.studioProfileSlug)) }, selectedFilm.studio),
                                     React.createElement("small", { className: "muted" }, "Buka profil studio / instansi"))) : React.createElement("p", { className: "muted" },
                                 "Belum tercatat ",
                                 React.createElement("button", { className: "tinybtn", onClick: () => setModal('feedback') }, "Laporkan data")),
