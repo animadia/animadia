@@ -40,5 +40,8 @@ jobs:
       - name: Check browser date picker syntax
         run: node --check website/date-picker.js
 
+      - name: Check public website and Admin inline scripts
+        run: node scripts/check_inline_scripts.mjs
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
