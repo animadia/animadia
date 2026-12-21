@@ -352,6 +352,8 @@ $('dataForm').onsubmit=async e=>{
   if(type!=='imageurl')continue;
   const imageInput=form.elements.namedItem(name),imageValue=String(imageInput?.value||'').trim();
   if(!imageValue||imageValue==='__CLEAR__')continue;
+  const originalImage=String(editing?.[name]||'').trim();
+  if(editing&&imageValue===originalImage)continue;
   const info=imageUrlInfo(imageValue);
   if(info.kind!=='candidate'){alert('Field '+name+': '+info.message+' Masukkan URL gambar langsung, bukan tautan halaman.');imageInput?.focus();return;}
   if(!await probeImageUrl(imageValue)){alert('Pratinjau '+name+' gagal dimuat sebagai gambar. Periksa URL atau pilih kandidat lain dari catatan workbook.');imageInput?.focus();return;}
