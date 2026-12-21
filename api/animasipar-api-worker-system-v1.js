@@ -1385,6 +1385,8 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/auth/signup"&&method==="POST"){
     const fullName=v8CleanText(body.full_name,120), role=String(body.account_type||"");
     const nickname=v8CleanText(body.username,40);
+    // The legal/real full name is the initial display name. The optional nickname is only the @username handle.
+    const displayName=fullName;
     const passwordSaltBytes=v8DecodeBase64Url(String(body.password_salt||""));
     const passwordProofBytes=v8DecodeBase64Url(String(body.password_proof||""));
     const deviceId=v8DeviceId(request,body);
@@ -1415,10 +1417,10 @@ async function handleV8(request,env,db,url,origin) {
     // Keep the legacy app_users identifier aligned with this account ID.
     // New account ACL relations use dedicated additive v8 tables.
     await db.batch([
-      db.prepare("INSERT INTO app_users(user_id,display_name,account_type) VALUES(?,?,?)").bind(accountId,nickname||fullName,role),
-      db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,nickname||fullName,verification),
+      db.prepare("INSERT INTO app_users(user_id,display_name,account_type) VALUES(?,?,?)").bind(accountId,displayName,role),
+      db.prepare("INSERT INTO v8_accounts(account_id,account_type,full_name,username,display_name,account_status,verification_status) VALUES(?,?,?,?,?,'active',?)").bind(accountId,role,fullName,username,displayName,verification),
       db.prepare("INSERT INTO v8_account_credentials(account_id,password_hash,hash_algorithm) VALUES(?,?,'argon2id')").bind(accountId,passwordHash),
-      db.prepare("INSERT INTO v8_profiles(account_id,username,display_name) VALUES(?,?,?)").bind(accountId,username,nickname||fullName)
+      db.prepare("INSERT INTO v8_profiles(account_id,username,display_name) VALUES(?,?,?)").bind(accountId,username,displayName)
     ]);
     if(archive){
       await db.prepare("INSERT INTO v8_identity_claim_requests(claim_id,account_id,entity_type,entity_id,requested_name,request_status) VALUES(?,?,?,?,?,'pending')")
