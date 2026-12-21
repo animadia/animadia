@@ -275,7 +275,7 @@ function setupArchiveSearchPicker(inputName,hiddenName,menuId,kind){
     if(results.length){
      html+=results.map((item,index)=>{
       const name=kind==='creator'?(item.display_name||item.username):(item.organization_name||'');
-      const sub=kind==='creator'?'@'+item.username+' · Profil Kreator · '+(item.verification_status==='verified'?'Terverifikasi':'Belum terverifikasi'):(item.organization_type||'Studio')+' · '+(item.city_or_base||'Basis belum tercatat')+(item.profile_slug?' · Profil publik':'');
+      const sub=kind==='creator'?(item.is_archive_identity?'Profil orang di arsip · belum terhubung ke akun':'@'+item.username+' · Profil Kreator · '+(item.verification_status==='verified'?'Terverifikasi':'Belum terverifikasi')):(item.is_archive_studio?'Tercatat pada kredit film · profil arsip otomatis':(item.organization_type||'Studio')+' · '+(item.city_or_base||'Basis belum tercatat')+(item.profile_slug?' · Profil publik':''));
       return '<button type="button" class="archive-search-option" data-result-index="'+index+'"><b>'+escapeHtml(name)+'</b><small>'+escapeHtml(sub)+'</small></button>';
      }).join('');
     }else if(exact===false)html+='<div class="archive-search-empty">Belum ada profil yang cocok. Nama baru bisa dicatat sebagai teks arsip.</div>';
