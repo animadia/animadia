@@ -76,7 +76,7 @@
 |---|---|---|
 | CRUD film, organisasi, festival/acara | Sudah ada di main |
 | Pencarian Admin dan pagination daftar | Sudah di-merge dan di-deploy 21 Desember 2026 | Tab daftar Admin menyediakan pencarian lokal dan navigasi ‹ 1 2 … N › di bagian atas/bawah, dengan 20 data per halaman. Endpoint dokumentasi/video/rating menyediakan hingga 3.000 baris untuk daftar. | Pertahankan alur Admin yang berjalan. |
-| Impor Excel dengan preview dan ekspor data | Sudah ada di main | Jangan impor arsip secara massal tanpa rekonsiliasi data dan status review. |
+| Impor Excel/CSV arsip v5 dengan pencocokan nama dan rekap organisasi | Di branch fitur; menunggu merge/deploy | Mendukung sheet `Tabel Final`, `Recap Studio`, `Recap Kampus & SMK`, `Recap Asosiasi & Komunitas`, `Recap Festival`, dan CSV film. ID/nama dicocokkan; duplikat ambigu ditandai; sel kosong/— tidak menghapus data. Entri baru tetap draft/perlu verifikasi. Panduan: `docs/ARCHIVE_V5_IMPORT_GUIDE.md`. |
 | Upload media ke R2 | Terblokir | Memerlukan bucket dan binding R2 yang benar. |
 | Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Sudah di-deploy; menunggu uji otorisasi end-to-end | Migrasi v8/v9 sudah diterapkan di D1. Panel Admin sudah di-deploy dan perlu diuji dengan akun dan peran nyata. |
 | Visual Editor v5: pilih elemen, navigasi, edit teks/tautan/gambar, crop/alt, warna/ukuran/spacing, drag, hide/show/reset, undo/redo | Sudah ada di main | Scope media per entitas dijaga. |
