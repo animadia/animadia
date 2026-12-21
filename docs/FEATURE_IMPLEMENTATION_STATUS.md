@@ -91,7 +91,7 @@
 
 ## Urutan pengerjaan berikutnya
 
-1. Tambahkan GitHub Actions secret CLOUDFLARE_API_TOKEN, lalu jalankan workflow Deploy AnimaSipar to Cloudflare dengan target both. Setelah deployment, periksa endpoint /api/v1/system/status dan jalankan uji end-to-end.
+1. Tambahkan GitHub Actions secret CLOUDFLARE_API_TOKEN, lalu jalankan workflow Deploy AnimaSipar to Cloudflare dengan target both. Workflow ini memakai GitHub Actions biasa, tidak memakai layanan otomasi berbayar. Setelah deployment, periksa endpoint /api/v1/system/status dan jalankan uji end-to-end.
 2. Aktifkan R2 dan siapkan bucket serta binding `MEDIA` setelah persetujuan pemilik akun/billing; lalu uji upload, delivery, dan jadwal pengarsipan.
 3. Uji pengelolaan multi-video dan dokumentasi dari Admin sampai halaman detail publik setelah deploy.
 4. Uji like/dislike komentar dengan satu reaksi aktif per akun per komentar.
