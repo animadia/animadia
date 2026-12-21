@@ -39,7 +39,13 @@ CSV v5 hanya memuat tabel film. Untuk rekap studio, sekolah/kampus, komunitas, d
 | Sumber | `source_label` |
 | Poster (link) | Kandidat URL HTTPS poster; deskripsi sumber disimpan sebagai catatan referensi |
 
-Untuk poster dengan beberapa alternatif pada satu sel, pemilih memberi prioritas pada label poster dan rasio 2:3. Judul layar, title card, thumbnail, atau visual resmi yang tidak dinyatakan sebagai poster tidak dipilih sebagai poster utama. Semua teks sumber tetap disimpan sebagai catatan supaya dapat diperiksa ulang.
+Untuk poster dengan beberapa alternatif pada satu sel, sistem hanya mengisi `poster_url` otomatis ketika URL HTTPS tampak seperti file gambar langsung (akhiran .jpg/.jpeg/.png/.webp/.gif/.avif/.bmp) dan labelnya cukup jelas menyebut poster. Label title screen, title card, thumbnail, materi promosi, carousel, atau visual yang dinyatakan bukan poster membuat kandidat dilewati. Pemilihan otomatis sengaja konservatif.
+
+URL Instagram/Facebook/Threads/TikTok, YouTube/Vimeo, dan halaman website tidak digunakan sebagai `src` gambar. Tautan sosial/halaman yang sesuai disimpan di `source_url` dan seluruh teks mentah tetap ada di `poster_reference_notes`. Dengan begitu sumber masih dapat dibuka tanpa membuat kartu film mencoba memuat halaman HTML sebagai gambar.
+
+Di form Edit film, bagian **Catatan referensi poster** menampilkan URL yang ditemukan. Gunakan **Buka** untuk memeriksa halaman sumber atau **Uji sebagai poster** untuk mencoba kandidat lain. Pratinjau akan menguji apakah browser benar-benar menerima gambar dan menampilkan dimensinya; URL yang tidak berhasil dimuat tidak dapat disimpan sebagai poster lewat form Admin. Periksa juga label/konteks gambar, karena gambar yang termuat belum tentu poster resmi atau memiliki izin publikasi.
+
+Setelah URL gambar tersimpan, aset eksternal masuk antrean **Review → Media Film / Logo** dengan status hak belum diverifikasi dan persetujuan menunggu. Admin harus memilih status hak yang benar (izin diberikan, berlisensi, atau domain publik) lalu menyetujui media. Hanya media yang disetujui dengan status hak yang jelas yang dikirim API ke kartu publik.
 
 Tautan trailer otomatis hanya diisi untuk URL YouTube yang secara jelas diberi label trailer/teaser. URL bertanda full film/film/tonton/watch dapat masuk ke tautan tonton resmi. Tautan Vimeo atau rujukan lain tidak dipaksakan menjadi trailer YouTube; teks mentahnya tetap disimpan untuk pemeriksaan manual.
 
@@ -52,12 +58,16 @@ Tautan trailer otomatis hanya diisi untuk URL YouTube yang secara jelas diberi l
 
 Akun sosial film dan organisasi disimpan pada metadata arsip tambahan, sehingga tidak perlu menjejalkan handle ke kolom nama atau catatan umum.
 
+Rekap studio/organisasi dan festival v5 tidak menyediakan kolom URL logo atau poster. Gambar untuk kartu Studio, Komunitas, Kampus, dan Festival harus ditambahkan kemudian dari field **Link logo** atau **Link poster acara** di Admin. Masukkan URL gambar langsung HTTPS, tunggu pratinjau berhasil dimuat, lalu simpan dan tinjau hak penggunaan di antrean media. Website tidak membuat atau mengambil gambar berdasarkan nama organisasi/festival.
+
 ## Aturan keselamatan data
 
 - Sel kosong dan tanda `—` dianggap tidak ada pembaruan, sehingga tidak menghapus isi database.
 - `__CLEAR__` hanya digunakan ketika memang sengaja ingin mengosongkan sebuah field.
 - Data yang cocok nama/ID diperbarui; data yang belum ada dibuat sebagai entri baru.
 - Entri film baru otomatis `needs_review` dan `draft`. Entri organisasi dan festival juga menunggu verifikasi.
+- Status film `published` hanya dapat disimpan jika `verification_status` sudah `verified`. Mengubah status verifikasi film yang masih published perlu didahului dengan mengembalikan publikasi ke draft.
+- Poster/logo publik memerlukan `approval_status='approved'` dan hak media `permission_granted`, `licensed`, atau `public_domain`. URL sosial/video/halaman website ditolak sebagai URL gambar.
 - Status verifikasi/publikasi entri yang sudah ada tidak diubah oleh file impor. Film baru tidak tampil di katalog publik sebelum diverifikasi dan dipublikasikan.
 - Tidak ada arsip lama yang dihapus, tidak ada upload berkas lokal, dan tidak ada kebutuhan R2/langganan untuk proses ini.
 - Metadata akun sosial dan catatan referensi disimpan dalam tabel tambahan yang dibuat oleh API saat dibutuhkan; tidak memerlukan migrasi D1 manual.
