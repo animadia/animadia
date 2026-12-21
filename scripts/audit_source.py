@@ -399,6 +399,15 @@ if '"documentation_submission"' not in worker_text or "document:'documentation_s
     raise SystemExit("FAIL: guest documentation submissions must be accepted by the API and public form")
 if 'contribution_type==="documentation_submission"' not in worker_text or "VALUES(?,?,?,?,?,'article','draft','needs_review'" not in worker_text:
     raise SystemExit("FAIL: approved guest documentation must become a non-public draft until rights and verification are completed")
+
+if 'const storedType=type==="documentation_submission"?"other":type;' not in worker_text:
+    raise SystemExit("FAIL: documentation submissions must map to the existing v8 contribution enum without a destructive schema rebuild")
+if worker_text.count("CASE WHEN contribution_type='other' AND section_key='documentation' THEN 'documentation_submission' ELSE contribution_type END AS contribution_type") != 2:
+    raise SystemExit("FAIL: public and Admin contribution reads must restore the documentation_submission API type")
+if 'contribution.contribution_type==="other"&&contribution.section_key==="documentation"' not in worker_text:
+    raise SystemExit("FAIL: Admin approval must recognize schema-compatible documentation submissions")
+if 'type!=="documentation_submission"&&sectionKey==="documentation"' not in worker_text:
+    raise SystemExit("FAIL: the reserved documentation section marker must not be forgeable by other contribution types")
 admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
 public_index = (ROOT / "website/index.html").read_text(encoding="utf-8")
 if 'data-kind="external-ratings"' not in admin_html or "'external-ratings':{title:" not in admin_html:
