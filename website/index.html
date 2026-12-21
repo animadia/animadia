@@ -1969,111 +1969,145 @@ modal === 'account' && React.createElement("div", { className: "overlay" },
 }
 window.ANIMASIPAR_SYNC_PROMISE.then(() => ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App, null)));
 </script><script>
-/* AnimaSipar visual-edit runtime. Published edits are stored in D1 by the admin API. */
+/* AnimaSipar visual-edit runtime. Incremental DOM observation keeps the site and editor responsive. */
 (function(){
   const API='https://animasipar-api.augies270.workers.dev';
-  let edits=[]; let lastPage=''; let scheduled=false;
-  const esc = s => String(s).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
-  function pageName(){ return String(window.__ANIMASIPAR_CURRENT_PAGE || 'home'); }
+  const editorMode=new URLSearchParams(location.search).get('animasipar-editor')==='1';
+  let edits=[];let lastPage='';let scheduled=false;let pendingRecords=[];
+  const esc=value=>String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');
+  function pageName(){return String(window.__ANIMASIPAR_CURRENT_PAGE||'home');}
   function entityScope(el){
-    const owner=el && el.closest ? el.closest('[data-ani-entity]') : null;
-    return owner && owner.dataset.aniEntity ? 'entity:'+String(owner.dataset.aniEntity).slice(0,180) : 'site';
+    const owner=el&&el.closest?el.closest('[data-ani-entity]'):null;
+    return owner&&owner.dataset.aniEntity?'entity:'+String(owner.dataset.aniEntity).slice(0,180):'site';
   }
   function makeKey(el){
-    const parts=[]; let cur=el;
-    while(cur && cur.nodeType===1 && cur!==document.body){
+    const parts=[];let cur=el;
+    while(cur&&cur.nodeType===1&&cur!==document.body){
       const tag=cur.tagName.toLowerCase();
-      if(cur.id){ parts.unshift(tag+'#'+cur.id); break; }
-      const parent=cur.parentElement;
-      if(!parent) break;
-      const same=Array.from(parent.children).filter(x=>x.tagName===cur.tagName);
-      parts.unshift(tag+':nth-of-type('+(same.indexOf(cur)+1)+')');
-      cur=parent;
+      if(cur.id){parts.unshift(tag+'#'+cur.id);break;}
+      const parent=cur.parentElement;if(!parent)break;
+      let position=0;
+      for(const sibling of parent.children){if(sibling.tagName===cur.tagName)position++;if(sibling===cur)break;}
+      parts.unshift(tag+':nth-of-type('+Math.max(1,position)+')');cur=parent;
     }
     const scope=entityScope(el);
     return pageName()+(scope==='site'?'':'::'+scope)+'::body > '+parts.join(' > ');
   }
-  function stamp(root){
-    const nodes=[];
-    if(root && root.nodeType===1) nodes.push(root);
-    if(root && root.querySelectorAll) nodes.push(...root.querySelectorAll('*'));
+  function stamp(root,keys,mediaKeys){
+    if(!root||!root.querySelectorAll)return;
+    const nodes=[];if(root.nodeType===1)nodes.push(root);nodes.push(...root.querySelectorAll('*'));
     for(const el of nodes){
-      if(el.dataset.aniInserted || ['SCRIPT','STYLE','LINK','META','NOSCRIPT'].includes(el.tagName)) continue;
-      el.dataset.aniKey=makeKey(el);
+      if(el.dataset.aniInserted||['SCRIPT','STYLE','LINK','META','NOSCRIPT'].includes(el.tagName))continue;
+      const key=makeKey(el);if(el.dataset.aniKey!==key)el.dataset.aniKey=key;
+      if(keys)keys.add(key);if(mediaKeys&&el.dataset.aniMediaKey)mediaKeys.add(el.dataset.aniMediaKey);
     }
   }
   function find(key){
-    for(const el of document.querySelectorAll('[data-ani-key]')) if(el.dataset.aniKey===key) return el;
+    if(!key)return null;
+    let found=null;try{found=document.querySelector('[data-ani-key="'+esc(key)+'"]');}catch{}
+    if(found)return found;
+    // A sibling insertion may change nth-of-type paths; repair stale keys only on demand.
+    for(const el of document.querySelectorAll('[data-ani-key]')){
+      if(makeKey(el)===key){el.dataset.aniKey=key;return el;}
+    }
     return null;
   }
   function applyOne(p){
-    const el=find(p.key); if(!el) return;
+    const el=find(p.key);if(!el)return;
     if(Object.prototype.hasOwnProperty.call(p,'text')){
-      if(el.children.length===0){ if(el.textContent!==p.text) el.textContent=p.text; }
-      else { const direct=[...el.childNodes].filter(n=>n.nodeType===3); if(direct.length){ direct[0].nodeValue=p.text; for(const n of direct.slice(1)) n.nodeValue=''; } }
+      if(el.children.length===0){if(el.textContent!==p.text)el.textContent=p.text;}
+      else{
+        const direct=[...el.childNodes].filter(n=>n.nodeType===3);
+        if(direct.length){if(direct[0].nodeValue!==p.text)direct[0].nodeValue=p.text;for(const n of direct.slice(1))if(n.nodeValue)n.nodeValue='';}
+      }
     }
-    if(p.image && p.image.src){
-      const mediaKey=String(p.mediaKey||p.media_key||'');
-      const peers=mediaKey?Array.from(document.querySelectorAll('[data-ani-media-key]')).filter(x=>x.dataset.aniMediaKey===mediaKey):[el];
+    if(p.image&&p.image.src){
+      const mediaKey=String(p.mediaKey||p.media_key||'');let peers=[];
+      if(mediaKey){try{peers=Array.from(document.querySelectorAll('[data-ani-media-key="'+esc(mediaKey)+'"]'));}catch{}}
+      else peers=[el];
       for(const target of (peers.length?peers:[el])){
         const image=target.tagName==='IMG'?target:target.querySelector?.('img.art-photo,img');
         if(image){
-          image.setAttribute('src',p.image.src);
-          if(p.image.alt!==undefined) image.alt=p.image.alt;
-          if(p.image.title!==undefined) image.title=p.image.title;
+          if(image.getAttribute('src')!==p.image.src)image.setAttribute('src',p.image.src);
+          if(p.image.alt!==undefined&&image.alt!==p.image.alt)image.alt=p.image.alt;
+          if(p.image.title!==undefined&&image.title!==p.image.title)image.title=p.image.title;
         }else if(p.image.background||target.hasAttribute('data-ani-media-key')){
-          target.style.backgroundImage='url("'+p.image.src.replace(/"/g,'%22')+'")';
-          target.style.backgroundSize=(p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover');
-          target.style.backgroundPosition=p.styles?.objectPosition||'center';
+          const background='url("'+p.image.src.replace(/"/g,'%22')+'")';if(target.style.backgroundImage!==background)target.style.backgroundImage=background;
+          const size=p.styles?.objectFit==='contain'?'contain':p.styles?.objectFit==='fill'?'100% 100%':p.styles?.objectFit==='none'?'auto':'cover';if(target.style.backgroundSize!==size)target.style.backgroundSize=size;
+          const position=p.styles?.objectPosition||'center';if(target.style.backgroundPosition!==position)target.style.backgroundPosition=position;
         }
       }
     }
-    if(p.link){ const linkEl=el.tagName==='A'?el:el.closest('a'); if(linkEl){ linkEl.href=p.link.href; linkEl.target=p.link.target||'_blank'; linkEl.rel='noopener noreferrer'; } }
+    if(p.link){const a=el.tagName==='A'?el:el.closest('a');if(a){if(a.href!==p.link.href)a.href=p.link.href;a.target=p.link.target||'_blank';a.rel='noopener noreferrer';}}
     if(p.styles){
-      if(p.styles.moveX!==undefined || p.styles.moveY!==undefined) el.style.setProperty('translate',String(p.styles.moveX||0)+'px '+String(p.styles.moveY||0)+'px');
+      if(p.styles.moveX!==undefined||p.styles.moveY!==undefined)el.style.setProperty('translate',String(p.styles.moveX||0)+'px '+String(p.styles.moveY||0)+'px');
       const map={translate:'translate',width:'width',height:'height',fontSize:'font-size',color:'color',backgroundColor:'background-color',borderRadius:'border-radius',objectFit:'object-fit',objectPosition:'object-position',backgroundPosition:'background-position',backgroundSize:'background-size',textAlign:'text-align',zIndex:'z-index',padding:'padding',margin:'margin',display:'display'};
-      for(const [k,css] of Object.entries(map)) if(p.styles[k]!==undefined && p.styles[k]!==null && p.styles[k]!=='') el.style.setProperty(css,String(p.styles[k]));
+      for(const [k,css] of Object.entries(map))if(p.styles[k]!==undefined&&p.styles[k]!==null&&p.styles[k]!=='')el.style.setProperty(css,String(p.styles[k]));
     }
-    if(p.hidden===true) el.style.setProperty('display','none');
-    if(p.hidden===false && el.style.display==='none') el.style.removeProperty('display');
+    if(p.hidden===true&&el.style.display!=='none')el.style.setProperty('display','none');
+    if(p.hidden===false&&el.style.display==='none')el.style.removeProperty('display');
     if(Array.isArray(p.insertAfter)){
       for(const item of p.insertAfter){
-        if(item.type!=='image' || !item.src) continue;
-        if(document.querySelector('[data-ani-inserted="'+esc(item.id)+'"]')) continue;
-        const img=document.createElement('img'); img.src=item.src; img.alt=item.alt||''; img.title=item.title||'';
-        img.dataset.aniInserted=item.id; img.style.maxWidth='100%'; img.style.height='auto'; img.style.display='block'; img.style.margin='14px 0';
-        if(item.width) img.style.width=item.width;
-        if(item.borderRadius) img.style.borderRadius=item.borderRadius;
-        el.parentNode && el.parentNode.insertBefore(img,el.nextSibling);
+        if(item.type!=='image'||!item.src)continue;
+        let exists=false;try{exists=!!document.querySelector('[data-ani-inserted="'+esc(item.id)+'"]');}catch{}
+        if(exists)continue;
+        const img=document.createElement('img');img.src=item.src;img.alt=item.alt||'';img.title=item.title||'';img.dataset.aniInserted=item.id;
+        img.style.maxWidth='100%';img.style.height='auto';img.style.display='block';img.style.margin='14px 0';if(item.width)img.style.width=item.width;if(item.borderRadius)img.style.borderRadius=item.borderRadius;
+        if(el.parentNode)el.parentNode.insertBefore(img,el.nextSibling);
       }
     }
   }
-  function applyAll(){
-    stamp(document.body);
-    for(const p of edits) applyOne(p);
-  }
-  function schedule(){ if(scheduled) return; scheduled=true; requestAnimationFrame(()=>{scheduled=false;
-    const p=pageName();
-    if(p!==lastPage){
-      lastPage=p;
-      for(const el of document.querySelectorAll('[data-ani-key]')) delete el.dataset.aniKey;
+  function applyAll(){stamp(document.body);for(const patch of edits)applyOne(patch);}
+  function addAncestors(node,keys,mediaKeys){
+    let parent=node?.parentElement,steps=0;
+    while(parent&&parent!==document.body&&steps++<8){
+      if(parent.dataset?.aniKey)keys.add(makeKey(parent));
+      if(parent.dataset?.aniMediaKey)mediaKeys.add(parent.dataset.aniMediaKey);
+      parent=parent.parentElement;
     }
-    applyAll();
-  }); }
+  }
+  function queue(records){
+    if(records?.length)pendingRecords.push(...records);if(scheduled)return;scheduled=true;
+    requestAnimationFrame(()=>{
+      scheduled=false;const batch=pendingRecords;pendingRecords=[];
+      const currentPage=pageName();
+      if(currentPage!==lastPage){
+        lastPage=currentPage;
+        for(const el of document.querySelectorAll('[data-ani-key]'))delete el.dataset.aniKey;
+        applyAll();return;
+      }
+      const changedKeys=new Set(),changedMedia=new Set();
+      for(const record of batch){
+        if(record.type==='characterData'){
+          const target=record.target?.parentElement?.closest?.('[data-ani-key]');
+          if(target){const key=makeKey(target);target.dataset.aniKey=key;changedKeys.add(key);}
+        }
+        for(const node of (record.addedNodes||[])){
+          if(node.nodeType!==1)continue;
+          addAncestors(node,changedKeys,changedMedia);
+          stamp(node,changedKeys,changedMedia);
+        }
+      }
+      if(!changedKeys.size&&!changedMedia.size)return;
+      for(const patch of edits){
+        const mediaKey=String(patch.mediaKey||patch.media_key||'');
+        if(changedKeys.has(patch.key)||(patch.image&&mediaKey&&changedMedia.has(mediaKey)))applyOne(patch);
+      }
+    });
+  }
   window.__ANIMASIPAR_SITE_EDITS_READY=(async()=>{
-    const editorMode=new URLSearchParams(location.search).get('animasipar-editor')==='1';
-    if(!editorMode){ try{
-      const r=await fetch(API+'/api/v1/site-edits',{cache:'no-store'});
-      if(r.ok){const j=await r.json(); edits=Array.isArray(j.edits)?j.edits:[];}
-    }catch(e){ console.warn('AnimaSipar visual edits could not be loaded.',e); }}
-    const root=document.getElementById('root')||document.body;
-    const observer=new MutationObserver(schedule); observer.observe(root,{childList:true,subtree:true,characterData:true});
-    schedule();
+    if(!editorMode){
+      try{const response=await fetch(API+'/api/v1/site-edits',{cache:'no-store'});if(response.ok){const data=await response.json();edits=Array.isArray(data.edits)?data.edits:[];}}
+      catch(error){console.warn('AnimaSipar visual edits could not be loaded.',error);}
+    }
+    // With no published edits, regular visitors do not need key stamping or a DOM observer.
+    if(!editorMode&&!edits.length)return true;
+    const root=document.getElementById('root')||document.body;lastPage=pageName();applyAll();
+    const observer=new MutationObserver(queue);observer.observe(root,{childList:true,subtree:true,characterData:true});
     return true;
   })();
   window.__ANIMASIPAR_VISUAL_EDIT_RUNTIME={makeKey,find,applyAll,setEdits(next){edits=Array.isArray(next)?next:[];applyAll();},getEdits(){return edits.slice();}};
-})();
-</script>
+})();</script>
 <script>
 window.ANIMASIPAR_SYSTEM_V0 = { name: 'AnimaSipar - Sistem v1', api: 'https://animasipar-api.augies270.workers.dev' };
 window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('animasipar-editor')==='1' ? Promise.resolve(null) : fetch(window.ANIMASIPAR_SYSTEM_V0.api + '/api/v1/system/status', { cache: 'no-store' })
