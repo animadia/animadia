@@ -463,7 +463,7 @@ function archiveSegments(value){
 function chooseArchivePoster(value){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>{
   const label=x.label.toLowerCase();let score=label.includes('poster')?6:0;
-  if(/2\s*[:x/]\s*3/.test(label))score+=4;
+  if(/2\s*[:x\/]\s*3/.test(label))score+=4;
   if(/vidio|imdb|official|resmi/.test(label))score+=1;
   if(/title screen|title card|thumbnail|bukan poster|not a poster|bukan poster tunggal/.test(label))score-=10;
   return {url,label:x.label,score};
