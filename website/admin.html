@@ -454,16 +454,16 @@ function archiveValue(value){
  return (!v||['—','-','n/a','na'].includes(v.toLowerCase()))?'':v;
 }
 function archiveSegments(value){
- return String(value??'').split(/\\s*\\|\\s*/).map(segment=>{
-  const urls=[...segment.matchAll(/https?:\\/\\/[^\\s|<>"']+/gi)].map(m=>m[0].replace(/[),.;]+$/,''));
-  const label=segment.replace(/https?:\\/\\/[^\\s|<>"']+/gi,'').replace(/[():]+/g,' ').replace(/\\s+/g,' ').trim();
+ return String(value??'').split(/\s*\|\s*/).map(segment=>{
+  const urls=[...segment.matchAll(/https?:\/\/[^\s|<>"']+/gi)].map(m=>m[0].replace(/[),.;]+$/,''));
+  const label=segment.replace(/https?:\/\/[^\s|<>"']+/gi,'').replace(/[():]+/g,' ').replace(/\s+/g,' ').trim();
   return {label,urls};
  }).filter(x=>x.urls.length);
 }
 function chooseArchivePoster(value){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>{
   const label=x.label.toLowerCase();let score=label.includes('poster')?6:0;
-  if(/2\\s*[:x/]\\s*3/.test(label))score+=4;
+  if(/2\s*[:x/]\s*3/.test(label))score+=4;
   if(/vidio|imdb|official|resmi/.test(label))score+=1;
   if(/title screen|title card|thumbnail|bukan poster|not a poster|bukan poster tunggal/.test(label))score-=10;
   return {url,label:x.label,score};
@@ -473,7 +473,7 @@ function chooseArchivePoster(value){
 }
 function chooseArchiveFilmLink(value,role){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>({url,label:x.label,lower:x.label.toLowerCase()})));
- const preferred=candidates.find(x=>role==='trailer'?/trailer|teaser/.test(x.lower):/full film|film\\s*\\(|tonton|watch/.test(x.lower));
+ const preferred=candidates.find(x=>role==='trailer'?/trailer|teaser/.test(x.lower):/full film|film\s*\(|tonton|watch/.test(x.lower));
  if(preferred)return preferred.url;
  if(role==='watch')return candidates[0]?.url||'';
  return '';
@@ -510,7 +510,8 @@ function mapArchiveV5Organization(row,group,sheetName){
   organization_group:group,
   organization_type:archiveValue(row['Jenis'])||({studio:'Studio',education:'Kampus / Sekolah',community:'Komunitas'}[group]),
   city_or_base:archiveValue(row['Kota / Basis']||row['Kota']),
-  notes:[note,account?'Akun / basis: '+account:'', 'Sumber rekap: '+sheetName].filter(Boolean).join(' | ')
+  archive_social_account:account,
+  notes:[note,'Sumber rekap: '+sheetName].filter(Boolean).join(' | ')
  };
 }
 function mapArchiveV5Event(row){
@@ -527,11 +528,11 @@ function archiveV5Conflicts(records){
  for(const item of records){
   const name=archiveValue(item.row?.organization_name||item.row?.event_name);
   if(!name)continue;
-  const key=name.toLocaleLowerCase('id-ID').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+  const key=name.toLocaleLowerCase('id-ID').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const group=item.row.organization_group||'';
   const prior=seen.get(key);
   if(prior&&group&&prior.group&&prior.group!==group){
-   prior.conflict='Nama organisasi muncul di rekap berbeda kelompok ('+prior.sheet+' / '+item.sheet+'). Tinjau dan tentukan satu kelompok agar tidak membuat duplikat.';
+   prior.item.conflict='Nama organisasi muncul di rekap berbeda kelompok ('+prior.sheet+' / '+item.sheet+'). Tinjau dan tentukan satu kelompok agar tidak membuat duplikat.';
    item.conflict=prior.conflict;
   }else if(!prior)seen.set(key,{group,sheet:item.sheet,item});
  }
