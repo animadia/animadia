@@ -106,3 +106,8 @@
 - Implementasi dianggap selesai hanya jika UI, API, database, otorisasi, validasi, error handling, dan pengujian saling sesuai.
 - Pertahankan migrasi database yang aditif. Jangan menghapus atau menimpa data arsip lama.
 - Jangan menyebut fitur sebagai aktif di produksi sebelum uji langsung pada alur terkait berhasil.
+
+
+### Sinkronisasi poster katalog publik
+
+Website mengambil semua halaman film yang sudah memenuhi filter API publik (`publication_status='published'` dan data aktif), bukan hanya 100 entri pertama. Entri baru hasil impor tetap `draft` / `needs_review` sampai diperiksa Admin, sehingga tidak otomatis muncul. Sinkronisasi API tidak mengubah status publikasi atau hak media.
