@@ -176,8 +176,20 @@ function unwrap(data){return data?.results||data?.items||data?.data||[];}
 async function request(path,options={}){
  const headers={...(options.headers||{}),Authorization:'Bearer '+key};
  if(!(options.body instanceof FormData)) headers['Content-Type']='application/json';
- const res=await fetch(API+path,{...options,headers});let data={};try{data=await res.json()}catch{}
- if(!res.ok)throw new Error(data.error||data.message||`HTTP ${res.status}`);return data;
+ let res;
+ try{
+  res=await fetch(API+path,{cache:'no-store',...options,headers});
+ }catch(error){
+  throw new Error('Tidak dapat menghubungi API admin. Periksa koneksi jaringan atau izin CORS, lalu coba lagi. '+String(error?.message||error));
+ }
+ const raw=await res.text();let data={};
+ if(raw){try{data=JSON.parse(raw)}catch{throw new Error('API admin mengirim respons yang bukan JSON valid (HTTP '+res.status+').');}}
+ if(!res.ok){
+  const message=data.error||data.message||'Permintaan API gagal (HTTP '+res.status+').';
+  const detail=data.detail?' Detail: '+data.detail:'';
+  throw new Error(message+detail);
+ }
+ return data;
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function idOf(row){return row[configs[kind].id]||row.id||row.film_id||row.organization_id||row.event_id;}
@@ -362,7 +374,34 @@ function openEditor(row=null){
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
  $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));
 }
-async function loadRows(){const cfg=configs[kind];$('listTitle').textContent=cfg.title;$('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;$('rows').innerHTML='<div class="empty">Memuat data…</div>';try{const data=await request('/api/v1/admin/'+kind);rows=unwrap(data);adminPage=1;renderRows();}catch(e){rows=[];$('rows').innerHTML=`<div class="empty">Gagal memuat daftar: ${escapeHtml(e.message)}</div>`;}}
+async function loadRows(){
+ const cfg=configs[kind],previousRows=rows;
+ $('listTitle').textContent=cfg.title;
+ $('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;
+ $('rows').innerHTML='<div class="empty">Memuat data…</div>';
+ try{
+  const data=await request('/api/v1/admin/'+kind);
+  rows=unwrap(data);adminPage=1;renderRows();
+ }catch(e){
+  rows=previousRows;
+  if(rows.length) renderRows();
+  else{
+   $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
+   $('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
+   $('rows').innerHTML='';
+  }
+  const errorCard=document.createElement('div');
+  errorCard.className='empty';
+  errorCard.setAttribute('role','alert');
+  const message=document.createElement('div');
+  message.textContent='Gagal memuat daftar: '+String(e?.message||e);
+  const retry=document.createElement('button');
+  retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';
+  retry.style.marginTop='10px';retry.onclick=()=>loadRows();
+  errorCard.append(message,retry);
+  $('rows').prepend(errorCard);
+ }
+}
 async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
  box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
