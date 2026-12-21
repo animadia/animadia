@@ -759,7 +759,7 @@ function App() {
         } else if (info.code === 'account_exists') {
           setAuthMode('login'); setAuthMessage({ type: 'info', text: info.message || 'Akun sudah tersedia. Silahkan Login.' });
         } else if (info.code === 'login_failed') {
-          setAuthMessage({ type: 'info', text: 'Akun belum terverifikasi atau belum memiliki password. Silahkan Buat Akun terlebih dahulu.' });
+          setAuthMessage({ type: 'info', text: 'Nama akun atau password tidak cocok. Periksa kembali data yang dimasukkan.' });
         } else {
           setAuthMessage({ type: 'error', text: error.message });
         }
@@ -1646,7 +1646,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                         React.createElement("label", { className: "fieldlabel" }, "Nama Lengkap / username"),
                         React.createElement("input", { className: "field", name: "identifier", required: true, autoComplete: "username", placeholder: "Nama lengkap atau @username" })),
                 React.createElement("label", { className: "fieldlabel" }, "Password"),
-                React.createElement("input", { className: "field", name: "password", type: "password", required: true, minLength: 10, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
+                React.createElement("input", { className: "field", name: "password", type: "password", required: true, minLength: authMode === 'signup' ? 10 : undefined, maxLength: 128, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
                 React.createElement("div", { className: "auth-actions" },
                     React.createElement("button", { type: authMode === 'signup' ? "submit" : "button", className: "action secondary-action", onClick: () => { if(authMode === 'login'){setAuthMode('signup');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, "Buat Akun"),
                     React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);} }, disabled: authBusy }, authBusy ? "Memproses..." : "Login")),
