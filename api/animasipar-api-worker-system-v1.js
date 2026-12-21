@@ -1,4 +1,3 @@
-import { argon2id, argon2Verify } from "hash-wasm";
 const SITE_ORIGIN = "https://animasipar.augies270.workers.dev";
 const API_ORIGIN = "https://animasipar-api.augies270.workers.dev";
 
@@ -1097,6 +1096,63 @@ async function ensureV8(db) {
   if(missing.length) throw new Error("Skema akun belum siap. Terapkan migrasi 0008 dan 0009 setelah backup dan uji staging. Tabel belum tersedia: "+missing.join(", "));
   v8Ready = true;
 }
+const V8_ARGON2_PARAMS = Object.freeze({ memorySize: 19456, iterations: 3, parallelism: 1, hashLength: 32 });
+const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=1$";
+
+function v8EncodeBase64Url(bytes) {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function v8DecodeBase64Url(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9+/_-]+$/.test(value)) return null;
+  try {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  } catch { return null; }
+}
+function v8EqualSecret(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let i = 0; i < left.length; i++) difference |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  return difference === 0;
+}
+function v8ParseCredentialHash(value) {
+  if (typeof value !== "string") return null;
+  let match = value.match(/^\$animadia-argon2id-hmac-sha256\$v=1\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/);
+  if (match) {
+    const [, m, t, p, salt, verifier] = match;
+    if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
+    const saltLength = v8DecodeBase64Url(salt)?.length || 0;
+    if (saltLength < 8 || saltLength > 64 || v8DecodeBase64Url(verifier)?.length !== 32) return null;
+    return { kind: "peppered", salt, verifier, ...V8_ARGON2_PARAMS };
+  }
+  match = value.match(/^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/);
+  if (!match) return null;
+  const [, m, t, p, saltRaw, digestRaw] = match;
+  if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
+  const saltBytes = v8DecodeBase64Url(saltRaw), digestBytes = v8DecodeBase64Url(digestRaw);
+  if (saltBytes?.length < 8 || saltBytes?.length > 64 || digestBytes?.length !== 32) return null;
+  return { kind: "legacy", salt: v8EncodeBase64Url(saltBytes), digest: v8EncodeBase64Url(digestBytes), ...V8_ARGON2_PARAMS };
+}
+async function v8PasswordVerifier(env, salt, proof) {
+  // Domain-separated use of the existing server-only admin secret as a pepper.
+  // Keep ADMIN_API_KEY stable: rotating it requires password resets.
+  const pepper = String(env.ADMIN_API_KEY || "");
+  if (pepper.length < 32) throw new Error("Secret ADMIN_API_KEY belum tersedia atau terlalu pendek.");
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const message = new TextEncoder().encode("Animadia/account-password/v1\\0" + salt + "\\0" + proof);
+  const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
+  return v8EncodeBase64Url(signature);
+}
+function v8FormatCredentialHash(salt, verifier) {
+  const p = V8_ARGON2_PARAMS;
+  return V8_CREDENTIAL_PREFIX + "m=" + p.memorySize + ",t=" + p.iterations + ",p=" + p.parallelism + "$" + salt + "$" + verifier;
+}
 const V8_COOKIE = "__Host-animasipar_session";
 const V8_LINKS = new Set(["website","instagram","x","facebook","letterboxd","imdb","linkedin"]);
 const V8_TYPES = new Set(["consumer","creator","studio","community"]);
@@ -1303,13 +1359,37 @@ async function handleV8(request,env,db,url,origin) {
     return json({ok:true,already_registered:!!account,already_verified:account?.verification_status==="verified",
       archive_match:!!archive,requires_claim_consent:!!archive,username:account?.username||v8Slug(body.username||fullName)},200,origin);
   }
+  if(p==="/api/v1/auth/challenge"&&method==="POST"){
+    const identifier=v8CleanText(body.identifier,120).replace(/^@/,"");
+    if(identifier.length<2) return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    const row=await db.prepare("SELECT a.account_id,a.account_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) LIMIT 1")
+      .bind(identifier,identifier).first();
+    if(!row||row.account_status!=="active") return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    let credential=v8ParseCredentialHash(row.password_hash);
+    if(!credential) return json({ok:false,code:"credential_upgrade_required",error:"Format kredensial akun belum didukung. Hubungi Admin untuk pemulihan akun."},409,origin);
+    if(credential.kind==="legacy"){
+      let upgraded;
+      try{
+        const verifier=await v8PasswordVerifier(env,credential.salt,credential.digest);
+        upgraded=v8FormatCredentialHash(credential.salt,verifier);
+      }catch(error){
+        return json({ok:false,code:"password_security_not_ready",error:"Konfigurasi keamanan akun belum siap."},503,origin);
+      }
+      await db.prepare("UPDATE v8_account_credentials SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND password_hash=?")
+        .bind(upgraded,row.account_id,row.password_hash).run();
+      credential=v8ParseCredentialHash(upgraded);
+    }
+    return json({ok:true,kdf:"argon2id",salt:credential.salt,memory_size:credential.memorySize,iterations:credential.iterations,parallelism:credential.parallelism,hash_length:credential.hashLength},200,origin);
+  }
   if(p==="/api/v1/auth/signup"&&method==="POST"){
     const fullName=v8CleanText(body.full_name,120), role=String(body.account_type||"");
-    const password=String(body.password||""), nickname=v8CleanText(body.username,40);
+    const nickname=v8CleanText(body.username,40);
+    const passwordSaltBytes=v8DecodeBase64Url(String(body.password_salt||""));
+    const passwordProofBytes=v8DecodeBase64Url(String(body.password_proof||""));
     const deviceId=v8DeviceId(request,body);
     if(fullName.length<2) return json({error:"Nama lengkap minimal dua karakter."},400,origin);
     if(!V8_TYPES.has(role)) return json({error:"Jenis akun tidak valid."},400,origin);
-    if(password.length<10||password.length>128) return json({error:"Password harus terdiri dari 10 sampai 128 karakter."},400,origin);
+    if(passwordSaltBytes?.length!==16||passwordProofBytes?.length!==32) return json({error:"Data keamanan password tidak valid. Muat ulang halaman dan coba kembali."},400,origin);
     const existing=await db.prepare("SELECT account_id,username,verification_status FROM v8_accounts WHERE lower(full_name)=lower(?) OR lower(username)=lower(?) LIMIT 1").bind(fullName,nickname.replace(/^@/,"").toLowerCase()).first();
     if(existing?.verification_status==="verified") return json({ok:false,code:"already_verified",message:"Akun telah terverifikasi, silahkan Login.",username:existing.username},409,origin);
     if(existing) return json({ok:false,code:"account_exists",message:"Akun dengan nama atau username tersebut sudah ada. Silakan Login atau hubungi admin.",username:existing.username},409,origin);
@@ -1321,7 +1401,14 @@ async function handleV8(request,env,db,url,origin) {
     if(Number(n?.n||0)>=5) return json({error:"Batas lima akun pada perangkat ini sudah tercapai."},409,origin);
     let username;
     try{username=await v8UniqueUsername(db,nickname,fullName);}catch(e){return json({error:e.message},409,origin);}
-    const passwordHash=await argon2id({password,salt:v8Random(),parallelism:1,iterations:3,memorySize:19456,hashLength:32,outputType:"encoded"});
+    const passwordSalt=v8EncodeBase64Url(passwordSaltBytes);
+    const passwordProof=v8EncodeBase64Url(passwordProofBytes);
+    let passwordHash;
+    try{
+      passwordHash=v8FormatCredentialHash(passwordSalt,await v8PasswordVerifier(env,passwordSalt,passwordProof));
+    }catch(error){
+      return json({error:"Konfigurasi keamanan akun belum siap.",code:"password_security_not_ready"},503,origin);
+    }
     const accountId="usr_"+crypto.randomUUID().replace(/-/g,"");
     const verification=archive?"pending":"unverified";
     // Keep the legacy app_users identifier aligned with this account ID.
@@ -1342,16 +1429,25 @@ async function handleV8(request,env,db,url,origin) {
       claim_pending:!!archive,message:archive?"Akun dibuat. Klaim nama arsip menunggu persetujuan admin.":"Akun berhasil dibuat."},201,origin,v8Cookie(issued.token));
   }
   if(p==="/api/v1/auth/login"&&method==="POST"){
-    const identifier=v8CleanText(body.identifier,120).replace(/^@/,""),password=String(body.password||"");
+    const identifier=v8CleanText(body.identifier,120).replace(/^@/,"");
+    const passwordSalt=String(body.password_salt||"");
+    const passwordProofBytes=v8DecodeBase64Url(String(body.password_proof||""));
+    const passwordProof=passwordProofBytes?.length===32?v8EncodeBase64Url(passwordProofBytes):"";
     const deviceId=v8DeviceId(request,body);
-    if(identifier.length<2||!password) return json({error:"Nama lengkap/username dan password wajib diisi."},400,origin);
+    if(identifier.length<2||!passwordSalt||!passwordProof) return json({error:"Nama lengkap/username dan password wajib diisi."},400,origin);
     const identifierHash=await v8Hash(identifier.toLowerCase());
     const attempts=await db.prepare("SELECT failed_attempts,locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
     if(attempts?.locked_until && new Date(attempts.locked_until+"Z").getTime()>Date.now()) return json({error:"Login sementara dikunci. Coba lagi 15 menit kemudian."},429,origin);
     const row=await db.prepare("SELECT a.account_id,a.account_status,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) LIMIT 1")
       .bind(identifier,identifier).first();
     let valid=false;
-    if(row?.password_hash){try{valid=await argon2Verify({password,hash:row.password_hash});}catch{valid=false;}}
+    const credential=row?.password_hash?v8ParseCredentialHash(row.password_hash):null;
+    if(row&&credential?.kind==="peppered"&&v8EqualSecret(passwordSalt,credential.salt)){
+      try{
+        const computed=await v8PasswordVerifier(env,passwordSalt,passwordProof);
+        valid=v8EqualSecret(computed,credential.verifier);
+      }catch{valid=false;}
+    }
     if(!valid||row.account_status!=="active"){
       await v8LoginFailure(db,identifierHash);
       return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);

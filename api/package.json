@@ -2,9 +2,7 @@
   "name": "animasipar-api",
   "private": true,
   "type": "module",
-  "dependencies": {
-    "hash-wasm": "4.13.0"
-  },
+  "dependencies": {},
   "devDependencies": {
     "wrangler": "^4.0.0"
   }
