@@ -208,7 +208,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     if (!db) return;
     const films = Array.isArray(filmData?.results) ? filmData.results : [];
     for (const row of films) {
-      if (row.verification_status !== 'verified' || !row.title) continue;
+      if (!row.title) continue;
       const existing = db.films.find(item => norm(item.title) === norm(row.title));
       const mapped = {
         creator: clean(row.legacy_creator_text),
@@ -219,6 +219,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         year: row.release_year || null,
         trailer: clean(row.trailer_url) || '—',
         posterUrl: clean(row.poster_url), posterAlt: clean(row.poster_alt_text),
+        posterSourceUrl: clean(row.poster_source_url), posterSourceTitle: clean(row.poster_source_title),
         officialWatchUrl: clean(row.official_watch_url),
         studioAccount: clean(row.studio_social_handle) || '—',
         creatorAccount: clean(row.creator_social_handle) || '—',
@@ -236,7 +237,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           creator: mapped.creator || 'Belum tercatat', studio: mapped.studio || '—',
           category: mapped.category || 'Belum terverifikasi', festival: mapped.festival || '—',
           note: mapped.note || '', year: mapped.year, studioAccount: mapped.studioAccount, creatorAccount: mapped.creatorAccount,
-          trailer: mapped.trailer, posterUrl: mapped.posterUrl, posterAlt: mapped.posterAlt, officialWatchUrl: mapped.officialWatchUrl,
+          trailer: mapped.trailer, posterUrl: mapped.posterUrl, posterAlt: mapped.posterAlt, posterSourceUrl: mapped.posterSourceUrl, posterSourceTitle: mapped.posterSourceTitle, officialWatchUrl: mapped.officialWatchUrl,
           posterReferenceNotes: mapped.posterReferenceNotes, trailerReferenceNotes: mapped.trailerReferenceNotes,
           source: mapped.source, serverFilmId: row.film_id });
       }
@@ -247,29 +248,29 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       const group = row.organization_group;
       if (group === 'studio') {
         const existing = db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
         else db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
-          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
+          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'education') {
         const existing = db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; }
         else db.campuses.push({ No: '', Nama: row.organization_name,
-          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
+          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'community') {
         const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
         else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
-          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
+          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       }
     }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
     for (const row of events) {
       if (row.verification_status !== 'verified' || !row.event_name) continue;
       const existing = db.festivals.find(x => norm(x['Nama Festival / Platform']) === norm(row.event_name));
-      if (existing) { if (row.poster_url) existing['Poster URL'] = row.poster_url; }
+      if (existing) { if (row.poster_url) existing['Poster URL'] = row.poster_url; if (row.poster_source_url) existing['Poster Source URL'] = row.poster_source_url; }
       else db.festivals.push({ No: '', 'Nama Festival / Platform': row.event_name,
-        Jenis: row.event_type || 'Acara', 'Kota / Basis': row.city_or_region || row.venue_or_address || '—', 'Poster URL': row.poster_url || '' });
+        Jenis: row.event_type || 'Acara', 'Kota / Basis': row.city_or_region || row.venue_or_address || '—', 'Poster URL': row.poster_url || '', 'Poster Source URL': row.poster_source_url || '' });
     }
   } catch (error) {
     console.warn('AnimaSipar: sinkronisasi database dilewati, katalog lokal tetap digunakan.', error);
@@ -1640,6 +1641,9 @@ function App() {
                             React.createElement("div", { className: "ratingrow" },
                                 React.createElement("span", { className: "pill" }, selectedFilm.festival || 'Jalur belum tercatat'),
                                 React.createElement("span", { className: "pill" }, selectedFilm.source || 'Sumber belum tercatat')),
+                            selectedFilm.posterSourceUrl && React.createElement("div", { className: "review-media-links" },
+                                React.createElement("a", { href: selectedFilm.posterSourceUrl, target: "_blank", rel: "noopener noreferrer" }, (selectedFilm.posterSourceTitle || 'Sumber poster') + ' ↗'),
+                                React.createElement("small", { className: "muted" }, "Media merupakan milik pemegang hak masing-masing. Animadia mencatat sumber untuk keperluan arsip dan tidak mengklaim kepemilikan.")),
                             React.createElement("h3", null, "Kreator yang tercatat"),
                             React.createElement("div", { className: "creator-credit-list" },
                                 creators.filter(c => norm(c.name) === norm(selectedFilm.creator)).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => setSelectedCreator(c) },
