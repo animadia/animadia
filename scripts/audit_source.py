@@ -58,10 +58,8 @@ def check_inline_scripts(path: Path):
 # Public repository identity audit: block obsolete brand strings in paths and text files.
 # The blocked markers are assembled from character codes so they are not repeated in this file.
 blocked_markers = [
+    # Only the former brand is obsolete. "Animadia" is the current project name.
     "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
-    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
-    "".join(chr(n) for n in [65, 78, 73, 77, 65, 83, 73, 65]),
-    "".join(chr(n) for n in [97, 110, 105, 109, 97, 115, 105, 97]),
 ]
 text_suffixes = {
     ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
@@ -80,6 +78,10 @@ for candidate in ROOT.rglob("*"):
             candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError as error:
             raise SystemExit(f"FAIL: cannot inspect {relative}: {error}")
+        # This D1 database was created under the former product identity.
+        # Keep its exact Cloudflare database_name so the Worker binding remains intact.
+        if relative == "api/wrangler.jsonc":
+            candidate_text = candidate_text.replace('"database_name": "animasia-database"', '"database_name": "<preserved-legacy-d1-name>"')
         if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
             identity_findings.append(relative)
 if identity_findings:
