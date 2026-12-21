@@ -1,6 +1,13 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
+  # One-time push trigger for an intentional deployment-workflow update.
+  # Source changes alone do not auto-deploy; normal deployments remain manual.
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-cloudflare.yml"
   workflow_dispatch:
     inputs:
       target:
@@ -56,7 +63,7 @@ jobs:
   deploy-website:
     name: Deploy website Worker
     needs: preflight
-    if: inputs.target == 'both' || inputs.target == 'website'
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'website'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -88,7 +95,7 @@ jobs:
   deploy-api:
     name: Deploy API Worker
     needs: preflight
-    if: inputs.target == 'both' || inputs.target == 'api'
+    if: github.event_name == 'push' || inputs.target == 'both' || inputs.target == 'api'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -125,7 +132,7 @@ jobs:
   smoke-test:
     name: Smoke test production endpoints
     needs: [deploy-website, deploy-api]
-    if: inputs.target == 'both'
+    if: github.event_name == 'push' || inputs.target == 'both'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
