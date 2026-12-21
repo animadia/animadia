@@ -52,6 +52,7 @@ Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, 
 
 Repository memiliki workflow manual `.github/workflows/deploy-cloudflare.yml`. Workflow ini:
 - menjalankan preflight sintaks, konfigurasi Wrangler, dan audit arsip;
+- memakai GitHub Actions standar, tanpa TinyFish atau layanan otomasi browser berbayar;
 - menawarkan target `both`, `website`, atau `api`;
 - berhenti lebih awal jika GitHub Actions secret `CLOUDFLARE_API_TOKEN` belum tersedia;
 - mengambil account ID dari konfigurasi workflow dan tidak meminta token lewat chat;
