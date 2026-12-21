@@ -1172,6 +1172,11 @@ async function v8Hash(value) {
   const d = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value||"")));
   return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
+async function v8CsrfToken(sessionToken) {
+  // Derive a stable CSRF token from the HttpOnly 256-bit session secret.
+  // This keeps separate tabs in sync without exposing the session cookie to JavaScript.
+  return v8Hash("Animadia/session-csrf/v1\\0"+sessionToken);
+}
 function v8CookieValue(request,name) {
   const raw=request.headers.get("Cookie")||"";
   for(const part of raw.split(";")){const p=part.trim();if(p.startsWith(name+"="))return p.slice(name.length+1);}
@@ -1223,7 +1228,7 @@ async function v8IssueSession(db,accountId,deviceId) {
   const order=existing?.display_order || [1,2,3,4,5].find(slot=>!taken.has(slot));
   await db.prepare("INSERT INTO v8_device_accounts(device_hash,account_id,display_order,last_authenticated_at,expires_at) VALUES(?,?,?,CURRENT_TIMESTAMP,datetime('now','+90 days')) ON CONFLICT(device_hash,account_id) DO UPDATE SET last_authenticated_at=CURRENT_TIMESTAMP,expires_at=datetime('now','+90 days')")
     .bind(deviceHash,accountId,order).run();
-  const token=v8Random(), csrf=v8Random();
+  const token=v8Random(), csrf=await v8CsrfToken(token);
   await db.prepare("INSERT INTO v8_sessions(session_id,account_id,token_hash,device_hash,csrf_hash,expires_at,last_used_at) VALUES(?,?,?,?,?,datetime('now','+30 days'),CURRENT_TIMESTAMP)")
     .bind("sess_"+crypto.randomUUID().replace(/-/g,""),accountId,await v8Hash(token),deviceHash,await v8Hash(csrf)).run();
   return {token,csrf,deviceHash};
@@ -1237,7 +1242,11 @@ async function v8Session(request,db,requireCsrf=false) {
   if(!row) return null;
   if(requireCsrf){
     const supplied=request.headers.get("X-CSRF-Token")||"";
-    if(!supplied || await v8Hash(supplied)!==row.csrf_hash) return null;
+    const suppliedHash=supplied?await v8Hash(supplied):"";
+    const stableToken=await v8CsrfToken(token);
+    // Accept the stored random token for sessions created before this change,
+    // and the stable token for all tabs and newly issued sessions.
+    if(!supplied || (suppliedHash!==row.csrf_hash && !v8EqualSecret(supplied,stableToken))) return null;
   }
   await db.prepare("UPDATE v8_sessions SET last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(row.session_id).run();
   return {session:row,deviceHash};
@@ -1474,8 +1483,8 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/auth/session"&&method==="GET"){
     const auth=await v8Session(request,db,false);
     if(!auth) return v8Json({ok:true,user:null,device_accounts:[]},200,origin,v8Cookie(""));
-    const csrf=v8Random();
-    await db.prepare("UPDATE v8_sessions SET csrf_hash=?,last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(await v8Hash(csrf),auth.session.session_id).run();
+    const csrf=await v8CsrfToken(v8CookieValue(request,V8_COOKIE));
+    await db.prepare("UPDATE v8_sessions SET last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(auth.session.session_id).run();
     return json({ok:true,user:await v8PublicAccount(db,auth.session.account_id),device_accounts:await v8DeviceAccounts(db,auth.deviceHash),csrf_token:csrf},200,origin);
   }
   if(p==="/api/v1/auth/device-accounts"&&method==="GET"){
