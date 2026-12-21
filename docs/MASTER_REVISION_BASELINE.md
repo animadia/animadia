@@ -36,7 +36,7 @@ There are exactly four account types. Animator and Kreator are one combined acco
 Account and identity requirements:
 
 - Real server-backed login, not browser-local profiles as the source of identity.
-- Password hashing with Argon2id.
+- Password hashing with Argon2id. Admin-only password recovery must accept a browser-derived Argon2id proof, use the dedicated account pepper, and revoke existing sessions/trusted-device slots without deleting the account or profile.
 - Secure server sessions using `Secure`, `HttpOnly`, and `SameSite` cookies.
 - Maximum five saved accounts per trusted device. This is a device/account-switching limit, not a fifth account type.
 - Account switching must not store or request the password again merely to switch among previously authenticated accounts.
