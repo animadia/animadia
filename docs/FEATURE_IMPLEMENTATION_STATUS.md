@@ -19,7 +19,7 @@
 | Katalog film: pencarian, filter, periode tahun, pengurutan | Sudah ada di main | Saran pencarian terhubung ke runtime v7. |
 | Detail film: informasi produksi, kredit, trailer, rating, dokumentasi, diskusi | Sebagian | Informasi dasar/rating/diskusi ada; pengelolaan dokumentasi dan beberapa media belum end-to-end. |
 | Direktori Studio, Rumah Produksi, Komunitas, Sekolah, dan Kampus | Sudah ada di main | Tetap pertahankan pengelompokan dan profil organisasi. |
-| Festival: Terbaru/Populer, Coming Soon, Arsip, Perlu Verifikasi | Sudah ada di main | Form kontribusi festival sudah ada di main; menunggu deployment. |
+| Festival: Terbaru/Populer, Coming Soon, Arsip, Perlu Verifikasi | Sudah di-deploy; menunggu uji end-to-end | Form kontribusi festival sudah di-deploy; alur kontribusi masih perlu diuji. |
 | Tema terang/gelap dan navigasi mobile horizontal yang tetap terlihat | Sudah ada di main | Tidak diganti menjadi hamburger atau drawer. |
 | Lebar halaman, tooltip direktori, logo poster, grid terpusat, dan arah navigasi v5 | Sudah ada di main | Revisi baru tidak boleh menghapus keputusan visual yang sudah disetujui. |
 
@@ -30,19 +30,19 @@
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
-| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Sudah di main; skema D1 siap, menunggu deploy | Tab Admin Video Film dan API multi-video sudah ada di main; migrasi v6/v10 sudah diterapkan di D1. Menunggu deployment dan uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
-| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian; kode sudah di-deploy dan skema D1 siap, menunggu uji end-to-end | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di main; menunggu deployment. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
-| Sumber, kredit, izin, dan status publikasi dokumentasi | Skema D1 siap; kode sudah di main, menunggu deploy | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi verified + published dengan hak penggunaan yang disetujui setelah Worker dari main dideploy. |
+| Banyak video untuk teaser, trailer, full film, clip, BTS, interview, making-of, dokumentasi | Sudah di-deploy; menunggu uji end-to-end | Tab Admin Video Film dan API multi-video sudah di-deploy; migrasi v6/v10 sudah diterapkan di D1. Masih perlu uji end-to-end. File video tetap berada di penyedia asal, bukan diunduh. |
+| Dokumentasi film berupa teks, gambar, GIF, video, PDF, dan tautan | Sebagian; sudah di-deploy, menunggu uji end-to-end | Migrasi v6/v10 sudah diterapkan di D1 dan seluruh metadata sumber/hak penggunaan tersedia. Kode Admin/API sudah di-deploy. Tamu dapat mengusulkan dokumentasi; setelah disetujui Admin, kiriman menjadi draft sampai hak penggunaan dan verifikasi lengkap. Unggah berkas lokal/galeri banyak lampiran masih menunggu R2 dan UI lanjutan. |
+| Sumber, kredit, izin, dan status publikasi dokumentasi | Sudah di-deploy; menunggu uji end-to-end | Metadata migrasi 0010 sudah diterapkan di D1. API publik hanya mengirim dokumentasi berstatus verified + published dengan hak penggunaan yang disetujui. |
 
 ## 3. Akun, profil, otorisasi, dan komunitas
 
 | Kebutuhan | Status | Catatan |
 |---|---|---|
-| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel v8 sudah diterapkan di D1 produksi. Alur belum dinyatakan aktif sampai uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
-| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di-deploy; uji keamanan dan login nyata masih diperlukan. Jangan gunakan localStorage sebagai sumber identitas/password. |
-| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel perangkat tepercaya sudah tersedia di D1; kode switch account sudah di main dan perlu diuji setelah deploy. Password tidak ditampilkan ke Admin. |
+| Empat tipe akun: Penonton, Kreator, Studio, Komunitas | Sudah di-deploy; menunggu uji end-to-end | Tabel v8 sudah diterapkan di D1 produksi. Alur belum dinyatakan aktif sampai uji login selesai. Tidak boleh mengembalikan Animator sebagai jenis terpisah. |
+| Autentikasi server, Argon2id, cookie aman, CSRF, sesi server | Sudah di-deploy; menunggu uji end-to-end | Tabel akun/sesi/kredensial sudah diterapkan di D1. Kode login sudah di-deploy; uji keamanan dan login nyata masih diperlukan. Jangan gunakan localStorage sebagai sumber identitas/password. |
+| Maksimal lima akun tersimpan per perangkat tepercaya dan account switcher dengan avatar | Sudah di-deploy; menunggu uji end-to-end | Tabel perangkat tepercaya tersedia di D1; account switcher sudah di-deploy dan perlu diuji. Password tidak ditampilkan ke Admin. |
 | Klaim identitas arsip dan badge verifikasi | Sudah di-deploy; menunggu uji end-to-end | Fitur klaim sudah di main; persetujuan Admin diperlukan sebelum klaim dianggap resmi. |
-| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Skema D1 siap; kode sudah di main, menunggu deploy | Tabel profil dan postingan tersedia di D1. Kode profil sudah di main dan perlu diuji setelah deploy; avatar/cover upload menunggu R2. |
+| Profil publik `@username`, bio, avatar, cover, tautan sosial, postingan | Sudah di-deploy; sebagian; unggah avatar/cover menunggu R2 | Tabel profil dan postingan tersedia di D1. Fitur profil sudah di-deploy dan perlu diuji; unggah avatar/cover masih menunggu R2. |
 | Profil organisasi, tautan sosial, postingan organisasi, dan keanggotaan | Sebagian | Permintaan anggota/izin edit dan tabel profil organisasi tersedia di D1; kode sudah di main, integrasi seluruh aksi/publikasi masih perlu diuji. |
 | Peran anggota dan izin edit per film/arsip | Sebagian | Jalur permintaan izin dan review Admin sudah di main; perlu pengujian otorisasi dengan akun nyata setelah deploy. |
 | Komentar pengunjung dan balasan | Sudah di-deploy; menunggu uji end-to-end | Komentar yang belum berstatus verifikasi masuk antrean moderasi. Like/dislike tersimpan di D1 dengan satu reaksi aktif per akun atau pengunjung pada tiap komentar. |
@@ -75,7 +75,7 @@
 | CRUD film, organisasi, festival/acara | Sudah ada di main | Pertahankan alur Admin yang berjalan. |
 | Impor Excel dengan preview dan ekspor data | Sudah ada di main | Jangan impor arsip secara massal tanpa rekonsiliasi data dan status review. |
 | Upload media ke R2 | Terblokir | Memerlukan bucket dan binding R2 yang benar. |
-| Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Skema D1 siap; kode sudah di main | Migrasi v8/v9 sudah diterapkan di D1. Panel Admin menunggu deployment dan uji otorisasi end-to-end. |
+| Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Sudah di-deploy; menunggu uji otorisasi end-to-end | Migrasi v8/v9 sudah diterapkan di D1. Panel Admin sudah di-deploy dan perlu diuji dengan akun dan peran nyata. |
 | Visual Editor v5: pilih elemen, navigasi, edit teks/tautan/gambar, crop/alt, warna/ukuran/spacing, drag, hide/show/reset, undo/redo | Sudah ada di main | Scope media per entitas dijaga. |
 | Menyusun ulang DOM bebas atau membuat section kompleks dari editor | Bukan bagian dari kemampuan saat ini | Jangan dipromosikan sebagai fitur yang sudah didukung. |
 
@@ -102,4 +102,4 @@
 - Jadikan dokumen ini dan `MASTER_REVISION_BASELINE.md` sebagai checklist kerja; jangan mengganti desain atau membangun ulang UI tanpa permintaan.
 - Implementasi dianggap selesai hanya jika UI, API, database, otorisasi, validasi, error handling, dan pengujian saling sesuai.
 - Pertahankan migrasi database yang aditif. Jangan menghapus atau menimpa data arsip lama.
-- Jangan menyebut fitur sebagai aktif di produksi sebelum deployment dan uji langsung berhasil.
+- Jangan menyebut fitur sebagai aktif di produksi sebelum uji langsung pada alur terkait berhasil.
