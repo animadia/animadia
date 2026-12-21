@@ -42,6 +42,7 @@
 - The embedded website catalogue contains 548 films. The reconciliation reports 547 shared titles, 40 workbook-only titles, and one site-only record.
 
 ## Public catalogue and Admin visibility
+- Public film, organization, and event API responses now use a 10-minute edge cache for the main website origin. The browser keeps a 24-hour fallback cache for public catalogue responses; the Admin keeps a session-only fallback for film rows. This reduces repeated D1 reads and preserves the last successful poster/data payload during temporary D1 read-limit failures. D1 remains the source of truth; cached data is explicitly marked as potentially stale when API reads fail.
 
 - The Admin film list now displays per-record publication and verification status, plus a whole-dataset count of public-eligible, draft, archived/inactive, and verification states. This is read-only UI guidance; it does not change publication status or D1 records.
 
