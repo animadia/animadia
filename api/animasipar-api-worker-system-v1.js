@@ -1210,7 +1210,7 @@ async function attachV7FilmBanners(db, rows) {
   if(!keyed.length)return rows;
   const byKey=new Map();
   for(let offset=0;offset<keyed.length;offset+=400){
-    const chunk=keyed.slice(offset,offset+400),placeholders=chunk.map(()=>"?").join(",");
+    const chunk=keyed.slice(offset,offset+90),placeholders=chunk.map(()=>"?").join(",");
     const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner' AND film_key IN ("+placeholders+")").bind(...chunk).all();
     for(const item of result.results||[])byKey.set(item.film_key,item.url);
   }
