@@ -978,10 +978,12 @@ function App() {
     const renderProfilePost = post => React.createElement("article", { className: "profile-post", key: post.post_id },
       React.createElement("small", null, new Date(post.created_at).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })),
       post.body && React.createElement("p", null, post.body),
-      (post.media || []).map(media => React.createElement("a", { key: media.url, href: media.url, target: "_blank", rel: "noreferrer" },
-        /\.(png|jpe?g|webp|gif)(\?.*)?$/i.test(media.url)
-          ? React.createElement("img", { src: media.url, alt: media.alt || "Media postingan" })
-          : "Buka media ↗")));
+      (post.media || []).map(media => {
+        const url=String(media.url||"");
+        if(/\\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(url)) return React.createElement("img",{key:url,src:url,alt:media.alt||"Media postingan"});
+        if(/\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(url)) return React.createElement("video",{key:url,src:url,controls:true,preload:"metadata",playsInline:true});
+        return React.createElement("a",{key:url,href:url,target:"_blank",rel:"noreferrer"},"Buka media ↗");
+      }));
 
     const renderProfilePage = () => {
       if (profileView?.loading) return React.createElement("div", { className: "empty-state" }, "Memuat profil…");
@@ -1098,13 +1100,16 @@ function App() {
           React.createElement("p",null,"Teaser, trailer, cuplikan, wawancara, dan materi resmi."))),
         React.createElement("div",{className:"film-video-grid"},videos.map(video=>{
           const isEmbed=["youtube","vimeo"].includes(video.provider)&&!!video.embed_url;
+          const isDirectVideo=video.provider==="other"&&/\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(video.source_url||"");
           const media=isEmbed
             ?React.createElement("div",{className:"film-video-frame"},React.createElement("iframe",{
               src:video.embed_url,title:video.title||videoRoleLabel(video.video_role),
               loading:"lazy",allow:"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
               allowFullScreen:true,referrerPolicy:"strict-origin-when-cross-origin"
             }))
-            :React.createElement("a",{className:"film-video-link",href:video.source_url,target:"_blank",rel:"noreferrer"},"Buka video ↗");
+            :isDirectVideo
+              ?React.createElement("div",{className:"film-video-frame"},React.createElement("video",{src:video.source_url,controls:true,preload:"metadata",playsInline:true}))
+              :React.createElement("a",{className:"film-video-link",href:video.source_url,target:"_blank",rel:"noreferrer"},"Buka video ↗");
           return React.createElement("article",{className:"film-video-card",key:video.video_id},
             media,
             React.createElement("div",{className:"film-video-copy"},
@@ -1133,6 +1138,8 @@ function App() {
                 allow:"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share",
                 allowFullScreen:true,referrerPolicy:"strict-origin-when-cross-origin"
               }));
+            }else if(media.media_type==="video"&&media.source_url){
+              element=React.createElement("div",{className:"film-video-frame"},React.createElement("video",{src:media.source_url,controls:true,preload:"metadata",playsInline:true}));
             }else{
               element=React.createElement("a",{href:media.source_url,target:"_blank",rel:"noreferrer"},
                 media.media_type==="pdf"?"Buka dokumen PDF ↗":media.media_type==="video"?"Buka video ↗":"Buka lampiran ↗");
