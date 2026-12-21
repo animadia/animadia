@@ -889,7 +889,14 @@ function App() {
       const profile_layout={sections:{about:fields.get('show_about')==='on',links:fields.get('show_links')==='on',posts:fields.get('show_posts')==='on'},customSections};
       const payload={display_name:fields.get('display_name'),biography:fields.get('biography'),location:fields.get('location'),website:fields.get('website'),avatar_url:fields.get('avatar_url'),cover_url:fields.get('cover_url'),links,profile_layout};
       try{
-        await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)});
+        const result=await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)});
+        const updatedProfile=result.profile;
+        if(updatedProfile){
+          setAuthUser(current=>current?.account_id===updatedProfile.account_id?{...current,...updatedProfile}:current);
+          setAccounts(current=>current.map(account=>account.account_id===updatedProfile.account_id
+            ?{...account,display_name:updatedProfile.display_name,avatar_url:updatedProfile.avatar_url}
+            :account));
+        }
         setProfileEditMode(false);
         await openProfile(profile.username);
         setProfileNotice('Perubahan profil berhasil disimpan.');
@@ -1637,7 +1644,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                         React.createElement("option", { value: "community" }, "Komunitas")),
                     React.createElement("label", { className: "fieldlabel" }, "Nama Lengkap"),
                     React.createElement("input", { className: "field", name: "full_name", required: true, autoComplete: "name", defaultValue: profileView?.profile?.is_placeholder ? profileView.profile.full_name : "", placeholder: "Nama sesuai identitas / nama resmi", onBlur: e => authCheckName(e.target.value) }),
-                    React.createElement("label", { className: "fieldlabel" }, "Nickname / @username (opsional)"),
+                    React.createElement("label", { className: "fieldlabel" }, "Username / @username (opsional)"),
                     React.createElement("input", { className: "field", name: "username", autoComplete: "username", placeholder: "contoh: augies-aulia" }),
                     authNameMatch && React.createElement("label", { className: "claim-consent" },
                         React.createElement("input", { type: "checkbox", name: "existing_identity_consent", required: true }),
