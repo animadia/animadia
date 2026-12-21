@@ -473,6 +473,7 @@ function App() {
     const [profileView, setProfileView] = useState(null), [profileEditMode, setProfileEditMode] = useState(false), [profileNotice, setProfileNotice] = useState('');
     const [accountAddMode, setAccountAddMode] = useState(false);
     const [accountAccess, setAccountAccess] = useState(null), [accessNotice, setAccessNotice] = useState(''), [accessBusy, setAccessBusy] = useState(false);
+    const [watchLinkBusy, setWatchLinkBusy] = useState(false), [watchLinkNotice, setWatchLinkNotice] = useState('');
     const [ratings, setRatings] = useState(readStore('animasipar.v3.ratings', {})), [comments, setComments] = useState(readStore('animasipar.v3.comments', {}));
     const [commentReactions, setCommentReactions] = useState({});
     const [filmContent, setFilmContent] = useState({});
@@ -1063,6 +1064,39 @@ function App() {
       try { const file=fields.get('media_file');if(file&&file.size){const fd=new FormData();fd.append('file',file);fd.append('asset_role','post');url=(await authUpload('/api/v1/profile/media',fd)).url;} const media=url?[{url,alt:String(fields.get('media_alt')||'').trim()}]:[]; const profile=profileView?.profile; await authRequest('/api/v1/profile/posts',{method:'POST',body:JSON.stringify({body:fields.get('body'),media,...(profile?.is_organization_profile?{organization_id:profile.organization_id}:{})})}); await openProfile(profile?.username||authUser.username); }
       catch(error) { setProfileNotice(error.message); }
     };
+    const submitWatchLinkSuggestion = async e => {
+      e.preventDefault();
+      if (!selectedFilm || watchLinkBusy) return;
+      const fields=e.currentTarget.elements;
+      const proposedUrl=String(fields.namedItem('watch_url')?.value||'').trim();
+      const note=String(fields.namedItem('watch_note')?.value||'').trim();
+      let parsedUrl;
+      try { parsedUrl=new URL(proposedUrl); } catch { setWatchLinkNotice('Masukkan tautan menonton yang valid.'); return; }
+      if (parsedUrl.protocol!=='https:') { setWatchLinkNotice('Tautan harus menggunakan HTTPS.'); return; }
+      setWatchLinkBusy(true); setWatchLinkNotice('');
+      try {
+        const filmTitle=String(selectedFilm.title||'Film tanpa judul').trim();
+        const detail=['Film: '+filmTitle,'Tautan menonton yang diusulkan: '+parsedUrl.toString(),note?'Catatan: '+note:''].filter(Boolean).join('\\n');
+        const result=await post('/api/v1/contributions',{
+          contribution_type:'data_report',
+          section_key:'official_watch_url',
+          title:'Usulan tautan menonton: '+filmTitle,
+          body:detail,
+          source_url:parsedUrl.toString(),
+          contributor_name:currentAccount?.name||'Anonim',
+          entity_type:'film',
+          entity_id:String(selectedFilm.serverFilmId||'')
+        });
+        if(!result?.ok) throw new Error(result?.error||'Usulan tautan belum berhasil dikirim.');
+        setModal('');
+        setWatchLinkNotice('Usulan berhasil dikirim dan menunggu pemeriksaan Admin. Tautan resmi belum berubah.');
+      } catch(error) {
+        setWatchLinkNotice(error?.message||'Usulan tautan belum berhasil dikirim.');
+      } finally {
+        setWatchLinkBusy(false);
+      }
+    };
+
     const submitForm = async e => {
       e.preventDefault(); const fields=e.currentTarget.elements;
       const title=fields.namedItem('title').value.trim(), detail=fields.namedItem('detail').value;
@@ -1686,7 +1720,8 @@ function App() {
                                 React.createElement("span", { className: "muted" }, selectedFilm.note || 'Belum tersedia')),
                             selectedFilm.trailer && selectedFilm.trailer !== '—' && React.createElement("a", { className: "sidebtn secondary", href: selectedFilm.trailer, target: "_blank", rel: "noreferrer" }, "Buka tautan teaser \u2197"),
                             selectedFilm.officialWatchUrl && React.createElement("a", { className: "sidebtn", href: selectedFilm.officialWatchUrl, target: "_blank", rel: "noreferrer" }, "Tonton resmi \u2197"),
-                            React.createElement("button", { className: "sidebtn", onClick: () => setModal('feedback') }, "Usulkan tautan menonton \u2197"))),
+                            React.createElement("button", { type: "button", className: "sidebtn", "aria-haspopup": "dialog", onClick: e => { e.preventDefault(); e.stopPropagation(); setWatchLinkNotice(''); setModal('watch-link'); } }, "Usulkan tautan menonton \u2197"),
+                            watchLinkNotice && React.createElement("p", { className: "muted small-note", role: "status" }, watchLinkNotice))),
                     renderFilmVideos(selectedFilm),
                     renderFilmDocumentation(selectedFilm),
                     renderExternalRatings(selectedFilm),
@@ -1938,6 +1973,19 @@ modal === 'account' && React.createElement("div", { className: "overlay" },
                 ["studio","community"].includes(authUser.account_type) && authUser.verification_status === 'verified' && React.createElement("button", { className: "action secondary-action", onClick: () => setModal('organization-application') }, "Ajukan profil organisasi"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
+modal === 'watch-link' && React.createElement("div", { className: "overlay" },
+            React.createElement("form", { className: "profile-modal", role: "dialog", "aria-modal": true, "aria-labelledby": "watch-link-title", onClick: e => e.stopPropagation(), onSubmit: submitWatchLinkSuggestion },
+                React.createElement("button", { type: "button", className: "close", "aria-label": "Tutup", onClick: () => setModal('') }, "×"),
+                React.createElement("h2", { id: "watch-link-title" }, "Usulkan tautan menonton"),
+                React.createElement("p", { className: "muted" }, "Usulan ini masuk antrean pemeriksaan Admin. Tautan resmi film tidak akan berubah otomatis."),
+                React.createElement("label", { className: "fieldlabel" }, "Film"),
+                React.createElement("input", { className: "field", value: selectedFilm?.title||'', readOnly: true }),
+                React.createElement("label", { className: "fieldlabel" }, "Tautan menonton yang diusulkan"),
+                React.createElement("input", { className: "field", name: "watch_url", type: "url", required: true, placeholder: "https://...", autoComplete: "url" }),
+                React.createElement("label", { className: "fieldlabel" }, "Catatan untuk Admin (opsional)"),
+                React.createElement("textarea", { className: "field", name: "watch_note", rows: "3", placeholder: "Misalnya kanal resmi atau keterangan sumber..." }),
+                watchLinkNotice && React.createElement("p", { className: "muted", role: "status" }, watchLinkNotice),
+                React.createElement("button", { className: "action", type: "submit", disabled: watchLinkBusy }, watchLinkBusy ? "Mengirim usulan..." : "Kirim untuk ditinjau"))),
 ['event', 'document', 'feedback', 'cinema', 'profile-correction', 'festival-info', 'festival-schedule', 'festival-update', 'film-submit'].includes(modal) && React.createElement("div", { className: "overlay" },
             React.createElement("form", { className: "profile-modal", onClick: e => e.stopPropagation(), onSubmit: submitForm },
                 React.createElement("button", { type: "button", className: "close", onClick: () => setModal('') }, "\u00D7"),
