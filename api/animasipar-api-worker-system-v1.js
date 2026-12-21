@@ -472,6 +472,46 @@ async function handleAdmin(request, env, db, url, origin) {
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
   }
+  if (url.pathname === "/api/v1/admin/review-summary" && request.method === "GET") {
+    try { await ensureV8(db); await ensureFilmCreditSchema(db); }
+    catch(error) { return json({error:"Antrean review belum siap.",detail:String(error?.message||error).slice(0,300)},503,origin); }
+    const checks=await Promise.all([
+      db.prepare("SELECT COUNT(*) AS n FROM v8_accounts WHERE account_status='active' AND verification_status IN ('pending','unverified')").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_identity_claim_requests WHERE request_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_contributions WHERE review_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_comments WHERE moderation_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM media_assets WHERE archived_at IS NULL AND approval_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_profile_media WHERE rights_status='unverified'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_organization_memberships WHERE membership_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_permission_requests WHERE request_status='pending'").first(),
+      db.prepare("SELECT COUNT(*) AS n FROM v8_film_credit_requests WHERE request_status='pending'").first()
+    ]);
+    const keys=["accounts","identity_claims","contributions","comments","media","profile_media","memberships","permissions","credits"];
+    const counts={};let total=0;
+    keys.forEach((name,index)=>{counts[name]=Number(checks[index]?.n||0);total+=counts[name];});
+    return json({ok:true,total_pending:total,counts,checked_at:new Date().toISOString()},200,origin);
+  }
+  if (url.pathname === "/api/v1/admin/film-credit-requests" && request.method === "GET") {
+    try { await ensureV8(db); await ensureFilmCreditSchema(db); }
+    catch(error) { return json({error:"Antrean kredit belum siap.",detail:String(error?.message||error).slice(0,300)},503,origin); }
+    const status=String(url.searchParams.get("status")||"pending");
+    if(!["pending","approved","rejected","needs_information","all"].includes(status)) return json({error:"Filter status kredit tidak valid."},400,origin);
+    const where=status==="all"?"":"WHERE r.request_status=?";
+    const rows=await db.prepare("SELECT r.credit_request_id,r.film_id,f.title AS film_title,r.account_id,a.full_name,a.display_name,a.username,r.role_key,r.role_label,r.contributor_note,r.source_url,r.request_status,r.created_at FROM v8_film_credit_requests r JOIN films f ON f.film_id=r.film_id JOIN v8_accounts a ON a.account_id=r.account_id "+where+" ORDER BY r.created_at ASC LIMIT 300").bind(...(status==="all"?[]:[status])).all();
+    return json({ok:true,status,count:rows.results?.length||0,results:rows.results||[]},200,origin);
+  }
+  if (url.pathname.startsWith("/api/v1/admin/film-credit-requests/") && request.method === "PATCH") {
+    try { await ensureV8(db); await ensureFilmCreditSchema(db); }
+    catch(error) { return json({error:"Antrean kredit belum siap.",detail:String(error?.message||error).slice(0,300)},503,origin); }
+    const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/film-credit-requests/".length));
+    const body=await request.json().catch(()=>({}));
+    const status=String(body.request_status||"");
+    if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status usulan kredit tidak valid."},400,origin);
+    const row=await db.prepare("SELECT credit_request_id FROM v8_film_credit_requests WHERE credit_request_id=? AND request_status='pending'").bind(id).first();
+    if(!row) return json({error:"Usulan kredit tidak ditemukan atau sudah diproses."},404,origin);
+    await db.prepare("UPDATE v8_film_credit_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE credit_request_id=?").bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
+    return json({ok:true,credit_request_id:id,request_status:status,message:status==="approved"?"Kredit disetujui dan ditampilkan pada detail film.":"Status usulan kredit diperbarui."},200,origin);
+  }
 
   if (url.pathname === "/api/v1/admin/media" && request.method === "POST") {
     return uploadMedia(request, env, db, origin);
@@ -1307,6 +1347,33 @@ async function ensureV8(db) {
   if(missing.length) throw new Error("Skema akun belum siap. Terapkan migrasi 0008 dan 0009 setelah backup dan uji staging. Tabel belum tersedia: "+missing.join(", "));
   v8Ready = true;
 }
+let filmCreditSchemaReady = false;
+async function ensureFilmCreditSchema(db) {
+  if (filmCreditSchemaReady) return;
+  await db.prepare("CREATE TABLE IF NOT EXISTS v8_film_credit_requests (credit_request_id TEXT PRIMARY KEY, film_id TEXT NOT NULL REFERENCES films(film_id), account_id TEXT NOT NULL REFERENCES v8_accounts(account_id), role_key TEXT NOT NULL, role_label TEXT NOT NULL, contributor_note TEXT NOT NULL DEFAULT '', source_url TEXT NOT NULL DEFAULT '', request_status TEXT NOT NULL DEFAULT 'pending' CHECK(request_status IN ('pending','approved','rejected','needs_information')), reviewer_note TEXT NOT NULL DEFAULT '', reviewed_by TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, reviewed_at TEXT)").run();
+  await db.prepare("CREATE INDEX IF NOT EXISTS idx_v8_film_credit_queue ON v8_film_credit_requests(request_status,created_at)").run();
+  await db.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_v8_film_credit_pending_unique ON v8_film_credit_requests(film_id,account_id,role_key) WHERE request_status='pending'").run();
+  filmCreditSchemaReady = true;
+}
+const FILM_CREDIT_ROLES = Object.freeze({
+  animation_director: "Sutradara Animasi",
+  animator_2d: "Animator 2D",
+  animator_3d: "Animator 3D",
+  storyboard_artist: "Storyboard Artist",
+  character_designer: "Desainer Karakter",
+  background_artist: "Background Artist",
+  layout_artist: "Layout Artist",
+  modeler_3d: "3D Modeler",
+  rigger: "Rigger",
+  compositor: "Compositor",
+  editor: "Editor",
+  voice_actor: "Pengisi Suara",
+  sound_designer: "Sound Designer",
+  music_composer: "Komposer Musik",
+  producer: "Produser",
+  writer: "Penulis Naskah",
+  other: "Lainnya"
+});
 const V8_ARGON2_PARAMS = Object.freeze({ memorySize: 19456, iterations: 3, parallelism: 1, hashLength: 32 });
 const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=2$";
 
@@ -1596,7 +1663,8 @@ async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
   const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p==="/api/v1/profile-search"||p.startsWith("/api/v1/profiles/")||
     p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/comment-reactions"||p==="/api/v1/contributions"||
-    p==="/api/v1/account/access"||p==="/api/v1/organization-memberships"||p.startsWith("/api/v1/organization-memberships/")||p==="/api/v1/permission-requests";
+    p==="/api/v1/account/access"||p==="/api/v1/organization-memberships"||p.startsWith("/api/v1/organization-memberships/")||p==="/api/v1/permission-requests"||
+    p==="/api/v1/film-credit-requests"||/^\/api\/v1\/films\/[^/]+\/credits$/.test(p);
   if(!isV8) return null;
   try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
   const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
@@ -2013,6 +2081,36 @@ async function handleV8(request,env,db,url,origin) {
     await db.prepare("INSERT INTO v8_comments(comment_id,film_id,parent_id,account_id,visitor_hash,display_name,body,moderation_status) VALUES(?,?,?,?,?,?,?,?)")
       .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody,moderationStatus).run();
     return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,moderation_status:moderationStatus,created_at:new Date().toISOString()}},201,origin);
+  }
+  const publicCreditsMatch=p.match(/^\\/api\\/v1\\/films\\/([^/]+)\\/credits$/);
+  if(publicCreditsMatch&&method==="GET"){
+    await ensureFilmCreditSchema(db);
+    const filmId=decodeURIComponent(publicCreditsMatch[1]);
+    const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published'").bind(filmId).first();
+    if(!film) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
+    const rows=await db.prepare("SELECT r.credit_request_id,r.role_key,r.role_label,r.contributor_note,r.source_url,r.created_at,a.username,a.display_name,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url FROM v8_film_credit_requests r JOIN v8_accounts a ON a.account_id=r.account_id LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE r.film_id=? AND r.request_status='approved' AND a.account_status='active' ORDER BY r.created_at ASC LIMIT 100").bind(filmId).all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
+  if(p==="/api/v1/film-credit-requests"&&method==="POST"){
+    const auth=await v8Session(request,db,true);
+    if(!auth) return json({error:"Login diperlukan untuk mengusulkan kredit."},401,origin);
+    if(auth.session.account_type!=="creator") return json({error:"Fitur Tambahkan Kredit tersedia untuk akun Kreator."},403,origin);
+    await ensureFilmCreditSchema(db);
+    const filmId=v8CleanText(body.film_id,180);
+    const roleKey=String(body.role_key||"");
+    const roleLabel=roleKey==="other"?v8CleanText(body.custom_role,100):FILM_CREDIT_ROLES[roleKey];
+    const note=v8CleanText(body.contributor_note,1200);
+    const source=body.source_url?v8SafeUrl(body.source_url):"";
+    if(!filmId||!FILM_CREDIT_ROLES[roleKey]||!roleLabel) return json({error:"Film dan jenis kontribusi wajib dipilih."},400,origin);
+    if(body.source_url&&!source) return json({error:"Tautan bukti harus menggunakan HTTPS."},400,origin);
+    const film=await db.prepare("SELECT film_id,title FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published'").bind(filmId).first();
+    if(!film) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
+    const duplicate=await db.prepare("SELECT credit_request_id,request_status FROM v8_film_credit_requests WHERE film_id=? AND account_id=? AND role_key=? AND request_status IN ('pending','approved') LIMIT 1").bind(filmId,auth.session.account_id,roleKey).first();
+    if(duplicate?.request_status==="approved") return json({error:"Kredit dengan peran tersebut sudah tercatat pada film ini."},409,origin);
+    if(duplicate?.request_status==="pending") return json({error:"Usulan kredit dengan peran tersebut sudah menunggu review Admin."},409,origin);
+    const id="crd_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_film_credit_requests(credit_request_id,film_id,account_id,role_key,role_label,contributor_note,source_url) VALUES(?,?,?,?,?,?,?)").bind(id,filmId,auth.session.account_id,roleKey,roleLabel,note,source).run();
+    return json({ok:true,credit_request_id:id,request_status:"pending",message:"Usulan kredit dikirim dan menunggu persetujuan Admin. Kredit belum ditampilkan pada arsip."},201,origin);
   }
   if(p==="/api/v1/contributions"&&method==="GET"){
     const entityType=v8CleanText(url.searchParams.get("entity_type"),40);
