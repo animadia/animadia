@@ -179,9 +179,27 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       return await response.json();
     } finally { clearTimeout(timer); }
   }
+  async function getAllPublishedFilmPages() {
+    const pageSize = 100;
+    const first = await get('/api/v1/films?limit=' + pageSize + '&offset=0');
+    if (!first || !Array.isArray(first.results)) return first;
+    const total = Math.max(Number(first.total) || first.results.length, first.results.length);
+    const pageCount = Math.min(Math.ceil(total / pageSize), 50);
+    if (pageCount <= 1) return first;
+    const offsets = Array.from({ length: pageCount - 1 }, (_, i) => (i + 1) * pageSize);
+    const pages = await Promise.all(offsets.map(offset => get('/api/v1/films?limit=' + pageSize + '&offset=' + offset)));
+    const results = [...first.results];
+    let incomplete = false;
+    pages.forEach((page, index) => {
+      if (page && Array.isArray(page.results)) results.push(...page.results);
+      else incomplete = true;
+    });
+    if (incomplete) console.warn('AnimaSipar: sebagian halaman film belum dapat dimuat; poster pada entri yang sudah dipublikasikan mungkin belum lengkap.');
+    return { ...first, results, loaded_pages: 1 + pages.filter(Boolean).length, total };
+  }
   try {
     const [filmData, orgData, eventData] = await Promise.all([
-      get('/api/v1/films?limit=100&offset=0'),
+      getAllPublishedFilmPages(),
       get('/api/v1/organizations?limit=200'),
       get('/api/v1/events?limit=200')
     ]);
