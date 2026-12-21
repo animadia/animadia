@@ -41,6 +41,10 @@ CSV v5 hanya memuat tabel film. Untuk rekap studio, sekolah/kampus, komunitas, d
 
 Untuk poster dengan beberapa alternatif pada satu sel, pemilih memberi prioritas pada label poster dan rasio 2:3. Judul layar, title card, thumbnail, atau visual resmi yang tidak dinyatakan sebagai poster tidak dipilih sebagai poster utama. Semua teks sumber tetap disimpan sebagai catatan supaya dapat diperiksa ulang.
 
+Alamat Instagram, Facebook, TikTok, Pinterest, X/Twitter, Threads, YouTube, dan Vimeo dikenali sebagai halaman/postingan, bukan file gambar. Tautan tersebut tidak otomatis dijadikan poster_url; seluruh sumber aslinya tetap berada di poster_reference_notes. Pada editor film, bagian **Alternatif poster dari catatan workbook** menampilkan kandidat yang dapat dicoba sebagai poster. Admin dapat membuka tautan halaman sosial untuk memeriksa sumber, tetapi harus memasukkan URL gambar langsung secara terpisah.
+
+URL gambar diperiksa melalui pratinjau browser sebelum penyimpanan. Tautan harus HTTPS dan pratinjaunya harus berhasil dimuat sebagai gambar. CDN yang tidak memakai ekstensi .jpg/.png tetap bisa digunakan selama pratinjau gambar berhasil.
+
 Tautan trailer otomatis hanya diisi untuk URL YouTube yang secara jelas diberi label trailer/teaser. URL bertanda full film/film/tonton/watch dapat masuk ke tautan tonton resmi. Tautan Vimeo atau rujukan lain tidak dipaksakan menjadi trailer YouTube; teks mentahnya tetap disimpan untuk pemeriksaan manual.
 
 ## Pemetaan rekap organisasi dan festival
@@ -59,6 +63,8 @@ Akun sosial film dan organisasi disimpan pada metadata arsip tambahan, sehingga 
 - Data yang cocok nama/ID diperbarui; data yang belum ada dibuat sebagai entri baru.
 - Entri film baru otomatis `needs_review` dan `draft`. Entri organisasi dan festival juga menunggu verifikasi.
 - Status verifikasi/publikasi entri yang sudah ada tidak diubah oleh file impor. Film baru tidak tampil di katalog publik sebelum diverifikasi dan dipublikasikan.
+- Penerapan URL poster/logo mencatat media sebagai pending dengan hak penggunaan unknown. Media baru tidak dikirim ke API publik sampai Admin menyetujui sumber/haknya dengan status izin, lisensi, atau domain publik.
+- Verifikasi entri dan persetujuan hak gambar merupakan dua pemeriksaan terpisah. Film perlu verification_status=verified dan publication_status=published; organisasi serta festival/acara perlu verification_status=verified. Persetujuan media tidak otomatis memublikasikan entri.
 - Tidak ada arsip lama yang dihapus, tidak ada upload berkas lokal, dan tidak ada kebutuhan R2/langganan untuk proses ini.
 - Metadata akun sosial dan catatan referensi disimpan dalam tabel tambahan yang dibuat oleh API saat dibutuhkan; tidak memerlukan migrasi D1 manual.
 
