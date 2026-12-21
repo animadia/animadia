@@ -476,16 +476,27 @@ async function loadReview(){
   const preview=source&&info.kind==='candidate'?'<img class="review-media-thumb" data-review-preview="'+escapeHtml(x.asset_id)+'" src="'+escapeHtml(source)+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':'';
   const link=source&&validHttps(source)?'<a class="review-media-link" href="'+escapeHtml(source)+'" target="_blank" rel="noopener noreferrer">Buka sumber media ↗</a>':'';
   const licenseOptions=['unverified','permission_granted','licensed','public_domain','rejected'].map(value=>'<option value="'+value+'" '+(x.license_status===value?'selected':'')+'>'+({unverified:'Hak belum diverifikasi',permission_granted:'Izin diberikan',licensed:'Berlisensi',public_domain:'Domain publik',rejected:'Ditolak'}[value])+'</option>').join('');
-  const approveDisabled=info.kind==='candidate'?'':' disabled';
-  return '<article class="review-item"><b>'+escapeHtml(title)+'</b><div class="review-meta">'+escapeHtml(x.asset_role+' · '+x.license_status+' · '+x.approval_status+' · '+x.created_at)+'</div>'+preview+link+(info.kind==='page'?'<p>URL ini merupakan halaman '+escapeHtml(info.label)+', bukan file gambar langsung. Ganti URL sebelum menyetujui media.</p>':'')+'<div class="review-actions"><select data-license="'+escapeHtml(x.asset_id)+'">'+licenseOptions+'</select>'+reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(x.asset_id)+'" data-review-media-approve="'+escapeHtml(x.asset_id)+'" data-approval="approved"'+approveDisabled)+reviewButton('Tolak media','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="rejected"',true)+'</div></article>';
+  const approveDisabled=' disabled';
+  return '<article class="review-item"><b>'+escapeHtml(title)+'</b><div class="review-meta">'+escapeHtml(x.asset_role+' · '+x.license_status+' · '+x.approval_status+' · '+x.created_at)+'</div>'+preview+link+'<p data-review-error="'+escapeHtml(x.asset_id)+'">'+(info.kind==='page'?'URL ini merupakan halaman '+escapeHtml(info.label)+', bukan file gambar langsung. Ganti URL sebelum menyetujui media.':info.kind==='other'||info.kind==='invalid'?escapeHtml(info.message):'Memeriksa apakah alamat ini benar-benar file gambar…')+'</p><div class="review-actions"><select data-license="'+escapeHtml(x.asset_id)+'">'+licenseOptions+'</select>'+reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(x.asset_id)+'" data-review-media-approve="'+escapeHtml(x.asset_id)+'" data-approval="approved"'+approveDisabled)+reviewButton('Tolak media','data-review-media="'+escapeHtml(x.asset_id)+'" data-approval="rejected"',true)+'</div></article>';
  }).join(''):(failure(4)?'<div class="review-empty">'+escapeHtml(failure(4))+'</div>':'<div class="review-empty">Tidak ada media yang tercatat.</div>');
- $('reviewMedia').querySelectorAll('[data-review-preview]').forEach(img=>img.addEventListener('error',()=>{
+ $('reviewMedia').querySelectorAll('[data-review-preview]').forEach(img=>{
   const id=img.dataset.reviewPreview;
   const button=[...$('reviewMedia').querySelectorAll('[data-review-media-approve]')].find(x=>x.dataset.reviewMediaApprove===id);
   const note=$('reviewMedia').querySelector('[data-review-error="'+id+'"]');
-  if(button)button.disabled=true;
-  if(note)note.textContent='Pratinjau gagal dimuat. Perbaiki URL gambar sebelum menyetujui media.';
- }));
+  img.addEventListener('load',()=>{
+   if(button)button.disabled=!(img.naturalWidth>0&&img.naturalHeight>0);
+   if(note)note.textContent=img.naturalWidth>0?'Pratinjau berhasil dimuat. Tetap pastikan hak dan sumber gambar benar.':'Pratinjau gambar tidak valid.';
+  });
+  img.addEventListener('error',()=>{
+   if(button)button.disabled=true;
+   if(note)note.textContent='Pratinjau gagal dimuat. Perbaiki URL gambar sebelum menyetujui media.';
+   img.style.display='none';
+  });
+  if(img.complete){
+   if(img.naturalWidth>0){if(button)button.disabled=false;if(note)note.textContent='Pratinjau berhasil dimuat. Tetap pastikan hak dan sumber gambar benar.';}
+   else if(img.src){if(button)button.disabled=true;if(note)note.textContent='Pratinjau gagal dimuat. Perbaiki URL gambar sebelum menyetujui media.';}
+  }
+ });
  $('reviewProfileMedia').innerHTML=val(5).length?val(5).map(x=>reviewCard(x.asset_role+' · '+x.account_id,x.source_url,x.rights_status+' · '+x.archive_status+' · '+x.created_at,
   reviewButton('Izinkan arsip','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="approved"')+
   reviewButton('Tolak','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="rejected"',true)
