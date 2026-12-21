@@ -351,6 +351,19 @@ if '"peppered-v1"' not in worker_text or '"peppered-v2"' not in worker_text:
     raise SystemExit("FAIL: account login must retain compatibility with existing v1 peppered credentials")
 if 'hash-wasm@4.13.0/dist/argon2.umd.min.js' not in html or "derivePasswordProof" not in html or "password_proof" not in html:
     raise SystemExit("FAIL: browser account flows must derive the Argon2id proof before calling the API")
+signup_start = worker_text.find('if(p==="/api/v1/auth/signup"')
+login_start = worker_text.find('if(p==="/api/v1/auth/login"', signup_start)
+signup_route = worker_text[signup_start:login_start] if signup_start >= 0 and login_start > signup_start else ""
+if "const displayName=fullName;" not in signup_route:
+    raise SystemExit("FAIL: a new account must initialize display_name from full_name")
+if '.bind(accountId,displayName,role)' not in signup_route or '.bind(accountId,role,fullName,username,displayName,verification)' not in signup_route or '.bind(accountId,username,displayName)' not in signup_route:
+    raise SystemExit("FAIL: all legacy/v8 account and profile display names must start from the full name")
+if '"Username / @username (opsional)"' not in html:
+    raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
+if "setAuthUser(current=>current?.account_id===updatedProfile.account_id?{...current,...updatedProfile}:current)" not in html:
+    raise SystemExit("FAIL: profile name changes must update the signed-in account state immediately")
+if "display_name:updatedProfile.display_name,avatar_url:updatedProfile.avatar_url" not in html:
+    raise SystemExit("FAIL: the device account switcher must refresh the changed display name and avatar")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
 if "const V8_REQUIRED_TABLES = [" not in worker_text or "migration_v8:" not in worker_text:
