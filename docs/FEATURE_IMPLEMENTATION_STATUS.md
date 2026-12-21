@@ -28,6 +28,7 @@
 | Kebutuhan | Status | Catatan |
 |---|---|---|
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
+| URL poster, logo, dan poster festival | Implementasi pada PR #33; menunggu merge/deploy | Impor v5 hanya memilih URL file gambar langsung yang eksplisit, menyimpan tautan sosial/halaman sebagai referensi, dan menampilkan pratinjau kandidat. Form Admin menguji gambar melalui browser sebelum menyimpan. Media eksternal tetap pending sampai Admin menyetujui hak dan aset; API publik hanya mengirim gambar yang approved dengan hak yang diizinkan. Logo studio/poster festival harus diisi manual karena workbook v5 tidak memiliki kolom URL gambar. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Upload file untuk media | Source branch: UI disiapkan, upload ditunda | Pemilih file bergaya UI tampil tetapi dinonaktifkan sementara; URL HTTPS tetap aktif. Upload permanen memerlukan object storage (R2 disiapkan untuk tahap berikutnya), jadi tidak ada langganan atau bucket yang diwajibkan untuk rilis ini. API upload dan batas format sudah disiapkan. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
@@ -76,7 +77,7 @@
 |---|---|---|
 | CRUD film, organisasi, festival/acara | Sudah ada di main |
 | Pencarian Admin dan pagination daftar | Sudah di-merge dan di-deploy 21 Desember 2026 | Tab daftar Admin menyediakan pencarian lokal dan navigasi ‹ 1 2 … N › di bagian atas/bawah, dengan 20 data per halaman. Endpoint dokumentasi/video/rating menyediakan hingga 3.000 baris untuk daftar. | Pertahankan alur Admin yang berjalan. |
-| Impor Excel/CSV arsip v5 dengan pencocokan nama dan rekap organisasi | Di branch fitur; menunggu merge/deploy | Mendukung sheet `Tabel Final`, `Recap Studio`, `Recap Kampus & SMK`, `Recap Asosiasi & Komunitas`, `Recap Festival`, dan CSV film. ID/nama dicocokkan; duplikat ambigu ditandai; sel kosong/— tidak menghapus data. Entri baru tetap draft/perlu verifikasi. Panduan: `docs/ARCHIVE_V5_IMPORT_GUIDE.md`. |
+| Impor Excel/CSV arsip v5 dengan pencocokan nama dan rekap organisasi | Sudah di main pada PR #29; penyaringan media ditingkatkan pada PR fitur berikutnya | Mendukung sheet `Tabel Final`, `Recap Studio`, `Recap Kampus & SMK`, `Recap Asosiasi & Komunitas`, `Recap Festival`, dan CSV film. ID/nama dicocokkan; duplikat ambigu ditandai; sel kosong/— tidak menghapus data. Entri baru tetap draft/perlu verifikasi. Peningkatan poster: kandidat otomatis dibatasi ke URL gambar langsung berlabel poster; tautan halaman disimpan sebagai sumber, dan Admin dapat menguji alternatif dari form Edit. Panduan: `docs/ARCHIVE_V5_IMPORT_GUIDE.md`. |
 | Upload media ke R2 | Terblokir | Memerlukan bucket dan binding R2 yang benar. |
 | Review akun/klaim, kontribusi, komentar, media, profil, membership, izin edit | Sudah di-deploy; menunggu uji otorisasi end-to-end | Migrasi v8/v9 sudah diterapkan di D1. Panel Admin sudah di-deploy dan perlu diuji dengan akun dan peran nyata. |
 | Visual Editor v5: pilih elemen, navigasi, edit teks/tautan/gambar, crop/alt, warna/ukuran/spacing, drag, hide/show/reset, undo/redo | Sudah ada di main | Scope media per entitas dijaga. |
@@ -110,8 +111,20 @@
 
 ### Sinkronisasi poster katalog publik
 
-Website mengambil semua halaman film yang sudah memenuhi filter API publik (`publication_status='published'` dan data aktif), bukan hanya 100 entri pertama. Entri baru hasil impor tetap `draft` / `needs_review` sampai diperiksa Admin, sehingga tidak otomatis muncul. Sinkronisasi API tidak mengubah status publikasi atau hak media.
+Website mengambil semua halaman film yang sudah memenuhi filter API publik (`publication_status='published'`, `verification_status='verified'`, dan data aktif), bukan hanya 100 entri pertama. Entri baru hasil impor tetap `draft` / `needs_review` sampai diperiksa Admin, sehingga tidak otomatis muncul. Poster film, logo organisasi, dan poster festival juga hanya dikirim ke publik bila media berstatus `approved` serta haknya `permission_granted`, `licensed`, atau `public_domain`. API menolak URL sosial/video/halaman web sebagai URL gambar. Status publikasi dan hak penggunaan tidak diubah otomatis oleh sinkronisasi.
 
+
+### Alur poster, logo, dan review hak media
+
+| Langkah | Perilaku |
+|---|---|
+| Impor workbook v5 | URL gambar langsung dengan label poster yang jelas dapat menjadi kandidat otomatis; Instagram/YouTube/halaman web tetap menjadi referensi, bukan gambar. |
+| Pilih alternatif | Admin dapat membuka referensi atau mencoba URL lain sebagai poster melalui form Edit. Form menunggu pratinjau gambar berhasil dimuat sebelum menyimpan. |
+| Studio dan festival | Workbook v5 tidak berisi URL logo/poster. URL gambar harus ditambahkan sendiri melalui Edit organisasi atau festival. |
+| Persetujuan hak | Aset URL eksternal masuk antrean Review → Media Film / Logo sebagai pending/unknown. Admin memilih status hak yang dapat dibuktikan lalu menyetujui atau menolak. |
+| Publikasi film | API mewajibkan `verified` sebelum `published`. API publik hanya menampilkan poster yang sudah disetujui dengan hak yang jelas. |
+
+Implementasi ini tidak mengaktifkan R2, tidak mengunggah atau mengunduh gambar pihak ketiga, dan tidak memerlukan migrasi D1. Browser Admin memeriksa apakah URL dapat ditampilkan sebagai gambar; itu bukan verifikasi otomatis atas kepemilikan atau legalitas gambar.
 
 ### Navigasi SPA, overlay, dan performa
 
