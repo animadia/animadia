@@ -176,9 +176,15 @@ function validateRecord(kind, data, origin, existing = null) {
     return "Status verifikasi tidak valid.";
   }
   if (kind === "films") {
-    const publication = data.publication_status ?? existing?.publication_status;
     const verification = data.verification_status ?? existing?.verification_status;
-    if (publication === "published" && verification !== "verified") return "Film hanya dapat dipublikasikan setelah status verifikasi menjadi verified.";
+    if (data.publication_status === "published" && verification !== "verified") {
+      return "Film baru hanya dapat diterbitkan setelah verifikasi data menjadi verified.";
+    }
+    if (data.verification_status && data.verification_status !== "verified" &&
+        existing?.publication_status === "published" &&
+        !["draft","archived"].includes(data.publication_status)) {
+      return "Turunkan publikasi ke draft atau arsipkan film sebelum menurunkan status verifikasinya.";
+    }
   }
   return null;
 }
@@ -469,6 +475,11 @@ async function handleAdmin(request, env, db, url, origin) {
   }
 
   if (url.pathname === "/api/v1/admin/media" && request.method === "GET") {
+    const mediaStatus=(url.searchParams.get("status")||"pending").trim();
+    const validMediaStatuses=["pending","approved","rejected","all"];
+    if(!validMediaStatuses.includes(mediaStatus)) return json({error:"Filter status media tidak valid."},400,origin);
+    const mediaWhere=["m.archived_at IS NULL"],mediaBinds=[];
+    if(mediaStatus!=="all"){mediaWhere.push("m.approval_status=?");mediaBinds.push(mediaStatus);}
     const rows=await db.prepare(`SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.storage_key,m.public_url,m.source_url,m.alt_text,m.mime_type,m.file_size_bytes,m.license_status,m.approval_status,m.created_at,m.updated_at,
       CASE
         WHEN m.entity_type='film' THEN (SELECT f.title FROM films f WHERE f.film_id=m.entity_id LIMIT 1)
@@ -477,25 +488,22 @@ async function handleAdmin(request, env, db, url, origin) {
         ELSE NULL
       END AS entity_name,
       (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
-      FROM media_assets m WHERE m.archived_at IS NULL ORDER BY m.created_at DESC LIMIT 500`).all();
-    return json({ok:true,results:rows.results||[]},200,origin);
+      FROM media_assets m WHERE ${mediaWhere.join(" AND ")} ORDER BY m.created_at DESC LIMIT 500`).bind(...mediaBinds).all();
+    return json({ok:true,status:mediaStatus,count:rows.results?.length||0,results:rows.results||[]},200,origin);
   }
   if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
     const assetId=decodeURIComponent(url.pathname.slice("/api/v1/admin/media/".length));
     const body=await request.json().catch(()=>({}));
     const approval=String(body.approval_status||"");
-    const license=String(body.license_status||"");
-    if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status persetujuan media tidak valid."},400,origin);
-    if(!["unverified","permission_granted","licensed","public_domain","rejected"].includes(license)) return json({error:"Status lisensi media tidak valid."},400,origin);
-    if(approval==="approved"&&!["permission_granted","licensed","public_domain"].includes(license)) return json({error:"Media hanya dapat disetujui untuk arsip jika hak penggunaannya jelas."},400,origin);
+    if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status penayangan media tidak valid."},400,origin);
+    const asset=await db.prepare("SELECT public_url,source_url,license_status FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
+    if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
     if(approval==="approved"){
-      const asset=await db.prepare("SELECT public_url,source_url FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
-      if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
       const imageProblem=imageReferenceUrlProblem(asset.public_url||asset.source_url);
       if(imageProblem) return json({error:imageProblem},409,origin);
     }
-    const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
-    return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
+    const result=await db.prepare("UPDATE media_assets SET approval_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,assetId).run();
+    return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:asset.license_status||"unknown",message:approval==="approved"?"Media ditampilkan di arsip; status hak dan kepemilikan tidak diubah.":approval==="rejected"?"Media disembunyikan dari arsip.":"Media dikembalikan ke antrean review."},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
   const documentMatch=url.pathname.match(/^\/api\/v1\/admin\/documents(?:\/([^/]+)(\/archive)?)?$/);
   if(documentMatch){
@@ -1072,7 +1080,7 @@ async function listPublicFilms(db, url) {
   const from = Number(url.searchParams.get("year_from")), to = Number(url.searchParams.get("year_to"));
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 24),1),100);
   const offset = Math.max(Number(url.searchParams.get("offset") || 0),0);
-  const where = ["f.publication_status='published'","f.verification_status='verified'","f.archived_at IS NULL"];
+  const where = ["f.publication_status='published'","f.archived_at IS NULL"];
   const binds = [];
   if (q) { where.push("(f.title LIKE ? OR f.legacy_creator_text LIKE ? OR f.legacy_studio_text LIKE ? OR f.year_or_period_note LIKE ? OR f.synopsis LIKE ?)"); const p=`%${q}%`; binds.push(p,p,p,p,p); }
   if (category) { where.push("f.production_category=?"); binds.push(category); }
@@ -1082,8 +1090,8 @@ async function listPublicFilms(db, url) {
   const count=await db.prepare(`SELECT COUNT(*) AS total FROM films f WHERE ${clause}`).bind(...binds).first();
   const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category,f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.trailer_url,f.official_watch_url,f.poster_asset_id,f.verification_status,
     am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
-    (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_url,
-    (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_alt_text
+    (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
+    (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text
     FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
     WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
   return { ok:true,total:count?.total||0,limit,offset,results:result.results };
@@ -2296,10 +2304,10 @@ export default {
       if(filmMatch){
         await ensureArchiveFilmMetadata(db);
         const film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
-          (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_alt_text
+          (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text
           FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-          WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'`).bind(decodeURIComponent(filmMatch[1])).first();
+          WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
         return film?json({ok:true,film},200,origin):json({error:"Film not found"},404,origin);
       }
       if(url.pathname==="/api/v1/organizations"){
@@ -2309,8 +2317,8 @@ export default {
         if(["studio","education","community"].includes(group)){where.push("o.organization_group=?");binds.push(group);}
         if(q){where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?)");const p=`%${q}%`;binds.push(p,p,p);}
         const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,am.social_account_text AS archive_social_account,
-          (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS logo_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS logo_alt_text,
+          (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_url,
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text,
           (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
@@ -2318,7 +2326,7 @@ export default {
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
-        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_url FROM festival_events e WHERE e.archived_at IS NULL`;
+        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url FROM festival_events e WHERE e.archived_at IS NULL`;
         const r=valid.includes(status)?await db.prepare(sql+" AND e.status=? ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(status,limit).all():await db.prepare(sql+" ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(limit).all();
         return json({ok:true,count:r.results.length,results:r.results},200,origin);
       }
