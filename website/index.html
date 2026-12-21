@@ -477,6 +477,9 @@ function App() {
     const [ratings, setRatings] = useState(readStore('animasipar.v3.ratings', {})), [comments, setComments] = useState(readStore('animasipar.v3.comments', {}));
     const [commentReactions, setCommentReactions] = useState({});
     const [filmContent, setFilmContent] = useState({});
+    const [filmCredits, setFilmCredits] = useState({});
+    const [creditRole, setCreditRole] = useState('animator_2d');
+    const [creditRequestBusy, setCreditRequestBusy] = useState(false), [creditRequestNotice, setCreditRequestNotice] = useState('');
     const [externalRatings, setExternalRatings] = useState({});
     const [history, setHistory] = useState(readStore('animasipar.v3.history', [])), [views, setViews] = useState(readStore('animasipar.v3.views', {}));
     const [submissions, setSubmissions] = useState(readStore('animasipar.v3.submissions', []));
@@ -687,14 +690,15 @@ function App() {
       const filmId=String(film.serverFilmId||film.id);
       const headers={'X-Device-ID':deviceId};
       try{
-        const [commentsResponse,reactionsResponse,contentResponse,externalRatingsResponse]=await Promise.all([
+        const [commentsResponse,reactionsResponse,contentResponse,externalRatingsResponse,creditsResponse]=await Promise.all([
           fetch(API+'/api/v1/comments?film_id='+encodeURIComponent(filmId),{credentials:'include',headers}),
           fetch(API+'/api/v1/comment-reactions?film_id='+encodeURIComponent(filmId)+'&vid='+encodeURIComponent(vid),{credentials:'include',headers}),
           fetch(API+'/api/v1/films/'+encodeURIComponent(filmId)+'/content',{credentials:'include',headers}),
-          fetch(API+'/api/v1/films/'+encodeURIComponent(filmId)+'/external-ratings',{credentials:'include',headers})
+          fetch(API+'/api/v1/films/'+encodeURIComponent(filmId)+'/external-ratings',{credentials:'include',headers}),
+          fetch(API+'/api/v1/films/'+encodeURIComponent(filmId)+'/credits',{credentials:'include',headers})
         ]);
-        const [commentData,reactionData,contentData,externalRatingsData]=await Promise.all([
-          commentsResponse.json(),reactionsResponse.json(),contentResponse.json(),externalRatingsResponse.json()
+        const [commentData,reactionData,contentData,externalRatingsData,creditsData]=await Promise.all([
+          commentsResponse.json(),reactionsResponse.json(),contentResponse.json(),externalRatingsResponse.json(),creditsResponse.json()
         ]);
         if(commentData?.ok){
           const rows=Array.isArray(commentData.results)?commentData.results:[];
@@ -725,9 +729,43 @@ function App() {
         if(externalRatingsData?.ok){
           setExternalRatings(old=>({...old,[film.id]:Array.isArray(externalRatingsData.results)?externalRatingsData.results:[]}));
         }
+        if(creditsData?.ok){
+          setFilmCredits(old=>({...old,[film.id]:Array.isArray(creditsData.results)?creditsData.results:[]}));
+        }
       }catch(error){console.warn('Gagal memuat diskusi film',error);}
     };
-    const openFilm = f => { post('/api/v1/track/view', { film_key: fkey(f.title) }); setSelectedFilm(f); loadFilmDiscussion(f); setHistory(old => [f.id, ...old.filter(id => id !== f.id)].slice(0, 18)); setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 })); };
+    const writeOverlayAddress = (parameter, value, replace=false) => {
+      const url=new URL(window.location.href);
+      url.searchParams.delete(parameter==='film'?'org':'film');
+      if(value) url.searchParams.set(parameter,String(value)); else url.searchParams.delete(parameter);
+      const next=url.pathname+url.search+url.hash;
+      const current=window.location.pathname+window.location.search+window.location.hash;
+      if(current!==next){
+        const state={...(window.history.state||{}),overlay:parameter,value:String(value||'')};
+        if(replace) window.history.replaceState(state,'',next); else window.history.pushState(state,'',next);
+      }
+    };
+    const closeOverlayAddress = parameter => {
+      const url=new URL(window.location.href);
+      if(!url.searchParams.has(parameter)) return;
+      url.searchParams.delete(parameter);
+      window.history.replaceState(window.history.state,'',url.pathname+url.search+url.hash);
+    };
+    const closeFilmOverlay = () => { closeOverlayAddress('film'); setSelectedFilm(null); };
+    const closeOrgOverlay = () => { closeOverlayAddress('org'); setSelectedOrg(null); };
+    const openOrg = org => {
+      if(!org)return;
+      writeOverlayAddress('org',org.organizationId||org.profileSlug||org.name);
+      setSelectedFilm(null);setSelectedOrg(org);
+    };
+    const openFilm = f => {
+      if(!f)return;
+      writeOverlayAddress('film',f.serverFilmId||f.id);
+      post('/api/v1/track/view', { film_key: fkey(f.title) });
+      setSelectedOrg(null);setSelectedFilm(f);loadFilmDiscussion(f);
+      setHistory(old => [f.id, ...old.filter(id => id !== f.id)].slice(0, 18));
+      setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 }));
+    };
     const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
     const findOrg = name => directory.find(x => norm(name) === norm(x.name)) || directory.find(x => norm(name).includes(norm(x.name)) || norm(x.name).includes(norm(name)));
     const youtube = url => { if (!url || url === '—')
@@ -783,7 +821,7 @@ function App() {
             return null;
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
-            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => setSelectedOrg(org) },
+            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
                 org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.name, loading: "lazy" }) : React.createElement("span", null, initials(org.name))));
     };
     const filmLogo = f => {
@@ -1694,7 +1732,7 @@ function App() {
                             clean(selectedFilm.studio) ? React.createElement("div", { className: "org-credit" },
                                 logoButton(findOrg(selectedFilm.studio) || { name: selectedFilm.studio, type: selectedFilm.category === 'Kampus' ? 'Kampus' : selectedFilm.category === 'Sekolah' ? 'Sekolah' : 'Studio', city: 'Belum tercatat' }, true),
                                 React.createElement("div", null,
-                                    React.createElement("button", { onClick: () => setSelectedOrg(findOrg(selectedFilm.studio) || { name: selectedFilm.studio, type: 'Studio', city: 'Belum tercatat' }) }, selectedFilm.studio),
+                                    React.createElement("button", { onClick: () => openOrg(findOrg(selectedFilm.studio) || { name: selectedFilm.studio, type: 'Studio', city: 'Belum tercatat' }) }, selectedFilm.studio),
                                     React.createElement("small", { className: "muted" }, "Buka profil studio / instansi"))) : React.createElement("p", { className: "muted" },
                                 "Belum tercatat ",
                                 React.createElement("button", { className: "tinybtn", onClick: () => setModal('feedback') }, "Laporkan data")),
