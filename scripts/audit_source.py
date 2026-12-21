@@ -381,6 +381,18 @@ if 'code:"password_security_not_ready"' not in worker_text or "const pepper=Stri
     raise SystemExit("FAIL: unavailable password pepper must be reported as a server error, not counted as a wrong password")
 if 'if(pepper.length<32) return json({ok:false,code:"password_security_not_ready"' not in worker_text or 'console.error("Account password verifier unavailable:"' not in worker_text:
     raise SystemExit("FAIL: password verifier infrastructure failures must return 503 without incrementing lockout attempts")
+if 'url.pathname.endsWith("/reset-password") && request.method === "POST"' not in worker_text:
+    raise SystemExit("FAIL: Admin-only password recovery endpoint is missing")
+if "if (!authorized(request, env)) return json({ error: \"Unauthorized.\" }, 401, origin);" not in worker_text:
+    raise SystemExit("FAIL: Admin endpoints must be protected by ADMIN_API_KEY authorization")
+if 'v8PasswordVerifier(env,salt,proof,2)' not in worker_text or "password_salt" not in worker_text or "password_proof" not in worker_text:
+    raise SystemExit("FAIL: Admin password recovery must use a browser-derived Argon2id proof with the v2 server pepper")
+if "UPDATE v8_account_credentials SET password_hash=?,password_changed_at=CURRENT_TIMESTAMP,failed_attempts=0,locked_until=NULL" not in worker_text:
+    raise SystemExit("FAIL: Admin password recovery must replace the credential and clear credential lock state")
+if "UPDATE v8_sessions SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP) WHERE account_id=?" not in worker_text or "DELETE FROM v8_device_accounts WHERE account_id=?" not in worker_text:
+    raise SystemExit("FAIL: password recovery must revoke existing sessions and trusted-device account slots")
+if "password_reset_secret_missing" not in worker_text:
+    raise SystemExit("FAIL: password recovery must fail safely when the new v2 pepper is unavailable")
 if "async function v8LoginLockSeconds(db,identifierHash)" not in worker_text or "retry_after_seconds:retryAfterSeconds" not in worker_text:
     raise SystemExit("FAIL: login lockout API must return the actual remaining lock time")
 if 'code:"login_locked"' not in worker_text or "datetime('now','+15 minutes')" not in worker_text:
@@ -448,6 +460,10 @@ if 'contribution.contribution_type==="other"&&contribution.section_key==="docume
 if 'type!=="documentation_submission"&&sectionKey==="documentation"' not in worker_text:
     raise SystemExit("FAIL: the reserved documentation section marker must not be forgeable by other contribution types")
 admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
+if "hash-wasm@4.13.0/dist/argon2.umd.min.js" not in admin_html or "deriveAdminPasswordProof" not in admin_html or "data-review-account-reset" not in admin_html:
+    raise SystemExit("FAIL: Admin must derive the password proof in-browser and expose a per-account reset action")
+if "password_proof" not in admin_html or "password_salt" not in admin_html:
+    raise SystemExit("FAIL: Admin recovery request must submit a salt and derived password proof")
 public_index = (ROOT / "website/index.html").read_text(encoding="utf-8")
 if 'data-kind="external-ratings"' not in admin_html or "'external-ratings':{title:" not in admin_html:
     raise SystemExit("FAIL: Admin must expose external rating snapshot management")
