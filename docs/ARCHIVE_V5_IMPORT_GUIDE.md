@@ -45,7 +45,9 @@ URL Instagram/Facebook/Threads/TikTok, YouTube/Vimeo, dan halaman website tidak 
 
 Di form Edit film, bagian **Catatan referensi poster** menampilkan URL yang ditemukan. Gunakan **Buka** untuk memeriksa halaman sumber atau **Uji sebagai poster** untuk mencoba kandidat lain. Pratinjau akan menguji apakah browser benar-benar menerima gambar dan menampilkan dimensinya; URL yang tidak berhasil dimuat tidak dapat disimpan sebagai poster lewat form Admin. Periksa juga label/konteks gambar, karena gambar yang termuat belum tentu poster resmi atau memiliki izin publikasi.
 
-Setelah URL gambar tersimpan, aset eksternal masuk antrean **Review → Media Film / Logo** dengan status hak belum diverifikasi dan persetujuan menunggu. Admin harus memilih status hak yang benar (izin diberikan, berlisensi, atau domain publik) lalu menyetujui media. Hanya media yang disetujui dengan status hak yang jelas yang dikirim API ke kartu publik.
+Setelah URL gambar tersimpan, aset eksternal masuk antrean **Review → Media Film / Logo**. Pilih **Tampilkan di arsip** setelah memastikan gambar termuat, cocok dengan entri, dan sumbernya dapat ditelusuri. Pilih **Sembunyikan** untuk tidak menayangkannya. Daftar memiliki filter **Menunggu review**, **Ditampilkan di arsip**, **Disembunyikan**, dan **Semua media**; setelah suatu tindakan, item berpindah ke status yang sesuai.
+
+Tindakan tersebut hanya mengatur penayangan di katalog Animadia. Sistem tidak meminta Admin menyatakan bahwa Animadia memiliki izin, lisensi, atau hak atas gambar; nilai hak yang belum diketahui tetap unknown. Hak cipta/kepemilikan tetap pada kreator atau pemegang hak masing-masing, dan Animadia tidak mengklaim kepemilikannya. Tautan sumber asli ditampilkan pada detail film bila tersedia. Akses publik ke suatu gambar tidak otomatis berarti gambar itu domain publik atau bebas digunakan ulang; catat sumber/kredit, dan sembunyikan media bila ada keberatan dari pemegang hak.
 
 Tautan trailer otomatis hanya diisi untuk URL YouTube yang secara jelas diberi label trailer/teaser. URL bertanda full film/film/tonton/watch dapat masuk ke tautan tonton resmi. Tautan Vimeo atau rujukan lain tidak dipaksakan menjadi trailer YouTube; teks mentahnya tetap disimpan untuk pemeriksaan manual.
 
@@ -58,7 +60,7 @@ Tautan trailer otomatis hanya diisi untuk URL YouTube yang secara jelas diberi l
 
 Akun sosial film dan organisasi disimpan pada metadata arsip tambahan, sehingga tidak perlu menjejalkan handle ke kolom nama atau catatan umum.
 
-Rekap studio/organisasi dan festival v5 tidak menyediakan kolom URL logo atau poster. Gambar untuk kartu Studio, Komunitas, Kampus, dan Festival harus ditambahkan kemudian dari field **Link logo** atau **Link poster acara** di Admin. Masukkan URL gambar langsung HTTPS, tunggu pratinjau berhasil dimuat, lalu simpan dan tinjau hak penggunaan di antrean media. Website tidak membuat atau mengambil gambar berdasarkan nama organisasi/festival.
+Rekap studio/organisasi dan festival v5 tidak menyediakan kolom URL logo atau poster. Gambar untuk kartu Studio, Komunitas, Kampus, dan Festival harus ditambahkan kemudian dari field **Link logo** atau **Link poster acara** di Admin. Masukkan URL gambar langsung HTTPS, tunggu pratinjau berhasil dimuat, lalu simpan. Di antrean media, Admin dapat memilih apakah logo/poster ditampilkan atau disembunyikan. Tautan sumber dicatat bila tersedia. Persetujuan tayang bukan klaim kepemilikan atau lisensi dari Animadia. Website tidak membuat atau mengambil gambar berdasarkan nama organisasi/festival.
 
 ## Aturan keselamatan data
 
@@ -66,9 +68,10 @@ Rekap studio/organisasi dan festival v5 tidak menyediakan kolom URL logo atau po
 - `__CLEAR__` hanya digunakan ketika memang sengaja ingin mengosongkan sebuah field.
 - Data yang cocok nama/ID diperbarui; data yang belum ada dibuat sebagai entri baru.
 - Entri film baru otomatis `needs_review` dan `draft`. Entri organisasi dan festival juga menunggu verifikasi.
-- Status film `published` hanya dapat disimpan jika `verification_status` sudah `verified`. Mengubah status verifikasi film yang masih published perlu didahului dengan mengembalikan publikasi ke draft.
-- Poster/logo publik memerlukan `approval_status='approved'` dan hak media `permission_granted`, `licensed`, atau `public_domain`. URL sosial/video/halaman website ditolak sebagai URL gambar.
-- Status verifikasi/publikasi entri yang sudah ada tidak diubah oleh file impor. Film baru tidak tampil di katalog publik sebelum diverifikasi dan dipublikasikan.
+- Film baru hanya dapat diterbitkan dengan publication_status=published setelah data berstatus verification_status=verified. Film lama yang sudah published tetap tampil dan tetap bisa diperbarui lewat impor meskipun penanda verifikasi lamanya belum verified; impor metadata tidak mengubah status publikasi/verifikasi.
+- Poster/logo publik hanya ditampilkan setelah approval_status=approved, yang berarti Admin memilih menayangkan gambar itu di arsip. Status ini tidak mengubah license_status, tidak mengisi izin/lisensi, dan tidak menyatakan Animadia memiliki hak.
+- URL sosial/video/halaman website ditolak sebagai URL gambar. URL gambar langsung tetap memerlukan pratinjau browser dan pemeriksaan kecocokan.
+- Entri baru hasil impor tetap draft / needs_review, sehingga tidak tampil di katalog publik sebelum dipublikasikan.
 - Tidak ada arsip lama yang dihapus, tidak ada upload berkas lokal, dan tidak ada kebutuhan R2/langganan untuk proses ini.
 - Metadata akun sosial dan catatan referensi disimpan dalam tabel tambahan yang dibuat oleh API saat dibutuhkan; tidak memerlukan migrasi D1 manual.
 
