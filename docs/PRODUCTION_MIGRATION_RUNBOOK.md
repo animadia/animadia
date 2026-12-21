@@ -46,8 +46,19 @@ Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, 
 - R2 belum diaktifkan dan belum ada bucket. Upload file lokal dan arsip biner otomatis belum aktif karena binding Worker `MEDIA` belum dipasang.
 - Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. Snapshot manual bukan refresh otomatis.
 - YouTube/Vimeo tetap berupa embed/tautan sumber; jangan mengunduh video pihak ketiga.
-- GitHub Actions run #105 lulus. PR #10 sudah digabung ke main melalui squash commit 0e99a68c3fe66b84a9eb29b21663bd5aab625e72. Deployment Worker/website belum diverifikasi.
+- PR #10 sudah digabung ke main melalui squash commit 0e99a68c3fe66b84a9eb29b21663bd5aab625e72. GitHub Actions run #110 lulus untuk kode utama dan dokumentasi. Workflow deploy manual tersedia di `.github/workflows/deploy-cloudflare.yml`, tetapi belum dijalankan.
+
+## Deploy tanpa layanan otomatisasi berbayar
+
+Repository memiliki workflow manual `.github/workflows/deploy-cloudflare.yml`. Workflow ini:
+- menjalankan preflight sintaks, konfigurasi Wrangler, dan audit arsip;
+- menawarkan target `both`, `website`, atau `api`;
+- berhenti lebih awal jika GitHub Actions secret `CLOUDFLARE_API_TOKEN` belum tersedia;
+- mengambil account ID dari konfigurasi workflow dan tidak meminta token lewat chat;
+- tidak berjalan otomatis pada setiap push. Deploy baru terjadi setelah workflow dijalankan manual.
+
+Agar workflow dapat dipakai, pemilik repository perlu menambahkan GitHub Actions secret `CLOUDFLARE_API_TOKEN` yang dibuat di dashboard Cloudflare dengan izin minimum untuk deploy Workers dan membaca binding D1. Token adalah kredensial gratis, bukan pembelian saldo; jangan simpan di source code, file konfigurasi, atau percakapan. Setelah secret tersedia, buka GitHub Actions → Deploy AnimaSipar to Cloudflare → Run workflow → pilih `both`.
 
 ## Status deployment dan penyelesaian
 
-Migrasi database selesai dan PR #10 sudah digabung ke main, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Tahap selanjutnya: deploy API Worker serta website dari main, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
+Migrasi database selesai dan PR #10 sudah digabung ke main, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Workflow deploy manual sudah disiapkan namun belum dijalankan. Setelah deploy API Worker serta website, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
