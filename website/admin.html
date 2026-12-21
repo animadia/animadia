@@ -46,6 +46,7 @@
 <div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook AnimaSipar. Sistem membaca sheet sesuai tab yang sedang dibuka: <b>FILM</b>, <b>ORGANISASI</b>, <b>FESTIVAL_ACARA</b>, <b>DOKUMENTASI</b>, atau <b>VIDEO_FILM</b>. Baris dengan ID yang sudah ada akan diperbarui; baris baru juga dapat ditambahkan otomatis. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script>
 <script>
 const API='https://animasipar-api.augies270.workers.dev';
 const ADMIN_SESSION_KEY='animasipar_admin_key';
@@ -262,6 +263,43 @@ function reviewCard(title,detail,meta,buttons){
 function reviewButton(label,attrs,secondary=false){
  return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
 }
+function encodeAdminPasswordBytes(bytes){
+ let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+ return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/g,'');
+}
+async function deriveAdminPasswordProof(password,salt){
+ const library=window.hashwasm;
+ if(!library||typeof library.argon2id!=='function')throw new Error('Modul Argon2id belum termuat. Muat ulang panel Admin.');
+ const digest=await library.argon2id({password,salt,parallelism:1,iterations:3,memorySize:19456,hashLength:32,outputType:'binary'});
+ return encodeAdminPasswordBytes(new Uint8Array(digest));
+}
+async function resetAccountPassword(accountId,accountLabel,button){
+ if(!key){alert('Hubungkan Admin API terlebih dahulu.');return;}
+ if(!confirm('Pulihkan password akun '+accountLabel+'? Semua sesi aktif dan perangkat tepercaya akun ini akan dicabut. Profil, username, dan data arsip tetap dipertahankan.'))return;
+ let password=prompt('Masukkan password baru (minimal 10 karakter). Password diproses di browser dan tidak dikirim sebagai teks biasa.');
+ if(password===null)return;
+ if(password.length<10||password.length>128){password='';alert('Password baru harus terdiri dari 10 sampai 128 karakter.');return;}
+ let confirmation=prompt('Masukkan ulang password baru untuk konfirmasi.');
+ if(confirmation===null){password='';return;}
+ if(password!==confirmation){password='';confirmation='';alert('Konfirmasi password tidak sama. Tidak ada perubahan dilakukan.');return;}
+ const oldText=button?.textContent;
+ if(button){button.disabled=true;button.textContent='Memproses reset…';}
+ try{
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const password_salt=encodeAdminPasswordBytes(salt);
+  const password_proof=await deriveAdminPasswordProof(password,salt);
+  password='';confirmation='';
+  await request('/api/v1/admin/accounts/'+encodeURIComponent(accountId)+'/reset-password',{method:'POST',body:JSON.stringify({password_salt,password_proof})});
+  status('Password '+accountLabel+' berhasil dipulihkan. Semua sesi lama telah dicabut.','ok');
+  alert('Password berhasil direset. Silakan login dengan password baru. Sesi dan perangkat tepercaya lama sudah dicabut.');
+ }catch(error){
+  password='';confirmation='';
+  status('Gagal reset password: '+error.message,'bad');
+  alert('Gagal reset password: '+error.message);
+ }finally{
+  if(button){button.disabled=false;button.textContent=oldText||'Reset password';}
+ }
+}
 async function reviewAction(path,payload,success){
  try{await request(path,{method:'PATCH',body:JSON.stringify(payload)});status(success,'ok');await loadReview();}
  catch(e){status('Gagal memproses review: '+e.message,'bad');}
@@ -287,7 +325,8 @@ async function loadReview(){
   const meta=x.account_type+' · '+x.verification_status+(claim?' · klaim menunggu':'');
   const approve=reviewButton(claim?'Setujui klaim':'Verifikasi akun','data-review-account="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"');
   const reject=reviewButton('Tolak','data-review-account-reject="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"',true);
-  return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject);
+  const reset=reviewButton('Reset password','data-review-account-reset="'+escapeHtml(x.account_id)+'" data-account-label="'+escapeHtml(label)+'"',true);
+  return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject+reset);
  }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
  $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
   let detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
@@ -340,6 +379,9 @@ async function loadReview(){
   reviewButton('Perlu info','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="needs_information"',true)+
   reviewButton('Tolak','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="rejected"',true)
  )).join(''):(failure(7)?'<div class="review-empty">'+escapeHtml(failure(7))+'</div>':'<div class="review-empty">Tidak ada permintaan izin edit.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-account-reset]').forEach(b=>b.onclick=()=>resetAccountPassword(
+  b.dataset.reviewAccountReset,b.dataset.accountLabel,b
+ ));
  $('reviewPanel').querySelectorAll('[data-review-membership]').forEach(b=>b.onclick=()=>reviewAction(
   '/api/v1/admin/memberships/'+encodeURIComponent(b.dataset.reviewMembership),
   {membership_status:b.dataset.status||'active',member_role:b.dataset.role||'member'},
