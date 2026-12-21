@@ -63,7 +63,7 @@ let reviewIsOpen=false,reviewLoadInFlight=false;
 const ADMIN_PAGE_SIZE=20;
 const configs={
  films:{title:'Data film',singular:'film',id:'film_id',required:['title'],assetRole:'poster',entity:'film',fields:[
-  ['title','Judul film','text',true],['legacy_no','Nomor arsip','text'],['release_year','Tahun rilis','number'],['year_or_period_note','Catatan tahun/periode','text'],['production_category','Kategori produksi','text'],['legacy_creator_text','Sutradara / Kreator','personsearch'],['creator_profile_username','Profil Kreator terhubung','hidden'],['legacy_studio_text','Studio / institusi','studiosearch'],['studio_organization_id','Profil studio terhubung','hidden'],['studio_profile_slug','Alamat profil studio','hidden'],['festival_or_path','Festival / jalur','text'],['trailer_url','Tautan teaser / trailer YouTube','youtube'],['official_watch_url','Tautan tonton resmi','url'],['poster_url','Link poster / gambar (HTTPS)','imageurl'],['poster_alt_text','Deskripsi poster (alt text)','text'],['poster_file','Unggah poster dari komputer (opsional)','file','image/png,image/jpeg,image/webp,image/gif'],['banner_file','Unggah banner dari komputer (opsional)','file','image/png,image/jpeg,image/webp'],['banner_url','Link banner slide beranda (HTTPS, landscape)','imageurl'],['video_url','Embed video YouTube / Vimeo atau file video (HTTPS)','url'],['main_video_file','Unggah video slide / beranda (opsional)','file','video/mp4,video/webm,video/quicktime'],['imdb_rating','Rating IMDb (0–10)','number'],['imdb_votes','Jumlah suara IMDb','number'],['letterboxd_rating','Rating Letterboxd (0–5)','number'],['letterboxd_votes','Jumlah rating Letterboxd','number'],['source_url','URL sumber referensi','url'],['source_title','Nama / judul sumber','text'],['source_label','Label sumber','text'],['studio_social_handle','Akun studio / tim','text'],['creator_social_handle','Akun sutradara / kreator','text'],['poster_reference_notes','Catatan referensi poster','textarea'],['trailer_reference_notes','Catatan trailer / tautan','textarea'],['synopsis','Sinopsis','textarea'],['verification_status','Status verifikasi','select',['unverified','needs_review','verified','rejected']],['publication_status','Status publikasi','select',['draft','published','archived']]
+  ['title','Judul film','text',true],['legacy_no','Nomor arsip','text'],['release_year','Tahun rilis','number'],['year_or_period_note','Catatan tahun/periode','text'],['production_category','Kategori produksi','text'],['legacy_creator_text','Sutradara / Kreator','personsearch'],['creator_profile_username','Profil Kreator terhubung','hidden'],['creator_person_id','ID orang arsip','hidden'],['legacy_studio_text','Studio / institusi','studiosearch'],['studio_organization_id','Profil studio terhubung','hidden'],['studio_profile_slug','Alamat profil studio','hidden'],['festival_or_path','Festival / jalur','text'],['trailer_url','Tautan teaser / trailer YouTube','youtube'],['official_watch_url','Tautan tonton resmi','url'],['poster_url','Link poster / gambar (HTTPS)','imageurl'],['poster_alt_text','Deskripsi poster (alt text)','text'],['poster_file','Unggah poster dari komputer (opsional)','file','image/png,image/jpeg,image/webp,image/gif'],['banner_file','Unggah banner dari komputer (opsional)','file','image/png,image/jpeg,image/webp'],['banner_url','Link banner slide beranda (HTTPS, landscape)','imageurl'],['video_url','Embed video YouTube / Vimeo atau file video (HTTPS)','url'],['main_video_file','Unggah video slide / beranda (opsional)','file','video/mp4,video/webm,video/quicktime'],['imdb_rating','Rating IMDb (0–10)','number'],['imdb_votes','Jumlah suara IMDb','number'],['letterboxd_rating','Rating Letterboxd (0–5)','number'],['letterboxd_votes','Jumlah rating Letterboxd','number'],['source_url','URL sumber referensi','url'],['source_title','Nama / judul sumber','text'],['source_label','Label sumber','text'],['studio_social_handle','Akun studio / tim','text'],['creator_social_handle','Akun sutradara / kreator','text'],['poster_reference_notes','Catatan referensi poster','textarea'],['trailer_reference_notes','Catatan trailer / tautan','textarea'],['synopsis','Sinopsis','textarea'],['verification_status','Status verifikasi','select',['unverified','needs_review','verified','rejected']],['publication_status','Status publikasi','select',['draft','published','archived']]
  ]},
  organizations:{title:'Data organisasi',singular:'organisasi',id:'organization_id',required:['organization_name','organization_group','organization_type'],assetRole:'logo',entity:'organization',fields:[
   ['organization_name','Nama organisasi','text',true],['organization_group','Kelompok','select',['studio','education','community']],['organization_type','Jenis organisasi','text',true],['foundation_year','Tahun berdiri','number'],['city_or_base','Kota / basis','text'],['address','Alamat','text'],['official_website','Website resmi','url'],['archive_social_account','Akun media sosial (teks)','text'],['logo_url','Link logo (HTTPS)','imageurl'],['logo_alt_text','Deskripsi logo','text'],['logo_file','Unggah logo dari komputer (opsional)','file'],['source_url','URL sumber referensi','url'],['source_title','Nama / judul sumber','text'],['notes','Catatan','textarea'],['verification_status','Status verifikasi','select',['unverified','needs_review','verified','rejected']]
@@ -243,14 +243,19 @@ function setupArchiveSearchPicker(inputName,hiddenName,menuId,kind){
  if(!input||!hidden||!menu)return;
  let timer=0,sequence=0;
  const close=()=>{menu.classList.add('hidden');input.setAttribute('aria-expanded','false');};
- const addChoice=()=>{
+ const unlink=()=>{
   hidden.value='__CLEAR__';
+  if(kind==='creator')$('f_creator_person_id').value='__CLEAR__';
+  else $('f_studio_profile_slug').value='__CLEAR__';
+ };
+ const addChoice=()=>{
+  unlink();
   close();
   input.dispatchEvent(new Event('change',{bubbles:true}));
  };
  menu.addEventListener('mousedown',event=>event.preventDefault());
  input.addEventListener('input',()=>{
-  hidden.value='__CLEAR__';
+  unlink();
   const query=input.value.trim();
   clearTimeout(timer);
   const current=++sequence;
@@ -281,11 +286,12 @@ function setupArchiveSearchPicker(inputName,hiddenName,menuId,kind){
      const item=results[Number(button.dataset.resultIndex)];
      if(kind==='creator'){
       input.value=item.display_name||item.username;
-      hidden.value=item.username;
+      hidden.value=item.is_archive_identity?'__CLEAR__':item.username;
+      $('f_creator_person_id').value=item.is_archive_identity?item.person_id:'__CLEAR__';
      }else{
       input.value=item.organization_name||'';
       $('f_studio_profile_slug').value=item.profile_slug||'__CLEAR__';
-      hidden.value=item.organization_id;
+      hidden.value=item.organization_id||'__CLEAR__';
      }
      close();input.dispatchEvent(new Event('change',{bubbles:true}));
     }));
