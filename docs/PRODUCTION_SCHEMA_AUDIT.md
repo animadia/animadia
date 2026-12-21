@@ -26,7 +26,7 @@ On 21 December 2026, after deployment run #50705114718, the project owner querie
 
 The v6 table count is not a full audit of every column, index, or foreign key in all 23 tables. The current Worker status validator checks the required columns it explicitly lists; a complete table-by-table contract audit remains a separate task.
 
-The current known v6 blocker prevents routes guarded by `requireV6()` from passing their schema-readiness check. The repair for the two reported columns is prepared in branch `fix/v6-search-query-columns`, migration `0011_repair_search_query_event_columns.sql`. It has **not** been executed against production D1.
+The current known v6 blocker prevents routes guarded by `requireV6()` from passing their schema-readiness check. The repair for the two reported columns is committed to `main` through PR #11 as migration `0011_repair_search_query_event_columns.sql`. It has **not** been executed against production D1.
 
 ## Schema compatibility caution
 
