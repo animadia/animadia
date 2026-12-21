@@ -53,7 +53,7 @@
 
 The live API status endpoint reports the six v7 runtime tables separately from the 23 v6 migration tables. This is a read-only sqlite_master check and does not create or alter tables.
 
-The latest live API status observed during this review reported v6 as **partial: 6 of 23**, with 17 missing, while v7 runtime was **ready: 6 of 6**.
+A fresh read of the live `/api/v1/system/status` endpoint on 21 December 2026 reports D1 **connected**, v6 **ready: 23 of 23** with no validator-reported missing columns, v7 **ready: 6 of 6**, v8 **ready: 19 of 19**, and v10 documentation metadata **ready: 16 of 16**. This is the Worker readiness validator result, not a complete table-by-table DDL, index, foreign-key, or migration-history audit.
 
 The production database also exposed candidate table names that may overlap semantically with the newer v6 schema. They have not been proven equivalent. **Do not run the complete v6 migration against production until their definitions, constraints, and row counts have been compared.**
 
