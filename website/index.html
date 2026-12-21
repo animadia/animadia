@@ -980,8 +980,8 @@ function App() {
       post.body && React.createElement("p", null, post.body),
       (post.media || []).map(media => {
         const url=String(media.url||"");
-        if(/\\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(url)) return React.createElement("img",{key:url,src:url,alt:media.alt||"Media postingan"});
-        if(/\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(url)) return React.createElement("video",{key:url,src:url,controls:true,preload:"metadata",playsInline:true});
+        if(/\.(png|jpe?g|webp|gif)(?:[?#].*)?$/i.test(url)) return React.createElement("img",{key:url,src:url,alt:media.alt||"Media postingan"});
+        if(/\.(mp4|webm|mov)(?:[?#].*)?$/i.test(url)) return React.createElement("video",{key:url,src:url,controls:true,preload:"metadata",playsInline:true});
         return React.createElement("a",{key:url,href:url,target:"_blank",rel:"noreferrer"},"Buka media ↗");
       }));
 
@@ -1100,7 +1100,7 @@ function App() {
           React.createElement("p",null,"Teaser, trailer, cuplikan, wawancara, dan materi resmi."))),
         React.createElement("div",{className:"film-video-grid"},videos.map(video=>{
           const isEmbed=["youtube","vimeo"].includes(video.provider)&&!!video.embed_url;
-          const isDirectVideo=video.provider==="other"&&/\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(video.source_url||"");
+          const isDirectVideo=video.provider==="other"&&/\.(mp4|webm|mov)(?:[?#].*)?$/i.test(video.source_url||"");
           const media=isEmbed
             ?React.createElement("div",{className:"film-video-frame"},React.createElement("iframe",{
               src:video.embed_url,title:video.title||videoRoleLabel(video.video_role),
