@@ -1486,14 +1486,13 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/profile-search"&&method==="GET"){
     const q=String(url.searchParams.get("q")||"").trim().replace(/^@/,"").toLowerCase().slice(0,80);
     if(q.length<2) return json({ok:true,results:[]},200,origin);
-    const like="%"+q.replace(/[\\%_]/g,"\\  const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
-")+"%";
+    const like="%"+q.replace(/[%_]/g,"")+"%";
     const rows=await db.prepare(`SELECT a.username,a.full_name,a.display_name,a.account_type,a.verification_status,
       COALESCE(p.avatar_url,a.avatar_url) AS avatar_url
       FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id
       WHERE a.account_status='active'
-      AND (lower(a.username) LIKE ? ESCAPE '\\\\' OR lower(a.display_name) LIKE ? ESCAPE '\\\\' OR lower(a.full_name) LIKE ? ESCAPE '\\\\')
-      ORDER BY CASE WHEN lower(a.username)=? THEN 0 WHEN lower(a.username) LIKE ? ESCAPE '\\\\' THEN 1 ELSE 2 END,
+      AND (lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ?)
+      ORDER BY CASE WHEN lower(a.username)=? THEN 0 WHEN lower(a.username) LIKE ? THEN 1 ELSE 2 END,
       lower(a.display_name),lower(a.username) LIMIT 8`).bind(like,like,like,q,q+"%").all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
