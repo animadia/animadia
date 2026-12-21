@@ -743,7 +743,7 @@ function App() {
             body: JSON.stringify({ identifier })
           });
           const salt = decodePasswordBytes(challenge.salt);
-          if (!salt || salt.length !== 16) throw new Error('Tantangan keamanan akun tidak valid. Muat ulang halaman.');
+          if (!salt || salt.length < 8 || salt.length > 64) throw new Error('Tantangan keamanan akun tidak valid. Muat ulang halaman.');
           const password_proof = await derivePasswordProof(password, salt, challenge);
           payload = { identifier, password_salt: challenge.salt, password_proof, device_id: deviceId };
         }
