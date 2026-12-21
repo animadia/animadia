@@ -243,8 +243,6 @@ with sqlite3.connect(":memory:") as db:
             search_id TEXT PRIMARY KEY, query_text TEXT NOT NULL,
             normalized_query TEXT NOT NULL, visitor_hash TEXT,
             searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            result_count INTEGER NOT NULL DEFAULT 0,
-            is_suggestion_click INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE comment_reactions (
             reaction_id TEXT PRIMARY KEY, comment_id TEXT NOT NULL,
@@ -298,6 +296,14 @@ with sqlite3.connect(":memory:") as db:
         db.executescript(v8_sql)
         db.executescript(v9_sql)
         db.executescript(v10_sql)
+        v11_sql = (ROOT / "database/migrations/0011_repair_search_query_event_columns.sql").read_text(encoding="utf-8")
+        db.executescript(v11_sql)
+        search_columns = {row[1] for row in db.execute("PRAGMA table_info(search_query_events)").fetchall()}
+        if not {"result_count", "is_suggestion_click"}.issubset(search_columns):
+            raise SystemExit("FAIL: migration 0011 did not complete the search event v6 column contract")
+        legacy_search = db.execute("SELECT search_event_id,result_count,is_suggestion_click FROM search_query_events WHERE search_id='legacy-search-1'").fetchone()
+        if legacy_search != ("legacy-search-1", 0, 0):
+            raise SystemExit("FAIL: migration 0011 did not preserve the legacy search row with safe defaults")
     except sqlite3.Error as error:
         raise SystemExit(f"FAIL: migration sequence 0006-0010 fails against inspected live D1 layout after preflight: {error}")
     index_names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
@@ -315,7 +321,7 @@ for table_name in v6_tables:
 for table_name in v7_tables + v8_tables + v9_tables:
     if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table_name,)).fetchone():
         raise SystemExit(f"FAIL: production simulation lacks account/runtime table {table_name}")
-print("PASS: live D1 preflight preserves legacy rows and migration sequence 0006-0010 applies to inspected schema")
+print("PASS: live D1 preflight preserves legacy rows and migration sequence 0006-0011 completes the inspected schema")
 
 # Verify the repository's selected software license and product identity.
 license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
