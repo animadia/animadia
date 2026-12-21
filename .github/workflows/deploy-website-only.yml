@@ -1,0 +1,68 @@
+name: Deploy AnimaSipar website
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-website-only.yml"
+      - "website/index.html"
+      - "website/admin.html"
+      - "website/editor.html"
+      - "website/date-picker.js"
+      - "wrangler.jsonc"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: animasipar-website-deploy
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Validate website before deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate website and Admin scripts
+        run: |
+          node --check website/date-picker.js
+          node scripts/check_inline_scripts.mjs
+          python scripts/audit_source.py
+
+  deploy:
+    name: Deploy website Worker only
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Require Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Tambahkan GitHub Actions secret CLOUDFLARE_API_TOKEN di repository. Jangan kirim token melalui chat."
+            exit 1
+          fi
+      - name: Deploy website Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "81fbf8e1b22b3a3ab6a115ff2a993582"
+        run: npx --yes wrangler@4 deploy --config wrangler.jsonc
+      - name: Verify website is serving
+        run: |
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --retry 5 --retry-all-errors --retry-delay 2 https://animasipar.augies270.workers.dev/)"
+          test "$status" = "200"
+          echo "Website returned HTTP $status."

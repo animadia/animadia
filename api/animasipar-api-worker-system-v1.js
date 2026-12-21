@@ -46,6 +46,14 @@ function json(data, status = 200, origin = "", extra = {}) {
   });
 }
 
+function cachePublicResponse(response, origin, ttlSeconds = 600) {
+  if (origin !== SITE_ORIGIN || response.status !== 200) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "public, max-age=0, s-maxage=" + Math.max(30, Math.min(Number(ttlSeconds) || 600, 3600)));
+  headers.set("Vary", "Origin");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 function authorized(request, env) {
   const expected = String(env.ADMIN_API_KEY || "");
   const got = String(request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -2499,7 +2507,7 @@ export default {
         return json({ok:true,film_id:filmId,documents:documentRows,videos:videos.results||[]},200,origin);
       }
       if (request.method !== "GET") return json({error:"Method not allowed"},405,origin);
-      if (url.pathname === "/api/v1/films") return json(await listPublicFilms(db,url),200,origin);
+      if (url.pathname === "/api/v1/films") return cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,600);
       const filmMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)$/);
       if(filmMatch){
         await ensureArchiveFilmMetadata(db);
@@ -2542,13 +2550,13 @@ export default {
             if(results.length>=limit)break;
           }
         }
-        return json({ok:true,count:results.length,results:results.slice(0,limit)},200,origin);
+        return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit)},200,origin),origin,600);
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
         const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,(SELECT s.source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,(SELECT s.source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title FROM festival_events e WHERE e.archived_at IS NULL`;
         const r=valid.includes(status)?await db.prepare(sql+" AND e.status=? ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(status,limit).all():await db.prepare(sql+" ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(limit).all();
-        return json({ok:true,count:r.results.length,results:r.results},200,origin);
+        return cachePublicResponse(json({ok:true,count:r.results.length,results:r.results},200,origin),origin,600);
       }
       // Read-only routes backed by the additive D1 v6 migration.
       const mediaMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/media$/);
