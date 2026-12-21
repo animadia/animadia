@@ -375,6 +375,8 @@ if '.bind(accountId,displayName,role)' not in signup_route or '.bind(accountId,r
     raise SystemExit("FAIL: all legacy/v8 account and profile display names must start from the full name")
 if '"Username / @username (opsional)"' not in html:
     raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
+if "SET failed_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE identifier_hash=? AND locked_until IS NOT NULL AND locked_until<=CURRENT_TIMESTAMP" not in worker_text:
+    raise SystemExit("FAIL: expired login lockouts must reset the old failed-attempt counter using D1 UTC time")
 if "async function v8LoginLockSeconds(db,identifierHash)" not in worker_text or "retry_after_seconds:retryAfterSeconds" not in worker_text:
     raise SystemExit("FAIL: login lockout API must return the actual remaining lock time")
 if 'code:"login_locked"' not in worker_text or "datetime('now','+15 minutes')" not in worker_text:

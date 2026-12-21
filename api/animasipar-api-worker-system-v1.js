@@ -1278,6 +1278,11 @@ async function v8FindLoginAccount(db,identifier) {
   return aliases.results?.length===1 ? aliases.results[0] : null;
 }
 async function v8LoginLockSeconds(db,identifierHash) {
+  // Once the 15-minute window expires, start a fresh failure window.
+  // Use SQLite's UTC clock so expiry and reset are decided by the same
+  // clock that created locked_until, avoiding a stale failed_attempts >= 5.
+  await db.prepare("UPDATE v8_login_attempts SET failed_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE identifier_hash=? AND locked_until IS NOT NULL AND locked_until<=CURRENT_TIMESTAMP")
+    .bind(identifierHash).run();
   const attempts=await db.prepare("SELECT locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
   if(!attempts?.locked_until) return 0;
   const lockedUntil=new Date(attempts.locked_until+"Z").getTime();
