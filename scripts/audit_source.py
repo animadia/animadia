@@ -377,6 +377,10 @@ if '"Username / @username (opsional)"' not in html:
     raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
 if "SET failed_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE identifier_hash=? AND locked_until IS NOT NULL AND locked_until<=CURRENT_TIMESTAMP" not in worker_text:
     raise SystemExit("FAIL: expired login lockouts must reset the old failed-attempt counter using D1 UTC time")
+if 'code:"password_security_not_ready"' not in worker_text or "const pepper=String(env[secretName]||\"\" )" in worker_text:
+    raise SystemExit("FAIL: unavailable password pepper must be reported as a server error, not counted as a wrong password")
+if 'if(pepper.length<32) return json({ok:false,code:"password_security_not_ready"' not in worker_text or 'console.error("Account password verifier unavailable:"' not in worker_text:
+    raise SystemExit("FAIL: password verifier infrastructure failures must return 503 without incrementing lockout attempts")
 if "async function v8LoginLockSeconds(db,identifierHash)" not in worker_text or "retry_after_seconds:retryAfterSeconds" not in worker_text:
     raise SystemExit("FAIL: login lockout API must return the actual remaining lock time")
 if 'code:"login_locked"' not in worker_text or "datetime('now','+15 minutes')" not in worker_text:
