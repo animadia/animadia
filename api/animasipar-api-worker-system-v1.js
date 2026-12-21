@@ -1265,6 +1265,18 @@ async function v8UniqueUsername(db,requested,fullName) {
   }
   return candidate;
 }
+async function v8FindLoginAccount(db,identifier) {
+  const select="SELECT a.account_id,a.account_status,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id";
+  // Prefer the canonical username, then the stored full name.
+  const exact=await db.prepare(select+" WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) ORDER BY CASE WHEN lower(a.username)=lower(?) THEN 0 ELSE 1 END LIMIT 1")
+    .bind(identifier,identifier,identifier).first();
+  if(exact) return exact;
+  // A display name is an alias only when it identifies exactly one active account.
+  // This avoids choosing another user's credentials when display names collide.
+  const aliases=await db.prepare(select+" WHERE lower(a.display_name)=lower(?) AND a.account_status='active' LIMIT 2")
+    .bind(identifier).all();
+  return aliases.results?.length===1 ? aliases.results[0] : null;
+}
 async function v8LoginFailure(db,identifierHash) {
   await db.prepare("INSERT INTO v8_login_attempts(identifier_hash,failed_attempts,locked_until,updated_at) VALUES(?,1,NULL,CURRENT_TIMESTAMP) ON CONFLICT(identifier_hash) DO UPDATE SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts+1>=5 THEN datetime('now','+15 minutes') ELSE locked_until END,updated_at=CURRENT_TIMESTAMP")
     .bind(identifierHash).run();
@@ -1373,8 +1385,7 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/auth/challenge"&&method==="POST"){
     const identifier=v8CleanText(body.identifier,120).replace(/^@/,"");
     if(identifier.length<2) return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
-    const row=await db.prepare("SELECT a.account_id,a.account_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) LIMIT 1")
-      .bind(identifier,identifier).first();
+    const row=await v8FindLoginAccount(db,identifier);
     if(!row||row.account_status!=="active") return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
     let credential=v8ParseCredentialHash(row.password_hash);
     if(!credential) return json({ok:false,code:"credential_upgrade_required",error:"Format kredensial akun belum didukung. Hubungi Admin untuk pemulihan akun."},409,origin);
@@ -1451,8 +1462,7 @@ async function handleV8(request,env,db,url,origin) {
     const identifierHash=await v8Hash(identifier.toLowerCase());
     const attempts=await db.prepare("SELECT failed_attempts,locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
     if(attempts?.locked_until && new Date(attempts.locked_until+"Z").getTime()>Date.now()) return json({error:"Login sementara dikunci. Coba lagi 15 menit kemudian."},429,origin);
-    const row=await db.prepare("SELECT a.account_id,a.account_status,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,c.password_hash FROM v8_accounts a JOIN v8_account_credentials c ON c.account_id=a.account_id WHERE lower(a.username)=lower(?) OR lower(a.full_name)=lower(?) LIMIT 1")
-      .bind(identifier,identifier).first();
+    const row=await v8FindLoginAccount(db,identifier);
     let valid=false;
     const credential=row?.password_hash?v8ParseCredentialHash(row.password_hash):null;
     if(row&&(credential?.kind==="peppered-v1"||credential?.kind==="peppered-v2")&&v8EqualSecret(passwordSalt,credential.salt)){
