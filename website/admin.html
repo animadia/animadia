@@ -361,6 +361,7 @@ $('dataForm').onsubmit=async e=>{
  for(const meta of configs[kind].fields){const [name,,type]=meta;const el=form.elements.namedItem(name);if(!el)continue;
   if(type==='file'){if(el.files?.[0])uploadFiles[name]=el.files[0];continue;}
   const value=String(el.value??'').trim();if(value==='')continue;
+  if(type==='imageurl'&&editing&&value===String(editing?.[name]||'').trim()&&imageUrlInfo(value).kind!=='candidate')continue;
   if(['url','imageurl','youtube'].includes(type)&&value==='__CLEAR__'){payload[name]=value;continue;}
   if(['url','imageurl'].includes(type)&&!validHttps(value)){alert(`URL pada field ${name} harus memakai https://`);return;}
   if(type==='youtube'&&!validYoutube(value)){alert('Tautan teaser harus berupa URL YouTube (youtube.com atau youtu.be).');return;}
