@@ -473,9 +473,9 @@ function chooseArchivePoster(value){
 }
 function chooseArchiveFilmLink(value,role){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>({url,label:x.label,lower:x.label.toLowerCase()})));
- const preferred=candidates.find(x=>role==='trailer'?/trailer|teaser/.test(x.lower):/full film|film\s*\(|tonton|watch/.test(x.lower));
+ const preferred=candidates.find(x=>role==='trailer'?(/trailer|teaser/.test(x.lower)&&/^https:\/\/(?:www\.)?(?:youtube\\.com|youtu\\.be)\//i.test(x.url)):/full film|film\s*\(|tonton|watch/.test(x.lower));
  if(preferred)return preferred.url;
- if(role==='watch')return candidates[0]?.url||'';
+ if(role==='watch'&&!candidates.some(x=>/trailer|teaser/.test(x.lower)))return candidates[0]?.url||'';
  return '';
 }
 function mapArchiveV5Film(row){
@@ -531,10 +531,12 @@ function archiveV5Conflicts(records){
   const key=name.toLocaleLowerCase('id-ID').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const group=item.row.organization_group||'';
   const prior=seen.get(key);
-  if(prior&&group&&prior.group&&prior.group!==group){
-   prior.item.conflict='Nama organisasi muncul di rekap berbeda kelompok ('+prior.sheet+' / '+item.sheet+'). Tinjau dan tentukan satu kelompok agar tidak membuat duplikat.';
-   item.conflict=prior.conflict;
-  }else if(!prior)seen.set(key,{group,sheet:item.sheet,item});
+  if(prior){
+   const message=prior.group!==group
+    ?'Nama organisasi muncul di rekap berbeda kelompok ('+prior.sheet+' / '+item.sheet+'). Tinjau dan tentukan satu kelompok agar tidak membuat duplikat.'
+    :'Nama organisasi tercatat lebih dari sekali pada workbook ('+prior.sheet+' / '+item.sheet+'). Tinjau dan gabungkan sebelum impor.';
+   prior.item.conflict=message;item.conflict=message;
+  }else seen.set(key,{group,sheet:item.sheet,item});
  }
  return records;
 }
