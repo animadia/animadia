@@ -20,7 +20,7 @@ Website tetap menggunakan satu dokumen HTML utama dan navigasi client-side. Menu
 
 Pencarian film menambahkan query pada alamat, misalnya `/films?q=di%20ujung`. Perubahan kata pencarian mengganti entri riwayat saat ini, bukan membuat satu entri browser-history untuk setiap huruf. Tombol Back/Forward menyinkronkan kembali alamat dan tampilan. Format profil lama `/?profile=%40username` tetap diterima dan diarahkan ke format profil baru.
 
-Wrangler memakai `assets.not_found_handling: "single-page-application"`. Dengan begitu, Cloudflare mengirim dokumen SPA utama untuk path navigasi yang tidak mempunyai file statis khusus. Refresh langsung pada `/films` atau `/profile/@username` tidak bergantung pada navigasi dari beranda.
+Wrangler memakai `assets.not_found_handling: "single-page-application"`. Cloudflare menerapkan fallback untuk permintaan navigasi browser (header `Sec-Fetch-Mode: navigate`) yang tidak cocok dengan file statis, lalu mengirim dokumen SPA utama. Karena perilaku ini ditujukan untuk navigasi dokumen, smoke test produksi meniru browser dengan header navigasi dan mengikuti redirect HTML otomatis. Refresh langsung pada `/films` atau `/profile/@username` tidak bergantung pada navigasi dari beranda.
 
 ## Overlay
 
