@@ -375,6 +375,14 @@ if '.bind(accountId,displayName,role)' not in signup_route or '.bind(accountId,r
     raise SystemExit("FAIL: all legacy/v8 account and profile display names must start from the full name")
 if '"Username / @username (opsional)"' not in html:
     raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
+if "async function v8FindLoginAccount(db,identifier)" not in worker_text:
+    raise SystemExit("FAIL: login must support the account's unique display name as a secondary identifier")
+if "WHERE lower(a.display_name)=lower(?) AND a.account_status='active' LIMIT 2" not in worker_text or "aliases.results?.length===1 ? aliases.results[0] : null" not in worker_text:
+    raise SystemExit("FAIL: display-name login alias must be unique to avoid ambiguous account selection")
+if worker_text.count("await v8FindLoginAccount(db,identifier)") != 2:
+    raise SystemExit("FAIL: both login challenge and password verification must resolve the same account identifier")
+if "Gunakan username, nama lengkap, atau nama tampilan untuk masuk." not in html:
+    raise SystemExit("FAIL: login helper text must describe supported identifiers")
 if 'const [showAuthPassword, setShowAuthPassword] = useState(false)' not in html:
     raise SystemExit("FAIL: password visibility must start hidden")
 if 'type: showAuthPassword ? "text" : "password"' not in html or '"aria-label": showAuthPassword ? "Sembunyikan password" : "Tampilkan password"' not in html:
