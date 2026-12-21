@@ -1105,6 +1105,34 @@ function App() {
       try { const file=fields.get('media_file');if(file&&file.size){const fd=new FormData();fd.append('file',file);fd.append('asset_role','post');url=(await authUpload('/api/v1/profile/media',fd)).url;} const media=url?[{url,alt:String(fields.get('media_alt')||'').trim()}]:[]; const profile=profileView?.profile; await authRequest('/api/v1/profile/posts',{method:'POST',body:JSON.stringify({body:fields.get('body'),media,...(profile?.is_organization_profile?{organization_id:profile.organization_id}:{})})}); await openProfile(profile?.username||authUser.username); }
       catch(error) { setProfileNotice(error.message); }
     };
+    const submitCreditRequest = async e => {
+      e.preventDefault();
+      if(!selectedFilm||creditRequestBusy)return;
+      if(!authUser||authUser.account_type!=='creator'){
+        setAuthMessage({type:'error',text:'Login dengan akun Kreator diperlukan untuk mengusulkan kredit.'});
+        setModal('account');
+        return;
+      }
+      const fields=e.currentTarget.elements;
+      const roleKey=String(fields.namedItem('credit_role')?.value||creditRole);
+      const customRole=String(fields.namedItem('custom_role')?.value||'').trim();
+      const note=String(fields.namedItem('credit_note')?.value||'').trim();
+      const sourceUrl=String(fields.namedItem('credit_source')?.value||'').trim();
+      if(roleKey==='other'&&customRole.length<2){setCreditRequestNotice('Tuliskan peran kontribusi yang ingin dicatat.');return;}
+      if(sourceUrl){try{if(new URL(sourceUrl).protocol!=='https:')throw new Error();}catch{setCreditRequestNotice('Tautan bukti harus menggunakan HTTPS.');return;}}
+      if(!selectedFilm.serverFilmId){setCreditRequestNotice('Film belum terhubung ke ID arsip server.');return;}
+      setCreditRequestBusy(true);setCreditRequestNotice('');
+      try{
+        const result=await authRequest('/api/v1/film-credit-requests',{method:'POST',body:JSON.stringify({
+          film_id:String(selectedFilm.serverFilmId),role_key:roleKey,custom_role:customRole,
+          contributor_note:note,source_url:sourceUrl
+        })});
+        setCreditRequestNotice(result.message||'Usulan kredit terkirim dan menunggu persetujuan Admin.');
+        setModal('');
+      }catch(error){setCreditRequestNotice(error?.message||'Usulan kredit belum berhasil dikirim.');}
+      finally{setCreditRequestBusy(false);}
+    };
+
     const submitWatchLinkSuggestion = async e => {
       e.preventDefault();
       if (!selectedFilm || watchLinkBusy) return;
@@ -1719,7 +1747,9 @@ function App() {
                             selectedFilm.posterSourceUrl && React.createElement("div", { className: "review-media-links" },
                                 React.createElement("a", { href: selectedFilm.posterSourceUrl, target: "_blank", rel: "noopener noreferrer" }, (selectedFilm.posterSourceTitle || 'Sumber poster') + ' ↗'),
                                 React.createElement("small", { className: "muted" }, "Media merupakan milik pemegang hak masing-masing. Animadia mencatat sumber untuk keperluan arsip dan tidak mengklaim kepemilikan.")),
-                            React.createElement("h3", null, "Kreator yang tercatat"),
+                            React.createElement("div", { className: "credit-section-heading" },
+                                React.createElement("h3", null, "Kreator & kredit yang tercatat"),
+                                authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
                             React.createElement("div", { className: "creator-credit-list" },
                                 creators.filter(c => norm(c.name) === norm(selectedFilm.creator)).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => setSelectedCreator(c) },
                                     React.createElement("span", { className: "avatar small-avatar" },
@@ -1728,7 +1758,15 @@ function App() {
                                     React.createElement("span", null,
                                         React.createElement("b", null, c.name),
                                         React.createElement("small", null, c.role)))),
-                                !clean(selectedFilm.creator) && React.createElement("small", { className: "muted" }, "Nama kreator belum tercatat."))),
+                                (filmCredits[selectedFilm.id]||[]).map(credit=>React.createElement("button", { className:"creator-credit approved-credit", key:credit.credit_request_id, onClick:()=>credit.username&&openProfile(credit.username) },
+                                    React.createElement("span", { className:"avatar small-avatar" }, credit.avatar_url?React.createElement("img",{src:credit.avatar_url,alt:"",style:{width:"100%",height:"100%",borderRadius:"50%",objectFit:"cover"}}):initials(credit.display_name)),
+                                    React.createElement("span", null,
+                                        React.createElement("b", null, credit.display_name||credit.username),
+                                        React.createElement("small", null, credit.role_label)))),
+                                !clean(selectedFilm.creator)&&!(filmCredits[selectedFilm.id]||[]).length&&React.createElement("small", { className:"muted" }, "Belum ada kredit yang tercatat.")),
+                            creditRequestNotice && React.createElement("p", { className:"muted small-note", role:"status" }, creditRequestNotice),
+                            authUser?.account_type==='creator' && !selectedFilm.serverFilmId && React.createElement("small", { className:"muted small-note" }, "Pengusulan kredit belum tersedia karena ID arsip film belum terhubung."),
+                            !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit."),
                         React.createElement("aside", { className: "production-info" },
                             React.createElement("h3", null, "Informasi produksi"),
                             React.createElement("b", null, "Studio / instansi"),
@@ -2014,7 +2052,40 @@ modal === 'account' && React.createElement("div", { className: "overlay" },
                 ["studio","community"].includes(authUser.account_type) && authUser.verification_status === 'verified' && React.createElement("button", { className: "action secondary-action", onClick: () => setModal('organization-application') }, "Ajukan profil organisasi"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
-modal === 'watch-link' && React.createElement("div", { className: "overlay" },
+modal === 'credit-request' && React.createElement("div", { className:"overlay", onClick:e=>{if(e.target===e.currentTarget)setModal('');} },
+            React.createElement("form", { className:"profile-modal", role:"dialog", "aria-modal":true, "aria-labelledby":"credit-request-title", onClick:e=>e.stopPropagation(), onSubmit:submitCreditRequest },
+                React.createElement("button", { type:"button", className:"close", "aria-label":"Tutup", onClick:()=>setModal('') }, "×"),
+                React.createElement("h2", { id:"credit-request-title" }, "Tambahkan Kredit"),
+                React.createElement("p", { className:"muted" }, "Usulan ini akan diperiksa Admin sebelum tampil di bagian kredit. Data sutradara/kreator arsip tidak akan diubah."),
+                React.createElement("label", { className:"fieldlabel" }, "Film"),
+                React.createElement("input", { className:"field", value:selectedFilm?.title||'', readOnly:true }),
+                React.createElement("label", { className:"fieldlabel" }, "Peran / kontribusi"),
+                React.createElement("select", { className:"field", name:"credit_role", value:creditRole, onChange:e=>setCreditRole(e.target.value) },
+                    React.createElement("option", { value:"animator_2d" }, "Animator 2D"),
+                    React.createElement("option", { value:"animator_3d" }, "Animator 3D"),
+                    React.createElement("option", { value:"storyboard_artist" }, "Storyboard Artist"),
+                    React.createElement("option", { value:"character_designer" }, "Desainer Karakter"),
+                    React.createElement("option", { value:"background_artist" }, "Background Artist"),
+                    React.createElement("option", { value:"layout_artist" }, "Layout Artist"),
+                    React.createElement("option", { value:"modeler_3d" }, "3D Modeler"),
+                    React.createElement("option", { value:"rigger" }, "Rigger"),
+                    React.createElement("option", { value:"compositor" }, "Compositor"),
+                    React.createElement("option", { value:"editor" }, "Editor"),
+                    React.createElement("option", { value:"voice_actor" }, "Pengisi Suara"),
+                    React.createElement("option", { value:"sound_designer" }, "Sound Designer"),
+                    React.createElement("option", { value:"music_composer" }, "Komposer Musik"),
+                    React.createElement("option", { value:"producer" }, "Produser"),
+                    React.createElement("option", { value:"writer" }, "Penulis Naskah"),
+                    React.createElement("option", { value:"animation_director" }, "Sutradara Animasi"),
+                    React.createElement("option", { value:"other" }, "Lainnya")),
+                creditRole==='other' && React.createElement("input", { className:"field", name:"custom_role", required:true, placeholder:"Tuliskan peran kontribusi" }),
+                React.createElement("label", { className:"fieldlabel" }, "Catatan kontribusi (opsional)"),
+                React.createElement("textarea", { className:"field", name:"credit_note", rows:"3", placeholder:"Bagian pekerjaan atau kontribusi yang dilakukan..." }),
+                React.createElement("label", { className:"fieldlabel" }, "Tautan bukti / sumber (opsional)"),
+                React.createElement("input", { className:"field", name:"credit_source", type:"url", placeholder:"https://..." }),
+                creditRequestNotice && React.createElement("p", { className:"muted", role:"status" }, creditRequestNotice),
+                React.createElement("button", { className:"action", type:"submit", disabled:creditRequestBusy||!selectedFilm?.serverFilmId }, creditRequestBusy?"Mengirim usulan...":"Kirim untuk ditinjau"))),
+        modal === 'watch-link' && React.createElement("div", { className: "overlay" },
             React.createElement("form", { className: "profile-modal", role: "dialog", "aria-modal": true, "aria-labelledby": "watch-link-title", onClick: e => e.stopPropagation(), onSubmit: submitWatchLinkSuggestion },
                 React.createElement("button", { type: "button", className: "close", "aria-label": "Tutup", onClick: () => setModal('') }, "×"),
                 React.createElement("h2", { id: "watch-link-title" }, "Usulkan tautan menonton"),
