@@ -653,7 +653,8 @@ function App() {
       film:f,
       text:[f.title,f.creator,f.studio,f.note,f.category,f.festival,f.trailer,f.source].join(' ').toLocaleLowerCase('id-ID')
     })),[films]);
-    const normalizedFilmQuery=query.trim().toLocaleLowerCase('id-ID');
+    const deferredSearchQuery=React.useDeferredValue(query);
+    const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID');
     const filtered = useMemo(() => filmSearchIndex.filter(entry => {
         const f=entry.film;
         const match = !normalizedFilmQuery || entry.text.includes(normalizedFilmQuery);
