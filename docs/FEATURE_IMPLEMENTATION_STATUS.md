@@ -28,7 +28,7 @@
 | Kebutuhan | Status | Catatan |
 |---|---|---|
 | Perubahan poster/banner hanya untuk film yang dipilih | Sudah ada di main | Perbaikan scoped media editor masuk melalui PR #8. Katalog dan detail menggunakan media key yang sama. |
-| URL poster, logo, dan poster festival | Sudah di-merge dan di-deploy melalui PR #33; menunggu uji end-to-end | Impor v5 hanya memilih kandidat URL gambar langsung yang eksplisit, menyimpan tautan sosial/halaman sebagai referensi, dan menampilkan pratinjau kandidat. Form Admin menguji gambar melalui browser sebelum menyimpan. Media eksternal tetap pending sampai Admin menyetujui hak; API publik hanya mengirim gambar yang approved dengan hak yang diizinkan. Logo studio/poster festival harus diisi manual karena workbook v5 tidak memiliki kolom URL gambar. PR #34 juga membersihkan URL halaman lama yang tersimpan sebagai poster saat re-import, tanpa menghapus poster manual yang tidak terkait. Uji alur Admin ke kartu publik masih diperlukan. |
+| URL poster, logo, dan poster festival | Perbaikan PR #33 + PR tindak lanjut ini; menunggu merge/deploy | Impor v5 hanya memilih kandidat file gambar langsung yang eksplisit dan menyimpan tautan halaman sosial sebagai sumber. Admin dapat mempratinjau gambar serta memilih Tampilkan di arsip / Sembunyikan. Status ini hanya mengatur penayangan dan tidak mengubah license_status atau mengklaim hak Animadia. Filter antrean memisahkan menunggu, ditampilkan, disembunyikan, dan semua media. API publik hanya mengirim gambar yang approval_status=approved. Sumber poster film dikirim ke detail publik sebagai tautan atribusi. Logo studio/poster festival tetap harus diisi manual karena workbook v5 tidak memiliki URL gambar. PR #34 membersihkan URL halaman lama yang berasal dari referensi workbook, tanpa menghapus poster manual yang tidak terkait. |
 | Slot poster, banner, backdrop, still, gallery, thumbnail | Sebagian | Skema media assignment tersedia; alur pengelolaan seluruh slot belum terbukti lengkap dari Admin sampai tampilan publik. |
 | Upload file untuk media | Source branch: UI disiapkan, upload ditunda | Pemilih file bergaya UI tampil tetapi dinonaktifkan sementara; URL HTTPS tetap aktif. Upload permanen memerlukan object storage (R2 disiapkan untuk tahap berikutnya), jadi tidak ada langganan atau bucket yang diwajibkan untuk rilis ini. API upload dan batas format sudah disiapkan. |
 | Metadata media: alt, caption, kredit, pemegang hak, lisensi, sumber, status review, urutan | Sebagian | Metadata media tersedia pada skema/media Admin, tetapi perlu audit untuk memastikan konsisten di semua slot. |
@@ -111,20 +111,21 @@
 
 ### Sinkronisasi poster katalog publik
 
-Website mengambil semua halaman film yang sudah memenuhi filter API publik (`publication_status='published'`, `verification_status='verified'`, dan data aktif), bukan hanya 100 entri pertama. Entri baru hasil impor tetap `draft` / `needs_review` sampai diperiksa Admin, sehingga tidak otomatis muncul. Poster film, logo organisasi, dan poster festival juga hanya dikirim ke publik bila media berstatus `approved` serta haknya `permission_granted`, `licensed`, atau `public_domain`. API menolak URL sosial/video/halaman web sebagai URL gambar. Status publikasi dan hak penggunaan tidak diubah otomatis oleh sinkronisasi.
+Website mengambil semua halaman film aktif dengan publication_status=published, bukan hanya 100 entri pertama. Film lama yang memang sudah published tetap tampil walaupun penanda verifikasi lamanya belum verified, dan metadata mereka tetap bisa diperbarui lewat impor. Film baru hasil impor tetap draft / needs_review; penerbitan baru membutuhkan verifikasi data. Poster film, logo organisasi, dan poster festival dikirim ke publik hanya jika approval_status=approved, yaitu keputusan kurasi untuk menayangkan gambar di arsip. Keputusan ini tidak mengubah license_status atau menyatakan Animadia memiliki izin/hak. API menolak URL sosial/video/halaman web sebagai URL gambar.
 
 
 ### Alur poster, logo, dan review hak media
 
 | Langkah | Perilaku |
 |---|---|
-| Impor workbook v5 | URL gambar langsung dengan label poster yang jelas dapat menjadi kandidat otomatis; Instagram/YouTube/halaman web tetap menjadi referensi, bukan gambar. |
-| Pilih alternatif | Admin dapat membuka referensi atau mencoba URL lain sebagai poster melalui form Edit. Form menunggu pratinjau gambar berhasil dimuat sebelum menyimpan. |
+| Impor workbook v5 | URL gambar langsung dengan label poster yang jelas dapat menjadi kandidat otomatis; Instagram/YouTube/halaman web tetap menjadi sumber, bukan gambar. |
+| Pilih alternatif | Admin dapat membuka referensi atau mencoba URL lain melalui form Edit. Form menunggu pratinjau gambar berhasil dimuat sebelum menyimpan. |
 | Studio dan festival | Workbook v5 tidak berisi URL logo/poster. URL gambar harus ditambahkan sendiri melalui Edit organisasi atau festival. |
-| Persetujuan hak | Aset URL eksternal masuk antrean Review → Media Film / Logo sebagai pending/unknown. Admin memilih status hak yang dapat dibuktikan lalu menyetujui atau menolak. |
-| Publikasi film | API mewajibkan `verified` sebelum `published`. API publik hanya menampilkan poster yang sudah disetujui dengan hak yang jelas. |
+| Review penayangan | Antrean Review memfilter media berdasarkan Menunggu review, Ditampilkan di arsip, Disembunyikan, atau Semua media. Tindakan Tampilkan / Sembunyikan hanya mengubah approval_status. license_status tidak diubah dan tetap unknown bila tidak diketahui. |
+| Hak dan atribusi | Animadia tidak mengklaim kepemilikan atau lisensi gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan pada detail film bila tersedia. Akses publik tidak otomatis berarti domain publik atau bebas digunakan ulang. |
+| Publikasi film | Film baru memerlukan verifikasi data sebelum diterbitkan. Film lama yang sudah published tetap tampil dan tetap dapat diperbarui meskipun penanda verifikasi lamanya belum verified. |
 
-Implementasi ini tidak mengaktifkan R2, tidak mengunggah atau mengunduh gambar pihak ketiga, dan tidak memerlukan migrasi D1. Browser Admin memeriksa apakah URL dapat ditampilkan sebagai gambar; itu bukan verifikasi otomatis atas kepemilikan atau legalitas gambar.
+Implementasi ini tidak mengaktifkan R2, tidak mengunggah atau mengunduh gambar pihak ketiga, dan tidak memerlukan migrasi D1. Browser Admin memeriksa apakah URL dapat ditampilkan sebagai gambar; keputusan tampil bukan verifikasi hak cipta atau kepemilikan.
 
 ### Navigasi SPA, overlay, dan performa
 
