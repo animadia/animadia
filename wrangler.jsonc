@@ -3,7 +3,8 @@
   "name": "animasipar",
   "compatibility_date": "2026-12-20",
   "assets": {
-    "directory": "./website"
+    "directory": "./website",
+    "not_found_handling": "single-page-application"
   },
   "previews": {},
   "preview_urls": true
