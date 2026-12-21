@@ -465,18 +465,16 @@ function chooseArchivePoster(value){
   const label=x.label.toLowerCase();let score=label.includes('poster')?6:0;
   if(/2\s*[:x\/]\s*3/.test(label))score+=4;
   if(/vidio|imdb|official|resmi/.test(label))score+=1;
-  if(/title screen|title card|thumbnail|bukan poster|not a poster|bukan poster tunggal/.test(label))score-=10;
+  if(/title screen|title card|thumbnail|visual resmi|bukan poster|not a poster|bukan poster tunggal/.test(label))score-=10;
   return {url,label:x.label,score};
  }));
  candidates.sort((a,b)=>b.score-a.score);
- return candidates[0]||null;
+ return candidates.length&&candidates[0].score>=0?candidates[0]:null;
 }
 function chooseArchiveFilmLink(value,role){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>({url,label:x.label,lower:x.label.toLowerCase()})));
- const preferred=candidates.find(x=>role==='trailer'?(/trailer|teaser/.test(x.lower)&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(x.url)):/full film|film\s*\(|tonton|watch/.test(x.lower));
- if(preferred)return preferred.url;
- if(role==='watch'&&!candidates.some(x=>/trailer|teaser/.test(x.lower)))return candidates[0]?.url||'';
- return '';
+ const preferred=candidates.find(x=>role==='trailer'?(/trailer|teaser/.test(x.lower)&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(x.url)):/full film|film\s*\(|tonton|watch/.test(x.lower)&&!/trailer|teaser/.test(x.lower));
+ return preferred?.url||'';
 }
 function mapArchiveV5Film(row){
  const posterRaw=row['Poster (link)'],videoRaw=row['Trailer / Link'];
