@@ -6,6 +6,14 @@ on:
       - "website/index.html"
       - "scripts/audit_source.py"
       - ".github/workflows/validate-account-auth.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "api/**"
+      - "website/index.html"
+      - "scripts/audit_source.py"
+      - ".github/workflows/validate-account-auth.yml"
   workflow_dispatch:
 
 permissions:
