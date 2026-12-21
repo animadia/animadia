@@ -1125,7 +1125,7 @@ async function saveV7Film(db, filmId, body) {
     const parsed = parseVideo(body.video_url);
     const direct = !parsed && validHttps(body.video_url) &&
       String(body.video_url).startsWith(API_ORIGIN + "/media/animasipar-media/") &&
-      /\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(String(body.video_url))
+      /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(String(body.video_url))
       ? { provider:"other", embed:String(body.video_url) } : null;
     const v = parsed || direct;
     if (!v) throw new Error("Video harus menggunakan YouTube/Vimeo HTTPS atau file video yang diunggah ke arsip media.");
