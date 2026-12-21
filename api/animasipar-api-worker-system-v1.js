@@ -617,7 +617,7 @@ async function handleAdmin(request, env, db, url, origin) {
     }
     if (url.pathname === "/api/v1/admin/contributions" && request.method === "GET") {
       const status=String(url.searchParams.get("status")||"pending");
-      const rows=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,review_status,reviewer_note,created_at FROM v8_contributions WHERE review_status=? ORDER BY created_at ASC LIMIT 300").bind(status).all();
+      const rows=await db.prepare("SELECT contribution_id,CASE WHEN contribution_type='other' AND section_key='documentation' THEN 'documentation_submission' ELSE contribution_type END AS contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,review_status,reviewer_note,created_at FROM v8_contributions WHERE review_status=? ORDER BY created_at ASC LIMIT 300").bind(status).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/contributions/") && request.method === "PATCH") {
@@ -628,7 +628,8 @@ async function handleAdmin(request, env, db, url, origin) {
       const contribution=await db.prepare("SELECT contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id FROM v8_contributions WHERE contribution_id=? AND review_status='pending'").bind(id).first();
       if(!contribution) return json({error:"Kontribusi tidak ditemukan atau sudah diproses."},404,origin);
       let createdOrganizationId=null;
-      if(status==="approved"&&contribution.contribution_type==="documentation_submission"){
+      const isDocumentationSubmission=contribution.contribution_type==="documentation_submission"||(contribution.contribution_type==="other"&&contribution.section_key==="documentation");
+      if(status==="approved"&&isDocumentationSubmission){
         if(contribution.entity_type!=="film"||!contribution.entity_id) return json({error:"Dokumentasi tidak memiliki hubungan film yang valid."},409,origin);
         const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL").bind(contribution.entity_id).first();
         if(!film) return json({error:"Film terkait tidak ditemukan. Dokumentasi tidak dibuat."},404,origin);
@@ -1748,7 +1749,7 @@ async function handleV8(request,env,db,url,origin) {
     const entityType=v8CleanText(url.searchParams.get("entity_type"),40);
     const entityId=v8CleanText(url.searchParams.get("entity_id"),180);
     if(!entityType||!entityId) return json({error:"Jenis dan ID entitas wajib diisi."},400,origin);
-    const rows=await db.prepare("SELECT contribution_id,contribution_type,section_key,title,body,event_date,source_url,contributor_name,created_at FROM v8_contributions WHERE entity_type=? AND entity_id=? AND review_status='approved' ORDER BY created_at DESC LIMIT 100").bind(entityType,entityId).all();
+    const rows=await db.prepare("SELECT contribution_id,CASE WHEN contribution_type='other' AND section_key='documentation' THEN 'documentation_submission' ELSE contribution_type END AS contribution_type,section_key,title,body,event_date,source_url,contributor_name,created_at FROM v8_contributions WHERE entity_type=? AND entity_id=? AND review_status='approved' ORDER BY created_at DESC LIMIT 100").bind(entityType,entityId).all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
   if(p==="/api/v1/contributions"&&method==="POST"){
@@ -1782,6 +1783,7 @@ async function handleV8(request,env,db,url,origin) {
       contributionEntityId=film.film_id;
       sectionKey="documentation";
     }
+    if(type!=="documentation_submission"&&sectionKey==="documentation") return json({error:"Bagian dokumentasi hanya dapat digunakan oleh usulan dokumentasi."},400,origin);
     if(type==="organization_application"){
       if(!auth || !["studio","community"].includes(auth.session.account_type)) return json({error:"Pengajuan profil organisasi hanya tersedia untuk akun Studio dan Komunitas."},403,origin);
       if(auth.session.verification_status!=="verified") return json({error:"Akun harus terverifikasi sebelum mengajukan profil organisasi."},403,origin);
@@ -1816,8 +1818,10 @@ async function handleV8(request,env,db,url,origin) {
     }
     const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.contributor_name,120)||"Anonim";
     const id="con_"+crypto.randomUUID().replace(/-/g,"");
+    // v8_contributions has a constrained legacy enum. Keep the public documentation_submission contract via a reserved section marker.
+    const storedType=type==="documentation_submission"?"other":type;
     await db.prepare("INSERT INTO v8_contributions(contribution_id,contribution_type,entity_type,entity_id,section_key,title,body,event_date,source_url,contributor_name,account_id,visitor_hash,review_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
-      .bind(id,type,contributionEntityType,contributionEntityId,sectionKey,title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
+      .bind(id,storedType,contributionEntityType,contributionEntityId,sectionKey,title,detail,date||null,source||null,name,auth?.session.account_id||null,vh).run();
     return json({ok:true,contribution_id:id,review_status:"pending",message:"Usulan berhasil dikirim dan menunggu pemeriksaan admin."},201,origin);
   }
   return null;
