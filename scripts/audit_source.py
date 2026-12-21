@@ -375,6 +375,12 @@ if '.bind(accountId,displayName,role)' not in signup_route or '.bind(accountId,r
     raise SystemExit("FAIL: all legacy/v8 account and profile display names must start from the full name")
 if '"Username / @username (opsional)"' not in html:
     raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
+if 'const [showAuthPassword, setShowAuthPassword] = useState(false)' not in html:
+    raise SystemExit("FAIL: password visibility must start hidden")
+if 'type: showAuthPassword ? "text" : "password"' not in html or '"aria-label": showAuthPassword ? "Sembunyikan password" : "Tampilkan password"' not in html:
+    raise SystemExit("FAIL: password visibility toggle must be accessible and switch the input type")
+if 'setShowAuthPassword(false);' not in html:
+    raise SystemExit("FAIL: password visibility must reset to hidden after form actions")
 if "setAuthUser(current=>current?.account_id===updatedProfile.account_id?{...current,...updatedProfile}:current)" not in html:
     raise SystemExit("FAIL: profile name changes must update the signed-in account state immediately")
 if "display_name:updatedProfile.display_name,avatar_url:updatedProfile.avatar_url" not in html:
