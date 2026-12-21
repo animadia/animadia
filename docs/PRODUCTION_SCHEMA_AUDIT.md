@@ -9,7 +9,7 @@ The public and API Workers have been renamed in place in the existing Cloudflare
 - Website: https://animasipar.augies270.workers.dev/
 - API: https://animasipar-api.augies270.workers.dev/
 
-The existing deployments, API secret, and D1 binding ID were preserved. Website Worker and API Worker were successfully deployed from GitHub Actions run #50705114718 on 21 December 2026. Deployment logs confirm the website URL and the API's `animasia-database` D1 binding.
+The existing deployments, API secret, and D1 binding ID were preserved. Website Worker and API Worker were successfully deployed from GitHub Actions run #50705114718 on 21 December 2026. Deployment logs confirm the website URL and that the API Worker is connected to the existing D1 resource through its configured binding.
 
 The D1 resource itself has not been renamed or migrated. Its data and ID remain intact. A separately backed-up export/import is required before replacing its resource name. See [Deployment Identity](DEPLOYMENT_IDENTITY.md).
 
