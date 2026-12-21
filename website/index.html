@@ -1,5 +1,5 @@
 <!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#812b3f"><meta name="description" content="AnimaSipar - Sistem v1: arsip, apresiasi, dan jejaring animasi Indonesia."><title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>
-<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script><script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script><style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script><script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script><script crossorigin src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script><style>
 :root{--bg:#f7f3f1;--panel:#fffaf8;--panel2:#f2e9e5;--ink:#281d20;--muted:#89797b;--red:#812b3f;--red2:#a24255;--red3:#c16c78;--soft:#f2e1e1;--line:#e7d8d4;--shadow:0 10px 26px #3e1b2419;--shadow-hover:0 20px 38px #3e1b2430;--radius:18px}
 [data-theme=dark]{--bg:#191315;--panel:#251c1e;--panel2:#302427;--ink:#f5ebea;--muted:#b5a3a3;--red:#b34d5e;--red2:#d06c79;--red3:#e18b91;--soft:#38272b;--line:#49363a;--shadow:0 10px 28px #0005;--shadow-hover:0 20px 40px #0008}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#a45b68 transparent}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .25s,color .25s}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #b85a6b;outline-offset:3px}::-webkit-scrollbar{width:8px;height:7px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#a45b685e;border-radius:20px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:#a45b68aa;border:2px solid transparent;background-clip:padding-box}
@@ -418,6 +418,35 @@ function App() {
     const vid = (() => { let v = readStore('animasipar.vid', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.vid', v); } return v; })();
     const deviceId = (() => { let v = readStore('animasipar.device-id', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.device-id', v); } return v; })();
     const post = (p, b) => PREVIEW_READ_ONLY ? Promise.resolve({ok:false,error:'Aksi dinonaktifkan pada preview agar tidak mengubah data produksi.'}) : fetch(API + p, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Device-ID': deviceId }, body: JSON.stringify({ ...b, vid }) }).then(r => r.json()).catch(() => null);
+    const encodePasswordBytes = bytes => {
+      let binary = '';
+      for (const byte of bytes) binary += String.fromCharCode(byte);
+      return btoa(binary).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+    };
+    const decodePasswordBytes = value => {
+      if (typeof value !== 'string' || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+      try {
+        const raw = value.replace(/-/g, '+').replace(/_/g, '/');
+        const binary = atob(raw + '='.repeat((4 - raw.length % 4) % 4));
+        return Uint8Array.from(binary, character => character.charCodeAt(0));
+      } catch { return null; }
+    };
+    const derivePasswordProof = async (password, salt, params = {}) => {
+      const hashLibrary = window.hashwasm;
+      if (!hashLibrary || typeof hashLibrary.argon2id !== 'function') {
+        throw new Error('Modul keamanan password belum termuat. Muat ulang halaman dan coba lagi.');
+      }
+      const digest = await hashLibrary.argon2id({
+        password,
+        salt,
+        parallelism: Number(params.parallelism || 1),
+        iterations: Number(params.iterations || 3),
+        memorySize: Number(params.memory_size || 19456),
+        hashLength: 32,
+        outputType: 'binary'
+      });
+      return encodePasswordBytes(new Uint8Array(digest));
+    };
     const authRequest = async (path, options = {}) => {
       if (PREVIEW_READ_ONLY && !['GET','HEAD'].includes(String(options.method||'GET').toUpperCase())) throw new Error('Aksi akun dinonaktifkan pada preview agar tidak mengubah data produksi.');
       const headers = { 'Content-Type': 'application/json', 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}), ...(options.headers || {}) };
@@ -691,11 +720,33 @@ function App() {
       e.preventDefault(); if (authBusy) return;
       const form = e.currentTarget, fields = new FormData(form);
       const signup = authMode === 'signup';
-      const payload = signup
-        ? { full_name: String(fields.get('full_name') || '').trim(), username: String(fields.get('username') || '').trim(), account_type: String(fields.get('account_type') || 'consumer'), password: String(fields.get('password') || ''), existing_identity_consent: fields.get('existing_identity_consent') === 'on', device_id: deviceId }
-        : { identifier: String(fields.get('identifier') || '').trim(), password: String(fields.get('password') || ''), device_id: deviceId };
+      const password = String(fields.get('password') || '');
+      const identifier = String(fields.get('identifier') || '').trim();
       setAuthBusy(true); setAuthMessage(null);
       try {
+        let payload;
+        if (signup) {
+          const salt = crypto.getRandomValues(new Uint8Array(16));
+          const password_salt = encodePasswordBytes(salt);
+          const password_proof = await derivePasswordProof(password, salt);
+          payload = {
+            full_name: String(fields.get('full_name') || '').trim(),
+            username: String(fields.get('username') || '').trim(),
+            account_type: String(fields.get('account_type') || 'consumer'),
+            password_salt, password_proof,
+            existing_identity_consent: fields.get('existing_identity_consent') === 'on',
+            device_id: deviceId
+          };
+        } else {
+          const challenge = await authRequest('/api/v1/auth/challenge', {
+            method: 'POST',
+            body: JSON.stringify({ identifier })
+          });
+          const salt = decodePasswordBytes(challenge.salt);
+          if (!salt || salt.length !== 16) throw new Error('Tantangan keamanan akun tidak valid. Muat ulang halaman.');
+          const password_proof = await derivePasswordProof(password, salt, challenge);
+          payload = { identifier, password_salt: challenge.salt, password_proof, device_id: deviceId };
+        }
         const data = await authRequest(signup ? '/api/v1/auth/signup' : '/api/v1/auth/login', { method: 'POST', body: JSON.stringify(payload) });
         setAuthUser(data.user); setAccounts(data.device_accounts || []); setActiveAccount(Math.max(0,(data.device_accounts || []).findIndex(a=>a.account_id===data.user?.account_id)));
         setAuthCsrf(data.csrf_token || ''); setAccountAddMode(false); setAuthMessage(null); setModal('');
