@@ -228,10 +228,11 @@ function fieldMarkup(meta,value=''){
  const full=['textarea','file','imageurl','youtube'].includes(type);
  return `<div class="field ${full?'full':''}"><label for="f_${name}">${label}${required?' *':''}</label>${control}</div>`;
 }
-const imagePreviewTimers=new Map();
+const imagePreviewTimers=new Map(),imagePreviewStatus=new Map();
 function updateImagePreview(name,url){
  const box=$('pv_'+name);if(!box)return;
  const reason=imageUrlPageReason(url);
+ imagePreviewStatus.delete(name);
  if(url==='__CLEAR__'){box.textContent='Gambar akan dikosongkan saat disimpan.';return;}
  if(!url){box.textContent='Pratinjau gambar akan muncul di sini';return;}
  if(reason){box.textContent=reason+' bukan URL gambar. Simpan tautan ini sebagai sumber/referensi.';return;}
@@ -240,8 +241,8 @@ function updateImagePreview(name,url){
  imagePreviewTimers.set(name,setTimeout(()=>{
   const current=$('f_'+name);if(!current||current.value.trim()!==url)return;
   const img=new Image();img.alt='Pratinjau gambar';img.referrerPolicy='no-referrer';
-  img.onload=()=>{if(current.value.trim()!==url)return;box.replaceChildren(img);const meta=document.createElement('small');meta.className='field-help';meta.textContent='Gambar termuat · '+img.naturalWidth+' × '+img.naturalHeight+' px';box.appendChild(meta);};
-  img.onerror=()=>{if(current.value.trim()===url)box.textContent='Server tidak mengirim file gambar yang dapat ditampilkan.';};
+  img.onload=()=>{if(current.value.trim()!==url)return;imagePreviewStatus.set(name,url);box.replaceChildren(img);const meta=document.createElement('small');meta.className='field-help';meta.textContent='Gambar termuat · '+img.naturalWidth+' × '+img.naturalHeight+' px';box.appendChild(meta);};
+  img.onerror=()=>{if(current.value.trim()===url){imagePreviewStatus.delete(name);box.textContent='Server tidak mengirim file gambar yang dapat ditampilkan.';}};
   img.src=url;
  },280));
 }
@@ -267,7 +268,7 @@ function updatePreviews(){
  renderPosterReferenceCandidates();
 }
 function previewSelectedFile(fileName,file){const nameBox=$('fn_'+fileName);if(nameBox)nameBox.textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB':'Belum ada file dipilih';const map={poster_file:'poster_url',logo_file:'logo_url',banner_file:'banner_url'};const target=map[fileName];if(!target||!file)return;const box=$('pv_'+target);if(!box)return;const url=URL.createObjectURL(file);box.innerHTML=`<img src="${url}" alt="Pratinjau file yang dipilih">`;}
-function closeEditor(){for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;}
+function closeEditor(){for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();imagePreviewStatus.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;}
 function openEditor(row=null){
  editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
@@ -304,7 +305,7 @@ $('dataForm').onsubmit=async e=>{
   if(type==='file'){if(el.files?.[0])uploadFiles[name]=el.files[0];continue;}
   const value=String(el.value??'').trim();if(value==='')continue;
   if(['url','imageurl','youtube'].includes(type)&&value==='__CLEAR__'){payload[name]=value;continue;}
-  if(type==='url'&&!validHttps(value)){alert(`URL pada field ${name} harus memakai https://`);return;}if(type==='imageurl'&&!validImageUrl(value)){alert(`URL pada field ${name} harus HTTPS dan bukan halaman media sosial, video, atau website.`);return;}
+  if(type==='url'&&!validHttps(value)){alert(`URL pada field ${name} harus memakai https://`);return;}if(type==='imageurl'&&!validImageUrl(value)){alert(`URL pada field ${name} harus HTTPS dan bukan halaman media sosial, video, atau website.`);return;}if(type==='imageurl'&&value!=='__CLEAR__'&&imagePreviewStatus.get(name)!==value){alert(`Pratinjau gambar pada field ${name} belum berhasil dimuat. Pastikan URL benar-benar file gambar sebelum disimpan.`);return;}
   if(type==='youtube'&&!validYoutube(value)){alert('Tautan teaser harus berupa URL YouTube (youtube.com atau youtu.be).');return;}
   payload[name]=type==='number'?Number(value):value;
  }
