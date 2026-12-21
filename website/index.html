@@ -533,6 +533,7 @@ function App() {
       return data;
     };
     useEffect(() => {
+      if(EDITOR_PREVIEW) return;
       let active = true;
       fetch(API + '/api/v1/auth/session', { credentials: 'include', headers: { 'X-Device-ID': deviceId } })
         .then(r => r.json()).then(data => { if (!active) return; setAuthUser(data.user || null); setAccounts(data.device_accounts || []); setAuthCsrf(data.csrf_token || ''); })
@@ -560,7 +561,7 @@ function App() {
       return()=>{clearTimeout(timer);controller.abort();};
     },[query,showSugg]);
     useEffect(() => {
-      if(!selectedFilm) return;
+      if(EDITOR_PREVIEW||!selectedFilm) return;
       setCommentNotice('');
       let active=true;
       const filmId=String(selectedFilm.serverFilmId||selectedFilm.id);
@@ -993,7 +994,7 @@ function App() {
       return()=>window.removeEventListener('popstate',syncRoute);
     },[]);
     useEffect(() => {
-      if (!selectedFestival) { setFestivalUpdates([]); return; }
+      if (EDITOR_PREVIEW || !selectedFestival) { setFestivalUpdates([]); return; }
       let active=true;
       const entityId=String(selectedFestival.event_id||selectedFestival['Nama Festival / Platform']||'');
       if(!entityId){setFestivalUpdates([]);return;}
