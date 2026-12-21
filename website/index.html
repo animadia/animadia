@@ -804,7 +804,7 @@ function App() {
                 React.createElement("div", { className: "arttitle" }, f.title)),
             filmLogo(f),
             React.createElement("span", { className: "artyear" }, yearOf(f) || '—')),
-        !posterSrcForFilm(f) && React.createElement("div", { className: "postername" }, f.title),
+        React.createElement("div", { className: "postername" }, f.title),
         React.createElement("div", { className: "posterinfo" },
             yearOf(f) || 'Tahun belum diketahui',
             " \u00B7 ",
