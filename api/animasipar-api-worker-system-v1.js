@@ -244,23 +244,78 @@ async function addSource(db, kind, entityId, sourceUrl, sourceTitle) {
   return sourceId;
 }
 
+
+async function ensureArchiveFilmMetadata(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS film_archive_metadata (
+    film_id TEXT PRIMARY KEY,
+    studio_social_handle TEXT,
+    creator_social_handle TEXT,
+    poster_reference_notes TEXT,
+    trailer_reference_notes TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
+async function saveArchiveFilmMetadata(db, filmId, body) {
+  const keys=["studio_social_handle","creator_social_handle","poster_reference_notes","trailer_reference_notes"];
+  if(!keys.some(k=>Object.prototype.hasOwnProperty.call(body,k))) return;
+  await ensureArchiveFilmMetadata(db);
+  const current=await db.prepare("SELECT studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes FROM film_archive_metadata WHERE film_id=?").bind(filmId).first()||{};
+  const values=keys.map(k=>{
+    if(!Object.prototype.hasOwnProperty.call(body,k)) return current[k]??null;
+    const value=body[k]==="__CLEAR__"?null:String(body[k]??"").trim();
+    return value||null;
+  });
+  await db.prepare(`INSERT INTO film_archive_metadata
+    (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,updated_at)
+    VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(film_id) DO UPDATE SET
+      studio_social_handle=excluded.studio_social_handle,
+      creator_social_handle=excluded.creator_social_handle,
+      poster_reference_notes=excluded.poster_reference_notes,
+      trailer_reference_notes=excluded.trailer_reference_notes,
+      updated_at=CURRENT_TIMESTAMP`).bind(filmId,...values).run();
+}
+
+async function ensureArchiveOrganizationMetadata(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS organization_archive_metadata (
+    organization_id TEXT PRIMARY KEY,
+    social_account_text TEXT,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+
+async function saveArchiveOrganizationMetadata(db, organizationId, body) {
+  if(!Object.prototype.hasOwnProperty.call(body,"archive_social_account")) return;
+  await ensureArchiveOrganizationMetadata(db);
+  const value=body.archive_social_account==="__CLEAR__"?null:String(body.archive_social_account??"").trim()||null;
+  await db.prepare(`INSERT INTO organization_archive_metadata(organization_id,social_account_text,updated_at)
+    VALUES (?,?,CURRENT_TIMESTAMP)
+    ON CONFLICT(organization_id) DO UPDATE SET social_account_text=excluded.social_account_text,updated_at=CURRENT_TIMESTAMP`)
+    .bind(organizationId,value).run();
+}
+
 async function listAdminRows(db, kind) {
   const cfg = TABLES[kind];
   if (kind === "films") {
-    return db.prepare(`SELECT f.*,
+    await ensureArchiveFilmMetadata(db);
+    return db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM films f ORDER BY f.updated_at DESC LIMIT 3000`).all();
+      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
+      ORDER BY f.updated_at DESC LIMIT 3000`).all();
   }
   if (kind === "organizations") {
-    return db.prepare(`SELECT o.*,
+    await ensureArchiveOrganizationMetadata(db);
+    return db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o ORDER BY o.updated_at DESC LIMIT 3000`).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
+      ORDER BY o.updated_at DESC LIMIT 3000`).all();
   }
   return db.prepare(`SELECT e.*,
     (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
@@ -272,7 +327,11 @@ async function listAdminRows(db, kind) {
 
 async function saveMetadata(db, kind, id, body) {
   const cfg = TABLES[kind];
-  if (kind === "films") await saveV7Film(db, id, body);
+  if (kind === "films") {
+    await saveV7Film(db, id, body);
+    await saveArchiveFilmMetadata(db,id,body);
+  }
+  if (kind === "organizations") await saveArchiveOrganizationMetadata(db,id,body);
   if (Object.prototype.hasOwnProperty.call(body, cfg.assetUrl)) {
     await addExternalMedia(db, kind, id, body[cfg.assetUrl], body[cfg.assetAlt]);
   }
@@ -970,6 +1029,7 @@ async function requireV6(db, origin) {
 }
 
 async function listPublicFilms(db, url) {
+  await ensureArchiveFilmMetadata(db);
   const q = (url.searchParams.get("q") || "").trim().slice(0,100);
   const category = (url.searchParams.get("category") || "").trim().slice(0,80);
   const from = Number(url.searchParams.get("year_from")), to = Number(url.searchParams.get("year_to"));
@@ -984,9 +1044,11 @@ async function listPublicFilms(db, url) {
   const clause=where.join(" AND ");
   const count=await db.prepare(`SELECT COUNT(*) AS total FROM films f WHERE ${clause}`).bind(...binds).first();
   const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category,f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.trailer_url,f.official_watch_url,f.poster_asset_id,f.verification_status,
+    am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
     (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
     (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
-    FROM films f WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
+    FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
+    WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
   return { ok:true,total:count?.total||0,limit,offset,results:result.results };
 }
 
@@ -2195,22 +2257,26 @@ export default {
       if (url.pathname === "/api/v1/films") return json(await listPublicFilms(db,url),200,origin);
       const filmMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)$/);
       if(filmMatch){
-        const film=await db.prepare(`SELECT f.*,
+        await ensureArchiveFilmMetadata(db);
+        const film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
           (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
-          FROM films f WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
+          FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
+          WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
         return film?json({ok:true,film},200,origin):json({error:"Film not found"},404,origin);
       }
       if(url.pathname==="/api/v1/organizations"){
+        await ensureArchiveOrganizationMetadata(db);
         const group=(url.searchParams.get("group")||"").trim(),q=(url.searchParams.get("q")||"").trim().slice(0,100),limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200);
         const where=["o.archived_at IS NULL"],binds=[];
         if(["studio","education","community"].includes(group)){where.push("o.organization_group=?");binds.push(group);}
         if(q){where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?)");const p=`%${q}%`;binds.push(p,p,p);}
-        const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,
+        const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,am.social_account_text AS archive_social_account,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
           (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
           (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
-          FROM organizations o WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
+          FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
+          WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
         return json({ok:true,count:r.results.length,results:r.results},200,origin);
       }
       if(url.pathname==="/api/v1/events"){

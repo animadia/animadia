@@ -201,6 +201,10 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         trailer: clean(row.trailer_url) || '—',
         posterUrl: clean(row.poster_url), posterAlt: clean(row.poster_alt_text),
         officialWatchUrl: clean(row.official_watch_url),
+        studioAccount: clean(row.studio_social_handle) || '—',
+        creatorAccount: clean(row.creator_social_handle) || '—',
+        posterReferenceNotes: clean(row.poster_reference_notes),
+        trailerReferenceNotes: clean(row.trailer_reference_notes),
         source: clean(row.source_label) || 'Database AnimaSipar'
       };
       if (existing) {
@@ -212,8 +216,10 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         db.films.push({ id: 1000000 + (hash % 800000000), title: row.title,
           creator: mapped.creator || 'Belum tercatat', studio: mapped.studio || '—',
           category: mapped.category || 'Belum terverifikasi', festival: mapped.festival || '—',
-          note: mapped.note || '', year: mapped.year, studioAccount: '—', creatorAccount: '—',
-          trailer: mapped.trailer, posterUrl: mapped.posterUrl, posterAlt: mapped.posterAlt, officialWatchUrl: mapped.officialWatchUrl, source: mapped.source, serverFilmId: row.film_id });
+          note: mapped.note || '', year: mapped.year, studioAccount: mapped.studioAccount, creatorAccount: mapped.creatorAccount,
+          trailer: mapped.trailer, posterUrl: mapped.posterUrl, posterAlt: mapped.posterAlt, officialWatchUrl: mapped.officialWatchUrl,
+          posterReferenceNotes: mapped.posterReferenceNotes, trailerReferenceNotes: mapped.trailerReferenceNotes,
+          source: mapped.source, serverFilmId: row.film_id });
       }
     }
     const orgs = Array.isArray(orgData?.results) ? orgData.results : [];
@@ -222,20 +228,20 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       const group = row.organization_group;
       if (group === 'studio') {
         const existing = db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
         else db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
-          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '' });
+          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
       } else if (group === 'education') {
         const existing = db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; }
         else db.campuses.push({ No: '', Nama: row.organization_name,
-          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '' });
+          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
       } else if (group === 'community') {
         const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
         else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
-          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '' });
+          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', social: row.archive_social_account || '' });
       }
     }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
@@ -1558,10 +1564,18 @@ function App() {
                                     React.createElement("small", { className: "muted" }, "Buka profil studio / instansi"))) : React.createElement("p", { className: "muted" },
                                 "Belum tercatat ",
                                 React.createElement("button", { className: "tinybtn", onClick: () => setModal('feedback') }, "Laporkan data")),
+                            selectedFilm.studioAccount && selectedFilm.studioAccount !== '—' && React.createElement("p", null,
+                                React.createElement("b", null, "Akun studio / tim"),
+                                React.createElement("br", null),
+                                React.createElement("span", { className: "muted" }, selectedFilm.studioAccount)),
                             React.createElement("p", null,
                                 React.createElement("b", null, "Sutradara / kreator"),
                                 React.createElement("br", null),
                                 React.createElement("span", { className: "muted" }, selectedFilm.creator || 'Belum tercatat')),
+                            selectedFilm.creatorAccount && selectedFilm.creatorAccount !== '—' && React.createElement("p", null,
+                                React.createElement("b", null, "Akun sutradara / kreator"),
+                                React.createElement("br", null),
+                                React.createElement("span", { className: "muted" }, selectedFilm.creatorAccount)),
                             React.createElement("p", null,
                                 React.createElement("b", null, "Tahun publikasi"),
                                 React.createElement("br", null),
