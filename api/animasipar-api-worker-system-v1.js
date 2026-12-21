@@ -177,10 +177,13 @@ function validateRecord(kind, data, origin, existing = null) {
   }
   if (kind === "films") {
     const verification = data.verification_status ?? existing?.verification_status;
-    if (data.publication_status === "published" && verification !== "verified") {
+    const existingPublishedLegacy = existing?.publication_status === "published" && existing?.verification_status !== "verified";
+    if (data.publication_status === "published" && verification !== "verified" && !existingPublishedLegacy) {
       return "Film baru hanya dapat diterbitkan setelah verifikasi data menjadi verified.";
     }
-    if (data.verification_status && data.verification_status !== "verified" &&
+    const changingVerification = Object.prototype.hasOwnProperty.call(data,"verification_status") &&
+      data.verification_status !== existing?.verification_status;
+    if (changingVerification && data.verification_status !== "verified" &&
         existing?.publication_status === "published" &&
         !["draft","archived"].includes(data.publication_status)) {
       return "Turunkan publikasi ke draft atau arsipkan film sebelum menurunkan status verifikasinya.";
