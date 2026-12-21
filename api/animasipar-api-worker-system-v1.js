@@ -420,7 +420,7 @@ async function handleAdmin(request, env, db, url, origin) {
         (SELECT m.media_type FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_type,
         (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
         (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
-        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 500`).all();
+        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -476,7 +476,7 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
     if(request.method==="GET"&&!id){
-      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 500`).all();
+      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -537,7 +537,7 @@ async function handleAdmin(request, env, db, url, origin) {
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
         FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
-        ORDER BY f.title,r.provider LIMIT 500`).all();
+        ORDER BY f.title,r.provider LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
@@ -1122,8 +1122,13 @@ async function saveV7Film(db, filmId, body) {
   }
   if (body.video_url === "__CLEAR__") await clear("video").run();
   else if (has("video_url")) {
-    const v = parseVideo(body.video_url);
-    if (!v) throw new Error("Link video harus YouTube atau Vimeo (HTTPS).");
+    const parsed = parseVideo(body.video_url);
+    const direct = !parsed && validHttps(body.video_url) &&
+      String(body.video_url).startsWith(API_ORIGIN + "/media/animasipar-media/") &&
+      /\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(String(body.video_url))
+      ? { provider:"other", embed:String(body.video_url) } : null;
+    const v = parsed || direct;
+    if (!v) throw new Error("Video harus menggunakan YouTube/Vimeo HTTPS atau file video yang diunggah ke arsip media.");
     await db.batch([clear("video"), db.prepare("INSERT INTO v7_film_media(film_key,kind,url,embed_url,provider) VALUES(?,'video',?,?,?)").bind(key, body.video_url, v.embed, v.provider)]);
   }
   for (const [prov, scale] of [["imdb", 10], ["letterboxd", 5]]) {
