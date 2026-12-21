@@ -1636,7 +1636,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                 React.createElement("button", { type: "button", className: "close", onClick: () => { setShowAuthPassword(false); setModal(''); setAccountAddMode(false); } }, "\u00D7"),
                 React.createElement("div", { className: "auth-mark" }, authMode === 'signup' ? "Buat akun" : accountAddMode ? "Tambahkan akun" : "Login"),
                 React.createElement("h2", null, authMode === 'signup' ? "Bergabung dengan AnimaSipar" : "Masuk ke akun"),
-                React.createElement("p", { className: "muted" }, authMode === 'signup' ? "Pilih jenis akun dan gunakan identitas yang dapat diverifikasi." : "Gunakan nama lengkap atau username untuk masuk."),
+                React.createElement("p", { className: "muted" }, authMode === 'signup' ? "Pilih jenis akun dan gunakan identitas yang dapat diverifikasi." : "Gunakan username, nama lengkap, atau nama tampilan untuk masuk."),
                 authMode === 'signup' ? React.createElement(React.Fragment, null,
                     React.createElement("label", { className: "fieldlabel" }, "Jenis Akun"),
                     React.createElement("select", { className: "field", name: "account_type", required: true, defaultValue: "consumer" },
