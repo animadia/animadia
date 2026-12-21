@@ -1484,10 +1484,18 @@ async function handleV8(request,env,db,url,origin) {
     let valid=false;
     const credential=row?.password_hash?v8ParseCredentialHash(row.password_hash):null;
     if(row&&(credential?.kind==="peppered-v1"||credential?.kind==="peppered-v2")&&v8EqualSecret(passwordSalt,credential.salt)){
+      const secretName=credential.version===1?"ADMIN_API_KEY":"ACCOUNT_PASSWORD_PEPPER";
+      const pepper=String(env[secretName]||"");
+      // A missing/short Worker secret is an infrastructure failure, not a wrong password.
+      // Do not increment account lockout counters for a server-side configuration issue.
+      if(pepper.length<32) return json({ok:false,code:"password_security_not_ready",error:"Layanan verifikasi password sedang bermasalah. Password Anda tidak dianggap salah. Silakan coba kembali setelah Admin memperbaiki konfigurasi keamanan."},503,origin);
       try{
         const computed=await v8PasswordVerifier(env,passwordSalt,passwordProof,credential.version);
         valid=v8EqualSecret(computed,credential.verifier);
-      }catch{valid=false;}
+      }catch(error){
+        console.error("Account password verifier unavailable:",{credential_version:credential.version});
+        return json({ok:false,code:"password_security_not_ready",error:"Layanan verifikasi password sedang tidak tersedia. Percobaan ini tidak mengurangi jatah login."},503,origin);
+      }
     }
     if(!valid||row.account_status!=="active"){
       const retryAfterSeconds=await v8LoginFailure(db,identifierHash);
