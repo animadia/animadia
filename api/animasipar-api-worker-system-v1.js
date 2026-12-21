@@ -1749,13 +1749,13 @@ async function handleV8(request,env,db,url,origin) {
     const typeClause=["creator","studio","community","consumer"].includes(accountType)?" AND a.account_type=?":"";
     const binds=[like,like,like];
     if(typeClause) binds.push(accountType);
-    binds.push(q,q+"%");
+    binds.push(q,q,q,q+"%",q+"%",q+"%");
     const rows=await db.prepare(`SELECT a.username,a.display_name,a.account_type,a.verification_status,
       COALESCE(p.avatar_url,a.avatar_url) AS avatar_url
       FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id
       WHERE a.account_status='active'
       AND (lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ?)${typeClause}
-      ORDER BY CASE WHEN lower(a.username)=? THEN 0 WHEN lower(a.username) LIKE ? THEN 1 ELSE 2 END,
+      ORDER BY CASE WHEN lower(a.username)=? OR lower(a.display_name)=? OR lower(a.full_name)=? THEN 0 WHEN lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ? THEN 1 ELSE 2 END,
       lower(a.display_name),lower(a.username) LIMIT 8`).bind(...binds).all();
     const results=[...(rows.results||[])];
     if(accountType==="creator"){
@@ -1764,7 +1764,7 @@ async function handleV8(request,env,db,url,origin) {
         const idColumn=["person_id","people_id","id"].find(name=>columns.has(name));
         const nameColumn=["full_name","person_name","display_name","name"].find(name=>columns.has(name));
         if(idColumn&&nameColumn){
-          const archiveRows=await db.prepare("SELECT "+idColumn+" AS person_id,"+nameColumn+" AS display_name FROM people WHERE lower("+nameColumn+") LIKE ? ORDER BY "+nameColumn+" LIMIT 20").bind(like).all();
+          const archiveRows=await db.prepare("SELECT "+idColumn+" AS person_id,"+nameColumn+" AS display_name FROM people WHERE lower("+nameColumn+") LIKE ? ORDER BY CASE WHEN lower("+nameColumn+")=lower(?) THEN 0 WHEN lower("+nameColumn+") LIKE lower(?) THEN 1 ELSE 2 END,"+nameColumn+" LIMIT 20").bind(like,q,q+"%").all();
           const seen=new Set(results.map(row=>String(row.display_name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim()));
           for(const person of archiveRows.results||[]){
             const name=String(person.display_name||"").trim(),normalized=name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim();
@@ -2532,11 +2532,12 @@ export default {
         if(group==="studio"&&q){
           const studioLike="%"+q.replace(/[%_]/g,"")+"%";
           const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();
-          const seen=new Set(results.map(row=>String(row.organization_name||"").trim().toLowerCase()));
+          const normalizedName=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+          const seen=new Set(results.map(row=>normalizedName(row.organization_name)));
           for(const row of filmStudios.results||[]){
-            const name=String(row.organization_name||"").trim();
-            if(!name||seen.has(name.toLowerCase()))continue;
-            seen.add(name.toLowerCase());
+            const name=String(row.organization_name||"").trim(),normalized=normalizedName(name);
+            if(!name||seen.has(normalized))continue;
+            seen.add(normalized);
             results.push({organization_id:null,organization_name:name,organization_group:"studio",organization_type:"Studio dari kredit film",foundation_year:null,address:null,city_or_base:"Belum tercatat",official_website:null,logo_asset_id:null,verification_status:"unclaimed",archive_social_account:null,logo_url:null,logo_alt_text:null,logo_source_url:null,logo_source_title:null,profile_slug:v8Slug(name),is_archive_studio:true});
             if(results.length>=limit)break;
           }
