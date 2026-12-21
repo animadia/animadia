@@ -117,12 +117,14 @@ Website mengambil semua halaman film yang sudah memenuhi filter API publik (`pub
 
 | Area | Status | Catatan |
 |---|---|---|
-| Alamat halaman utama dan refresh langsung | Di branch fitur; menunggu merge/deploy | `/films`, `/studios`, `/festivals`, `/history`, `/about`, dan `/profile/@username` memakai satu dokumen SPA dengan browser history. URL profil lama tetap kompatibel. |
-| Tombol Back/Forward browser | Di branch fitur; menunggu merge/deploy | Sinkron dengan route React dan query pencarian film. |
-| Overlay hanya ditutup dengan tombol X | Di branch fitur; menunggu merge/deploy | Handler penutup pada backdrop dihapus; handler X tetap aktif. |
-| Pencarian katalog | Di branch fitur; menunggu merge/deploy | Indeks teks dihitung sekali, saran di-debounce dan request lama dibatalkan. |
-| Render kartu film | Di branch fitur; menunggu merge/deploy | 48 kartu awal, berikutnya dimuat bertahap saat scroll. Tampilan kartu tetap. |
-| Editor visual | Di branch fitur; menunggu merge/deploy | Preview melewati request/polling nonvisual; observer menerapkan patch secara incremental. Preview memakai katalog statis, bukan sinkronisasi D1 langsung. |
-| Deep-link fallback Cloudflare | Di branch fitur; menunggu merge/deploy | Wrangler menggunakan `not_found_handling: single-page-application`; smoke test route ditambahkan ke workflow. |
+| Alamat halaman utama dan refresh langsung | **Sudah deployed · 21 Desember 2026** | `/films`, `/studios`, `/festivals`, `/history`, `/about`, dan `/profile/@username` memakai satu dokumen SPA dengan browser history. URL profil lama tetap kompatibel. |
+| Tombol Back/Forward browser | **Sudah deployed** | Sinkron dengan route React dan query pencarian film. |
+| Overlay hanya ditutup dengan tombol X | **Sudah deployed** | Handler penutup pada backdrop dihapus; handler X tetap aktif. |
+| Pencarian katalog | **Sudah deployed** | Indeks teks dihitung sekali, saran di-debounce dan request lama dibatalkan. |
+| Render kartu film | **Sudah deployed** | 48 kartu awal, berikutnya dimuat bertahap saat scroll. Tampilan kartu tetap. |
+| Editor visual | **Sudah deployed** | Preview melewati request/polling nonvisual; observer menerapkan patch secara incremental. Preview memakai katalog statis, bukan sinkronisasi D1 langsung. |
+| Deep-link fallback Cloudflare | **Sudah deployed dan smoke test lulus** | Wrangler menggunakan `not_found_handling: single-page-application`. Smoke test menguji navigasi browser ke seluruh path termasuk profil. |
+
+Rincian: `docs/SPA_ROUTING_AND_PERFORMANCE.md`. Parse JavaScript, konfigurasi Wrangler, simulasi route, dan smoke test deep-link produksi lulus. Pengukuran RAM/CPU fisik belum dilakukan; jangan menyatakan temperatur atau konsumsi memori sudah terukur.
 
 Rincian: `docs/SPA_ROUTING_AND_PERFORMANCE.md`. Syntax dan simulasi route lokal lulus. Pengukuran RAM/CPU fisik dan uji browser nyata belum dilakukan; jangan menyatakan temperatur atau konsumsi memori sudah terukur.
