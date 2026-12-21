@@ -1,7 +1,7 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
-  # Intentional deployment trigger for the public video rights-gate fix.
+  # Intentional deployment trigger for documentation-submission schema compatibility.
   # Ordinary API and website source changes still require the manual deployment action.
   push:
     branches:
