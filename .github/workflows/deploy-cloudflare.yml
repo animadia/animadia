@@ -155,6 +155,6 @@ jobs:
         run: |
           for path in /films /studios /festivals /history /about /profile/@route-smoke-test; do
             response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 "https://animasipar.augies270.workers.dev$path")"
-            printf '%s' "$response" | grep -qi '<html'
+            grep -qi '<html' <<< "$response"
             echo "$path returned the SPA document."
           done
