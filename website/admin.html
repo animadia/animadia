@@ -195,6 +195,24 @@ function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;',
 function idOf(row){return row[configs[kind].id]||row.id||row.film_id||row.organization_id||row.event_id;}
 function titleOf(row){return row.title||row.organization_name||row.event_name||(row.film_title?row.film_title+' · '+(row.provider||row.video_role||'rating'):'(tanpa judul)');}
 function displayImage(row){return row.poster_url||row.logo_url||'';}
+const ADMIN_FILM_CACHE_KEY='animasipar_admin_films_cache_v1';
+const ADMIN_FILM_CACHE_FRESH_MS=30*1000;
+const ADMIN_FILM_CACHE_MAX_AGE_MS=24*60*60*1000;
+function readAdminFilmCache(){
+ try{
+  const cached=JSON.parse(sessionStorage.getItem(ADMIN_FILM_CACHE_KEY)||'null');
+  if(!cached||!Array.isArray(cached.rows)||!Number.isFinite(cached.savedAt))return null;
+  const age=Date.now()-cached.savedAt;
+  return age>=0&&age<=ADMIN_FILM_CACHE_MAX_AGE_MS?{...cached,age}:null;
+ }catch{return null;}
+}
+function saveAdminFilmCache(list){
+ if(!Array.isArray(list))return;
+ try{
+  const serialized=JSON.stringify({savedAt:Date.now(),rows:list});
+  if(serialized.length<=2000000)sessionStorage.setItem(ADMIN_FILM_CACHE_KEY,serialized);
+ }catch(error){console.warn('Cache daftar film Admin tidak dapat disimpan.',error);}
+}
 function renderPagination(target,totalPages){
  const box=$(target);if(!box)return;
  const pages=new Set([1,totalPages,adminPage-1,adminPage,adminPage+1]),sorted=[...pages].filter(n=>n>=1&&n<=totalPages).sort((a,b)=>a-b),parts=[];
@@ -393,16 +411,28 @@ function openEditor(row=null){
 }
 async function loadRows(){
  const cfg=configs[kind],previousRows=rows;
+ const cachedFilmRows=kind==='films'?readAdminFilmCache():null;
  $('listTitle').textContent=cfg.title;
  $('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;
+ if(kind==='films'&&!previousRows.length&&cachedFilmRows&&cachedFilmRows.age<=ADMIN_FILM_CACHE_FRESH_MS){
+  rows=cachedFilmRows.rows;adminPage=1;renderRows();
+  $('listSummary').textContent+='\\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
+  return;
+ }
  $('rows').innerHTML='<div class="empty">Memuat data…</div>';
  try{
   const data=await request('/api/v1/admin/'+kind);
   rows=unwrap(data);adminPage=1;renderRows();
+  if(kind==='films')saveAdminFilmCache(rows);
  }catch(e){
-  rows=previousRows;
-  if(rows.length) renderRows();
-  else{
+  rows=previousRows.length?previousRows:(kind==='films'&&cachedFilmRows?cachedFilmRows.rows:[]);
+  if(rows.length){
+   renderRows();
+   if(kind==='films'&&cachedFilmRows){
+    const savedLabel=new Date(cachedFilmRows.savedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+    $('listSummary').textContent+='\\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
+   }
+  }else{
    $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
    $('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
    $('rows').innerHTML='';
@@ -411,7 +441,10 @@ async function loadRows(){
   errorCard.className='empty';
   errorCard.setAttribute('role','alert');
   const message=document.createElement('div');
-  message.textContent='Gagal memuat daftar: '+String(e?.message||e);
+  const quotaError=/exceeded D1's free tier daily row read limit/i.test(String(e?.message||e));
+  message.textContent=quotaError
+   ?'Kuota baca harian D1 telah habis. Data tidak terhapus. Kuota Free direset pukul 00.00 UTC (07.00 WIB); setelah itu muat ulang daftar.'
+   :'Gagal memuat daftar: '+String(e?.message||e);
   const retry=document.createElement('button');
   retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';
   retry.style.marginTop='10px';retry.onclick=()=>loadRows();
