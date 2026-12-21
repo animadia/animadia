@@ -345,6 +345,10 @@ if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
     raise SystemExit("FAIL: API Worker must not compile password-hashing WebAssembly at runtime")
 if "v8PasswordVerifier" not in worker_text or "crypto.subtle.sign" not in worker_text:
     raise SystemExit("FAIL: account password verifier must use the server-side HMAC pepper")
+if 'const secretName = version === 1 ? "ADMIN_API_KEY" : "ACCOUNT_PASSWORD_PEPPER"' not in worker_text:
+    raise SystemExit("FAIL: new account hashes must use the dedicated ACCOUNT_PASSWORD_PEPPER while preserving v1 compatibility")
+if '"peppered-v1"' not in worker_text or '"peppered-v2"' not in worker_text:
+    raise SystemExit("FAIL: account login must retain compatibility with existing v1 peppered credentials")
 if 'hash-wasm@4.13.0/dist/argon2.umd.min.js' not in html or "derivePasswordProof" not in html or "password_proof" not in html:
     raise SystemExit("FAIL: browser account flows must derive the Argon2id proof before calling the API")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:

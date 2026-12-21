@@ -1097,7 +1097,7 @@ async function ensureV8(db) {
   v8Ready = true;
 }
 const V8_ARGON2_PARAMS = Object.freeze({ memorySize: 19456, iterations: 3, parallelism: 1, hashLength: 32 });
-const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=1$";
+const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=2$";
 
 function v8EncodeBase64Url(bytes) {
   let binary = "";
@@ -1123,13 +1123,14 @@ function v8EqualSecret(left, right) {
 }
 function v8ParseCredentialHash(value) {
   if (typeof value !== "string") return null;
-  let match = value.match(/^\$animadia-argon2id-hmac-sha256\$v=1\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/);
+  let match = value.match(/^\$animadia-argon2id-hmac-sha256\$v=(1|2)\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/);
   if (match) {
-    const [, m, t, p, salt, verifier] = match;
+    const [, versionRaw, m, t, p, salt, verifier] = match;
     if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
     const saltLength = v8DecodeBase64Url(salt)?.length || 0;
     if (saltLength < 8 || saltLength > 64 || v8DecodeBase64Url(verifier)?.length !== 32) return null;
-    return { kind: "peppered", salt, verifier, ...V8_ARGON2_PARAMS };
+    const version = Number(versionRaw);
+    return { kind: version === 1 ? "peppered-v1" : "peppered-v2", version, salt, verifier, ...V8_ARGON2_PARAMS };
   }
   match = value.match(/^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/);
   if (!match) return null;
@@ -1139,13 +1140,13 @@ function v8ParseCredentialHash(value) {
   if (saltBytes?.length < 8 || saltBytes?.length > 64 || digestBytes?.length !== 32) return null;
   return { kind: "legacy", salt: v8EncodeBase64Url(saltBytes), digest: v8EncodeBase64Url(digestBytes), ...V8_ARGON2_PARAMS };
 }
-async function v8PasswordVerifier(env, salt, proof) {
-  // Domain-separated use of the existing server-only admin secret as a pepper.
-  // Keep ADMIN_API_KEY stable: rotating it requires password resets.
-  const pepper = String(env.ADMIN_API_KEY || "");
-  if (pepper.length < 32) throw new Error("Secret ADMIN_API_KEY belum tersedia atau terlalu pendek.");
+async function v8PasswordVerifier(env, salt, proof, version = 2) {
+  const secretName = version === 1 ? "ADMIN_API_KEY" : "ACCOUNT_PASSWORD_PEPPER";
+  const pepper = String(env[secretName] || "");
+  if (pepper.length < 32) throw new Error("Secret " + secretName + " belum tersedia atau terlalu pendek.");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const message = new TextEncoder().encode("Animadia/account-password/v1\\0" + salt + "\\0" + proof);
+  const domain = version === 1 ? "Animadia/account-password/v1\\0" : "Animadia/account-password/v2\\0";
+  const message = new TextEncoder().encode(domain + salt + "\\0" + proof);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
   return v8EncodeBase64Url(signature);
 }
@@ -1442,15 +1443,25 @@ async function handleV8(request,env,db,url,origin) {
       .bind(identifier,identifier).first();
     let valid=false;
     const credential=row?.password_hash?v8ParseCredentialHash(row.password_hash):null;
-    if(row&&credential?.kind==="peppered"&&v8EqualSecret(passwordSalt,credential.salt)){
+    if(row&&(credential?.kind==="peppered-v1"||credential?.kind==="peppered-v2")&&v8EqualSecret(passwordSalt,credential.salt)){
       try{
-        const computed=await v8PasswordVerifier(env,passwordSalt,passwordProof);
+        const computed=await v8PasswordVerifier(env,passwordSalt,passwordProof,credential.version);
         valid=v8EqualSecret(computed,credential.verifier);
       }catch{valid=false;}
     }
     if(!valid||row.account_status!=="active"){
       await v8LoginFailure(db,identifierHash);
       return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    }
+    // Move any v1 credential to the dedicated account pepper after a successful login.
+    if(credential?.kind==="peppered-v1"){
+      try{
+        const upgraded=v8FormatCredentialHash(passwordSalt,await v8PasswordVerifier(env,passwordSalt,passwordProof,2));
+        await db.prepare("UPDATE v8_account_credentials SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND password_hash=?")
+          .bind(upgraded,row.account_id,row.password_hash).run();
+      }catch(error){
+        console.warn("Legacy account password verifier remains on v1 until ACCOUNT_PASSWORD_PEPPER is configured.");
+      }
     }
     await db.prepare("DELETE FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).run();
     let issued;
