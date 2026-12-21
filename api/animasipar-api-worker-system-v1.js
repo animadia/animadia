@@ -1127,7 +1127,8 @@ function v8ParseCredentialHash(value) {
   if (match) {
     const [, m, t, p, salt, verifier] = match;
     if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
-    if (v8DecodeBase64Url(salt)?.length !== 16 || v8DecodeBase64Url(verifier)?.length !== 32) return null;
+    const saltLength = v8DecodeBase64Url(salt)?.length || 0;
+    if (saltLength < 8 || saltLength > 64 || v8DecodeBase64Url(verifier)?.length !== 32) return null;
     return { kind: "peppered", salt, verifier, ...V8_ARGON2_PARAMS };
   }
   match = value.match(/^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/);
@@ -1135,7 +1136,7 @@ function v8ParseCredentialHash(value) {
   const [, m, t, p, saltRaw, digestRaw] = match;
   if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
   const saltBytes = v8DecodeBase64Url(saltRaw), digestBytes = v8DecodeBase64Url(digestRaw);
-  if (saltBytes?.length !== 16 || digestBytes?.length !== 32) return null;
+  if (saltBytes?.length < 8 || saltBytes?.length > 64 || digestBytes?.length !== 32) return null;
   return { kind: "legacy", salt: v8EncodeBase64Url(saltBytes), digest: v8EncodeBase64Url(digestBytes), ...V8_ARGON2_PARAMS };
 }
 async function v8PasswordVerifier(env, salt, proof) {
