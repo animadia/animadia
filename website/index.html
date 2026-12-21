@@ -1076,7 +1076,7 @@ function App() {
       setWatchLinkBusy(true); setWatchLinkNotice('');
       try {
         const filmTitle=String(selectedFilm.title||'Film tanpa judul').trim();
-        const detail=['Film: '+filmTitle,'Tautan menonton yang diusulkan: '+parsedUrl.toString(),note?'Catatan: '+note:''].filter(Boolean).join('\\n');
+        const detail=['Film: '+filmTitle,'Tautan menonton yang diusulkan: '+parsedUrl.toString(),note?'Catatan: '+note:''].filter(Boolean).join(' | ');
         const result=await post('/api/v1/contributions',{
           contribution_type:'data_report',
           section_key:'official_watch_url',
