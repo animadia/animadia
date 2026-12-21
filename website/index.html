@@ -174,11 +174,14 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
   const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
   async function get(path) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2800);
+    const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch(API + path, { signal: controller.signal, cache: 'no-store' });
       if (!response.ok) return null;
       return await response.json();
+    } catch (error) {
+      console.warn('AnimaSipar: permintaan sinkronisasi gagal untuk ' + path, error);
+      return null;
     } finally { clearTimeout(timer); }
   }
   async function getAllPublishedFilmPages() {
@@ -561,8 +564,16 @@ function App() {
     const [srv, setSrv] = useState({ pop: [], rat: {}, media: {} });
     const [sugg, setSugg] = useState([]), [showSugg, setShowSugg] = useState(false);
     const [profileSuggestions, setProfileSuggestions] = useState([]);
+    const [archiveSyncRevision, setArchiveSyncRevision] = useState(0);
+    useEffect(() => {
+      let active = true;
+      Promise.resolve(window.ANIMASIPAR_SYNC_PROMISE).then(() => {
+        if (active) setArchiveSyncRevision(value => value + 1);
+      }).catch(() => {});
+      return () => { active = false; };
+    }, []);
     const popCount = useMemo(() => Object.fromEntries(srv.pop.map(x => [x.film_key, x.views])), [srv.pop]);
-    const suggList = useMemo(() => { const q = norm(query); const local = q.length > 1 ? DB.films.filter(f => norm(f.title).startsWith(q)).slice(0, 4).map(f => f.title) : []; return [...new Set([...sugg, ...local])].slice(0, 8); }, [sugg, query]);
+    const suggList = useMemo(() => { const q = norm(query); const local = q.length > 1 ? DB.films.filter(f => norm(f.title).startsWith(q)).slice(0, 4).map(f => f.title) : []; return [...new Set([...sugg, ...local])].slice(0, 8); }, [sugg, query, archiveSyncRevision]);
     useEffect(() => { if(EDITOR_PREVIEW) return; let on = true; const g = p => fetch(API + p).then(r => r.json()); const load = () => Promise.all([g('/api/v1/popular?limit=12'), g('/api/v1/ratings'), g('/api/v1/media-map')]).then(([p, r, m]) => { if (on) setSrv({ pop: p.results || [], rat: r.ratings || {}, media: m.media || {} }); }).catch(() => { }); load(); const t = setInterval(load, 300000); return () => { on = false; clearInterval(t); }; }, []);
     useEffect(() => {
       const q=query.trim();
@@ -636,23 +647,23 @@ function App() {
             known.add(norm(nm));
         });
         return base;
-    }, [films]);
+    }, [films, archiveSyncRevision]);
     const campuses = useMemo(() => { const base = DB.campuses.map(x => ({ name: x['Nama'], type: /SMK|Sekolah/i.test(x['Jenis'] || '') ? 'Sekolah' : 'Kampus', category: x['Jenis'] || 'Kampus', city: clean(x['Kota']) || 'Belum tercatat', note: clean(x['Catatan']), source: 'Rekap Kampus & SMK' })).filter(x => x.name); const known = new Set(base.map(x => norm(x.name))); films.forEach(f => { const nm = clean(f.studio); if (!nm || known.has(norm(nm)) || !['Kampus', 'Sekolah'].includes(f.category))
-        return; base.push({ name: nm, type: f.category, category: f.category, city: 'Belum tercatat', note: 'Tercantum pada katalog film', source: 'Katalog film' }); known.add(norm(nm)); }); return base; }, [films]);
-    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Rekap Asosiasi & Komunitas' })).filter(x => x.name), []);
+        return; base.push({ name: nm, type: f.category, category: f.category, city: 'Belum tercatat', note: 'Tercantum pada katalog film', source: 'Katalog film' }); known.add(norm(nm)); }); return base; }, [films, archiveSyncRevision]);
+    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Arsip Asosiasi & Komunitas' })).filter(x => x.name), [archiveSyncRevision]);
     const directory = [...studios, ...communities, ...campuses];
     const creators = useMemo(() => {
         const names = [...new Set(films.map(f => clean(f.creator)).filter(Boolean))];
         return names.map(name => ({ name, films: films.filter(f => norm(f.creator) === norm(name)), role: 'Sutradara / Kreator (sesuai arsip)' })).sort((a, b) => a.name.localeCompare(b.name, 'id'));
-    }, [films]);
-    const latest = useMemo(() => [...films].filter(f => yearOf(f)).sort((a, b) => (Number(yearOf(b)) || 0) - (Number(yearOf(a)) || 0)).slice(0, 12), [films]);
+    }, [films, archiveSyncRevision]);
+    const latest = useMemo(() => [...films].filter(f => yearOf(f)).sort((a, b) => (Number(yearOf(b)) || 0) - (Number(yearOf(a)) || 0)).slice(0, 12), [films, archiveSyncRevision]);
     const banners = latest.slice(0, 3);
     useEffect(() => { if (EDITOR_PREVIEW || banners.length < 2)
         return; const timer = setInterval(() => setSlide(s => (s + 1) % banners.length), 8000); return () => clearInterval(timer); }, [banners.length]);
     const filmSearchIndex = useMemo(() => films.map(f => ({
       film:f,
       text:[f.title,f.creator,f.studio,f.note,f.category,f.festival,f.trailer,f.source].join(' ').toLocaleLowerCase('id-ID')
-    })),[films]);
+    })),[films, archiveSyncRevision]);
     const deferredSearchQuery=React.useDeferredValue(query);
     const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID');
     const filtered = useMemo(() => filmSearchIndex.filter(entry => {
@@ -676,7 +687,7 @@ function App() {
       observer.observe(filmLoadMoreRef.current);
       return()=>observer.disconnect();
     },[page,shown.length,filmVisibleCount]);
-    const popular = useMemo(() => srv.pop.map(x => films.find(f => fkey(f.title) === x.film_key)).filter(Boolean).slice(0, 6), [films, srv.pop]);
+    const popular = useMemo(() => srv.pop.map(x => films.find(f => fkey(f.title) === x.film_key)).filter(Boolean).slice(0, 6), [films, srv.pop, archiveSyncRevision]);
     const historyFilms = history.map(id => films.find(f => f.id === id)).filter(Boolean);
     const go = (p,options={}) => {
       const nextQuery=options.query!==undefined?String(options.query):query;
