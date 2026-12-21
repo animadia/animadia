@@ -58,6 +58,7 @@ if(!sessionStorage.getItem(ADMIN_SESSION_KEY)&&sessionStorage.getItem(priorAdmin
 sessionStorage.removeItem(priorAdminKey);
 const $=id=>document.getElementById(id);
 let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSearchTerm='';
+let reviewIsOpen=false,reviewLoadInFlight=false;
 const ADMIN_PAGE_SIZE=20;
 const configs={
  films:{title:'Data film',singular:'film',id:'film_id',required:['title'],assetRole:'poster',entity:'film',fields:[
@@ -393,11 +394,13 @@ async function resetAccountPassword(accountId,accountLabel,button){
  }
 }
 async function reviewAction(path,payload,success){
- try{await request(path,{method:'PATCH',body:JSON.stringify(payload)});status(success,'ok');await loadReview();}
+ try{await request(path,{method:'PATCH',body:JSON.stringify(payload)});status(success,'ok');await loadReview();await refreshReviewBadge(false);}
  catch(e){status('Gagal memproses review: '+e.message,'bad');}
 }
-async function loadReview(){
- ['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia','reviewMemberships','reviewPermissions'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
+async function loadReview(quiet=false){
+ if(reviewLoadInFlight)return;
+ reviewLoadInFlight=true;
+ if(!quiet)['reviewAccounts','reviewContributions','reviewComments','reviewMedia','reviewProfileMedia','reviewMemberships','reviewPermissions','reviewCredits'].forEach(id=>$(id).innerHTML='<div class="review-empty">Memuat…</div>');
  const jobs=await Promise.allSettled([
   request('/api/v1/admin/accounts?status=pending'),
   request('/api/v1/admin/accounts?status=unverified'),
@@ -406,7 +409,8 @@ async function loadReview(){
   request('/api/v1/admin/media?status='+encodeURIComponent($('reviewMediaStatus')?.value||'pending')),
   request('/api/v1/admin/profile-media'),
   request('/api/v1/admin/memberships?status=pending'),
-  request('/api/v1/admin/permission-requests?status=pending')
+  request('/api/v1/admin/permission-requests?status=pending'),
+  request('/api/v1/admin/film-credit-requests?status=pending')
  ]);
  const val=i=>jobs[i].status==='fulfilled'?unwrap(jobs[i].value):[];
  const failure=i=>jobs[i].status==='rejected'?jobs[i].reason.message:'';
@@ -480,6 +484,19 @@ async function loadReview(){
   reviewButton('Perlu info','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="needs_information"',true)+
   reviewButton('Tolak','data-review-permission="'+escapeHtml(x.request_id)+'" data-status="rejected"',true)
  )).join(''):(failure(7)?'<div class="review-empty">'+escapeHtml(failure(7))+'</div>':'<div class="review-empty">Tidak ada permintaan izin edit.</div>');
+ $('reviewCredits').innerHTML=val(8).length?val(8).map(x=>reviewCard(
+  x.full_name+' (@'+x.username+')',
+  x.film_title+' · '+x.role_label+'\\n'+(x.contributor_note||'Tanpa catatan tambahan.'),
+  'Usulan kredit · '+x.created_at+(x.source_url?' · Sumber: '+x.source_url:''),
+  reviewButton('Setujui kredit','data-review-credit="'+escapeHtml(x.credit_request_id)+'" data-status="approved"')+
+  reviewButton('Perlu info','data-review-credit="'+escapeHtml(x.credit_request_id)+'" data-status="needs_information"',true)+
+  reviewButton('Tolak','data-review-credit="'+escapeHtml(x.credit_request_id)+'" data-status="rejected"',true)
+ )).join(''):(failure(8)?'<div class="review-empty">'+escapeHtml(failure(8))+'</div>':'<div class="review-empty">Tidak ada usulan kredit yang menunggu review.</div>');
+ $('reviewPanel').querySelectorAll('[data-review-credit]').forEach(b=>b.onclick=()=>reviewAction(
+  '/api/v1/admin/film-credit-requests/'+encodeURIComponent(b.dataset.reviewCredit),
+  {request_status:b.dataset.status},
+  b.dataset.status==='approved'?'Kredit disetujui dan akan tampil pada detail film.':'Status usulan kredit diperbarui.'
+ ));
  $('reviewPanel').querySelectorAll('[data-review-account-reset]').forEach(b=>b.onclick=()=>resetAccountPassword(
   b.dataset.reviewAccountReset,b.dataset.accountLabel,b
  ));
@@ -493,21 +510,41 @@ async function loadReview(){
   {request_status:b.dataset.status},
   'Permintaan izin edit diproses.'
  ));
+ reviewLoadInFlight=false;
 }
-$('refreshReview').onclick=loadReview;
-$('reviewMediaStatus').onchange=loadReview;
+async function refreshReviewBadge(refreshOpenList=false){
+ const badge=$('reviewTabBadge');
+ if(!badge||!key)return;
+ try{
+  const summary=await request('/api/v1/admin/review-summary');
+  const count=Math.max(0,Number(summary.total_pending||0));
+  badge.textContent=count>99?'99+':String(count);
+  badge.classList.toggle('hidden',count===0);
+  badge.setAttribute('aria-label',count+' item menunggu review');
+  badge.title=count+' usulan atau permintaan menunggu pemeriksaan';
+  if(refreshOpenList&&reviewIsOpen)await loadReview(true);
+ }catch(error){
+  badge.classList.add('hidden');
+ }
+}
+$('refreshReview').onclick=async()=>{await loadReview();await refreshReviewBadge(false);};
+$('reviewMediaStatus').onchange=()=>loadReview();
+window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
+window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
+document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
 $('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;renderRows();});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
  closeEditor();
  const review=b.dataset.kind==='review';
+ reviewIsOpen=review;
  $('reviewPanel').classList.toggle('hidden',!review);
  $('rows').classList.toggle('hidden',review);
   $('listTools').classList.toggle('hidden',review);
   $('listSummary').classList.toggle('hidden',review);
   $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
- if(review){kind='films';await loadReview();}
+ if(review){kind='films';await loadReview();await refreshReviewBadge(false);}
  else {kind=b.dataset.kind;await loadRows();}
 });
 
