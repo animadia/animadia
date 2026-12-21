@@ -341,6 +341,12 @@ if "verification_status='verified'" not in legacy_docs_route or "rights_status I
     raise SystemExit("FAIL: legacy public documentation endpoint must enforce verification and rights approval")
 if '"AnimaSipar - Sistem v1"' not in worker_text:
     raise SystemExit("FAIL: API Worker system identity must report AnimaSipar - Sistem v1")
+if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
+    raise SystemExit("FAIL: API Worker must not compile password-hashing WebAssembly at runtime")
+if "v8PasswordVerifier" not in worker_text or "crypto.subtle.sign" not in worker_text:
+    raise SystemExit("FAIL: account password verifier must use the server-side HMAC pepper")
+if 'hash-wasm@4.13.0/dist/argon2.umd.min.js' not in html or "derivePasswordProof" not in html or "password_proof" not in html:
+    raise SystemExit("FAIL: browser account flows must derive the Argon2id proof before calling the API")
 if "const V7_TABLES = [" not in worker_text or "v7_runtime:" not in worker_text:
     raise SystemExit("FAIL: system status must report readiness for the six v7 runtime tables")
 if "const V8_REQUIRED_TABLES = [" not in worker_text or "migration_v8:" not in worker_text:
