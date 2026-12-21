@@ -46,7 +46,7 @@ Nama/struktur generasi lama seperti `account_sessions`, `device_account_links`, 
 - R2 belum diaktifkan dan belum ada bucket. Upload file lokal dan arsip biner otomatis belum aktif karena binding Worker `MEDIA` belum dipasang.
 - Refresh rating otomatis IMDb/Letterboxd tetap `not_configured` sampai tersedia API/feed/mitra yang mengizinkan akses, kredensial, scheduler, dan pengujian. Snapshot manual bukan refresh otomatis.
 - YouTube/Vimeo tetap berupa embed/tautan sumber; jangan mengunduh video pihak ketiga.
-- PR #10 sudah digabung ke main melalui squash commit 0e99a68c3fe66b84a9eb29b21663bd5aab625e72. GitHub Actions run #110 lulus untuk kode utama dan dokumentasi. Workflow deploy manual tersedia di `.github/workflows/deploy-cloudflare.yml`, tetapi belum dijalankan.
+- PR #10 sudah digabung ke main melalui squash commit 0e99a68c3fe66b84a9eb29b21663bd5aab625e72. Workflow deploy manual `.github/workflows/deploy-cloudflare.yml` berhasil dijalankan pada 21 Desember 2026 melalui run #50705114718. Preflight, deployment Website Worker, dan deployment API Worker semuanya berstatus `success`.
 
 ## Deploy tanpa layanan otomatisasi berbayar
 
@@ -62,4 +62,4 @@ Agar workflow dapat dipakai, pemilik repository perlu menambahkan GitHub Actions
 
 ## Status deployment dan penyelesaian
 
-Migrasi database selesai dan PR #10 sudah digabung ke main, tetapi itu tidak mengaktifkan fitur dengan sendirinya. Workflow deploy manual sudah disiapkan namun belum dijalankan. Setelah deploy API Worker serta website, periksa `/api/v1/system/status`, jalankan uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. R2 memerlukan aktivasi bucket dan binding oleh pemilik akun. Jangan menyebut proyek SIAP sebelum pengujian tersebut lulus.
+Migrasi database selesai, PR #10 sudah digabung, dan Website Worker serta API Worker sudah berhasil di-deploy ke Cloudflare pada run #50705114718. Tahap berikutnya adalah smoke test `/api/v1/system/status`, lalu uji end-to-end login empat tipe akun, permission, kontribusi/moderasi, dokumentasi/video, kalender, dan Admin/Editor. Endpoint publik belum berhasil diverifikasi dari sesi audit ini. R2 belum diaktifkan; jangan mengaktifkan bucket atau layanan yang berpotensi menimbulkan biaya tanpa persetujuan. Jangan menyebut proyek SIAP sebelum seluruh pengujian tersebut lulus.
