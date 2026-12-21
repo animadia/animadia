@@ -154,7 +154,7 @@ jobs:
       - name: Check SPA deep links survive direct navigation and refresh
         run: |
           for path in /films /studios /festivals /history /about /profile/@route-smoke-test; do
-            response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 "https://animasipar.augies270.workers.dev$path")"
+            response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 -H 'Sec-Fetch-Mode: navigate' -H 'Accept: text/html' "https://animasipar.augies270.workers.dev$path")"
             grep -qi '<html' <<< "$response"
             echo "$path returned the SPA document."
           done
