@@ -332,13 +332,17 @@ function reviewCard(title,detail,meta,buttons){
 }
 function reviewMediaCard(item){
  const direct=validImageUrl(item.public_url),source=validHttps(item.reference_source_url)?item.reference_source_url:(validHttps(item.source_url)?item.source_url:'');
- const preview=direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer"><img class="review-media-thumb" loading="lazy" src="${escapeHtml(item.public_url)}" alt="${escapeHtml(item.alt_text||'Pratinjau media')}" onerror="this.style.display='none'"></a>`:'<div class="review-media-thumb" style="display:grid;place-items:center;font-size:10px;color:var(--muted)">Tidak ada file gambar langsung</div>';
- const meta=[item.mime_type||'jenis belum diketahui',Number(item.file_size_bytes||0)?(Number(item.file_size_bytes)/1024).toFixed(1)+' KB':'ukuran tidak diketahui',item.approval_status||'pending',item.created_at||''].filter(Boolean).join(' · ');
+ const preview=direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer"><img class="review-media-thumb" data-review-media-preview="${escapeHtml(item.asset_id)}" loading="lazy" src="${escapeHtml(item.public_url)}" alt="${escapeHtml(item.alt_text||'Pratinjau media')}"></a>`:'<div class="review-media-thumb" style="display:grid;place-items:center;font-size:10px;color:var(--muted)">Tidak ada file gambar langsung</div>';
+ const meta=[item.mime_type||'jenis belum diketahui',Number(item.file_size_bytes||0)?(Number(item.file_size_bytes)/1024).toFixed(1)+' KB':'ukuran tidak diketahui','Hak: '+(item.license_status||'unverified'),'Persetujuan: '+(item.approval_status||'pending'),item.created_at||''].filter(Boolean).join(' · ');
  const links=(direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer">Buka gambar ↗</a>`:'')+(source?`<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>`:'');
  const rights=['unverified','permission_granted','licensed','public_domain','rejected'];
  const names={unverified:'Hak belum diverifikasi',permission_granted:'Izin diberikan',licensed:'Berlisensi',public_domain:'Domain publik',rejected:'Ditolak'};
  const options=rights.map(value=>`<option value="${value}" ${item.license_status===value?'selected':''}>${names[value]}</option>`).join('');
- return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+item.entity_type+'/'+item.entity_id)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tidak ada tautan sumber yang dapat dibuka.</span>'}</div></div></div><div class="review-actions"><select data-license="${escapeHtml(item.asset_id)}">${options}</select>${reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(item.asset_id)+'" data-approval="approved"')}${reviewButton('Tolak media','data-review-media="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true)}</div></article>`;
+ const entityType={film:'Film',organization:'Studio / organisasi',event:'Festival / acara'}[item.entity_type]||item.entity_type;
+ const entityName=item.entity_name||item.entity_id;
+ const approve=direct?reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(item.asset_id)+'" data-review-media-approve="'+escapeHtml(item.asset_id)+'" data-approval="approved" disabled'):'<button type="button" class="btn" disabled>Pratinjau gambar wajib</button>';
+ const note=direct?'Pratinjau gambar harus berhasil dimuat sebelum persetujuan. Periksa sumber dan hak penggunaannya.':'URL ini bukan alamat gambar langsung. Perbaiki poster/logo pada entri terkait sebelum menyetujui.';
+ return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tidak ada tautan sumber yang dapat dibuka.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions"><select data-license="${escapeHtml(item.asset_id)}">${options}</select>${approve}${reviewButton('Tolak media','data-review-media="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true)}</div></article>`;
 }
 function reviewButton(label,attrs,secondary=false){
  return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
@@ -426,6 +430,18 @@ async function loadReview(){
   reviewButton('Tolak','data-review-comment="'+escapeHtml(x.comment_id)+'" data-status="rejected"',true)
  )).join(''):(failure(3)?'<div class="review-empty">'+escapeHtml(failure(3))+'</div>':'<div class="review-empty">Tidak ada komentar.</div>');
  $('reviewMedia').innerHTML=val(4).length?val(4).map(reviewMediaCard).join(''):(failure(4)?'<div class="review-empty">'+escapeHtml(failure(4))+'</div>':'<div class="review-empty">Tidak ada media yang tercatat.</div>');
+ $('reviewMedia').querySelectorAll('[data-review-media-preview]').forEach(img=>{
+  const id=img.dataset.reviewMediaPreview;
+  const button=[...$('reviewMedia').querySelectorAll('[data-review-media-approve]')].find(x=>x.dataset.reviewMediaApprove===id);
+  const note=$('reviewMedia').querySelector('[data-review-media-note="'+id+'"]');
+  const setState=loaded=>{
+   if(button)button.disabled=!loaded;
+   if(note)note.textContent=loaded?'Pratinjau gambar berhasil dimuat. Periksa sumber dan hak penggunaannya sebelum menyetujui.':'Pratinjau gagal dimuat. Tombol persetujuan tetap dinonaktifkan.';
+  };
+  img.addEventListener('load',()=>setState(img.naturalWidth>0&&img.naturalHeight>0));
+  img.addEventListener('error',()=>setState(false));
+  if(img.complete)setState(img.naturalWidth>0&&img.naturalHeight>0);
+ });
  $('reviewProfileMedia').innerHTML=val(5).length?val(5).map(x=>reviewCard(x.asset_role+' · '+x.account_id,x.source_url,x.rights_status+' · '+x.archive_status+' · '+x.created_at,
   reviewButton('Izinkan arsip','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="approved"')+
   reviewButton('Tolak','data-review-profile-media="'+escapeHtml(x.media_id)+'" data-rights="rejected"',true)
