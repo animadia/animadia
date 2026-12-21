@@ -1123,14 +1123,14 @@ function v8EqualSecret(left, right) {
 }
 function v8ParseCredentialHash(value) {
   if (typeof value !== "string") return null;
-  let match = value.match(/^\\$animadia-argon2id-hmac-sha256\\$v=1\\$m=(\\d+),t=(\\d+),p=(\\d+)\\$([A-Za-z0-9_-]+)\\$([A-Za-z0-9_-]+)$/);
+  let match = value.match(/^\$animadia-argon2id-hmac-sha256\$v=1\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9_-]+)\$([A-Za-z0-9_-]+)$/);
   if (match) {
     const [, m, t, p, salt, verifier] = match;
     if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
     if (v8DecodeBase64Url(salt)?.length !== 16 || v8DecodeBase64Url(verifier)?.length !== 32) return null;
     return { kind: "peppered", salt, verifier, ...V8_ARGON2_PARAMS };
   }
-  match = value.match(/^\\$argon2id\\$v=19\\$m=(\\d+),t=(\\d+),p=(\\d+)\\$([A-Za-z0-9+/]+)\\$([A-Za-z0-9+/]+)$/);
+  match = value.match(/^\$argon2id\$v=19\$m=(\d+),t=(\d+),p=(\d+)\$([A-Za-z0-9+/]+)\$([A-Za-z0-9+/]+)$/);
   if (!match) return null;
   const [, m, t, p, saltRaw, digestRaw] = match;
   if (Number(m) !== V8_ARGON2_PARAMS.memorySize || Number(t) !== V8_ARGON2_PARAMS.iterations || Number(p) !== V8_ARGON2_PARAMS.parallelism) return null;
