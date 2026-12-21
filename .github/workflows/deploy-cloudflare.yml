@@ -57,6 +57,9 @@ jobs:
           node --check api/animasipar-api-worker-system-v1.js
           node --check website/date-picker.js
 
+      - name: Validate public website and Admin inline scripts
+        run: node scripts/check_inline_scripts.mjs
+
       - name: Validate Wrangler configs
         run: |
           node -e "const fs=require('fs'); for (const file of ['wrangler.jsonc','api/wrangler.jsonc']) { const config=JSON.parse(fs.readFileSync(file,'utf8')); if (!config.previews || config.preview_urls !== true) throw new Error('Invalid preview configuration: '+file); }"
