@@ -2082,7 +2082,7 @@ async function handleV8(request,env,db,url,origin) {
       .bind(id,filmId,parent,auth?.session.account_id||null,vh,name,commentBody,moderationStatus).run();
     return json({ok:true,comment:{comment_id:id,film_id:filmId,parent_id:parent,display_name:name,body:commentBody,moderation_status:moderationStatus,created_at:new Date().toISOString()}},201,origin);
   }
-  const publicCreditsMatch=p.match(/^\\/api\\/v1\\/films\\/([^/]+)\\/credits$/);
+  const publicCreditsMatch=p.match(new RegExp("^/api/v1/films/([^/]+)/credits$"));
   if(publicCreditsMatch&&method==="GET"){
     await ensureFilmCreditSchema(db);
     const filmId=decodeURIComponent(publicCreditsMatch[1]);
