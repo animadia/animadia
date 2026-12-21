@@ -1,7 +1,7 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
-  # One-time deployment trigger for an intentional update to this workflow file.
+  # Intentional deployment trigger for the account display-name consistency fix.
   # Ordinary API and website source changes still require the manual deployment action.
   push:
     branches:
