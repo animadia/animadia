@@ -1,17 +1,6 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
-  # Intentional deployment trigger for unified R2 media uploads, profile search, and Admin pagination.
-  # Changes to either Worker source/configuration or website entry points trigger this deployment.
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-cloudflare.yml"
-      - "api/animasipar-api-worker-system-v1.js"
-      - "api/wrangler.jsonc"
-      - "website/index.html"
-      - "website/admin.html"
   workflow_dispatch:
     inputs:
       target:
