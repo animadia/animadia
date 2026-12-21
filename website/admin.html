@@ -416,7 +416,7 @@ async function loadRows(){
  $('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;
  if(kind==='films'&&!previousRows.length&&cachedFilmRows&&cachedFilmRows.age<=ADMIN_FILM_CACHE_FRESH_MS){
   rows=cachedFilmRows.rows;adminPage=1;renderRows();
-  $('listSummary').textContent+='\\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
+  $('listSummary').textContent+='\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
   return;
  }
  $('rows').innerHTML='<div class="empty">Memuat data…</div>';
@@ -430,7 +430,7 @@ async function loadRows(){
    renderRows();
    if(kind==='films'&&cachedFilmRows){
     const savedLabel=new Date(cachedFilmRows.savedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
-    $('listSummary').textContent+='\\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
+    $('listSummary').textContent+='\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
    }
   }else{
    $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
