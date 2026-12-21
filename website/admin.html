@@ -473,7 +473,7 @@ function chooseArchivePoster(value){
 }
 function chooseArchiveFilmLink(value,role){
  const candidates=archiveSegments(value).flatMap(x=>x.urls.map(url=>({url,label:x.label,lower:x.label.toLowerCase()})));
- const preferred=candidates.find(x=>role==='trailer'?(/trailer|teaser/.test(x.lower)&&/^https:\/\/(?:www\.)?(?:youtube\\.com|youtu\\.be)\//i.test(x.url)):/full film|film\s*\(|tonton|watch/.test(x.lower));
+ const preferred=candidates.find(x=>role==='trailer'?(/trailer|teaser/.test(x.lower)&&/^https:\/\/(?:www\.)?(?:youtube\.com|youtu\.be)\//i.test(x.url)):/full film|film\s*\(|tonton|watch/.test(x.lower));
  if(preferred)return preferred.url;
  if(role==='watch'&&!candidates.some(x=>/trailer|teaser/.test(x.lower)))return candidates[0]?.url||'';
  return '';
