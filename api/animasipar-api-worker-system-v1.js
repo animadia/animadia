@@ -585,6 +585,41 @@ async function handleAdmin(request, env, db, url, origin) {
       await db.prepare("UPDATE v8_permission_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=?").bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
       return json({ok:true,request_id:id,request_status:status},200,origin);
     }
+    if (url.pathname.startsWith("/api/v1/admin/accounts/") && url.pathname.endsWith("/reset-password") && request.method === "POST") {
+      const prefix="/api/v1/admin/accounts/", suffix="/reset-password";
+      const accountId=decodeURIComponent(url.pathname.slice(prefix.length,-suffix.length));
+      if(!accountId||accountId.length>100) return json({error:"ID akun tidak valid."},400,origin);
+      const account=await db.prepare("SELECT account_id,username,full_name,display_name,account_status FROM v8_accounts WHERE account_id=?").bind(accountId).first();
+      if(!account) return json({error:"Akun tidak ditemukan."},404,origin);
+      if(account.account_status!=="active") return json({error:"Password hanya dapat dipulihkan untuk akun yang berstatus aktif."},409,origin);
+      const credential=await db.prepare("SELECT account_id FROM v8_account_credentials WHERE account_id=?").bind(accountId).first();
+      if(!credential) return json({error:"Data kredensial akun tidak ditemukan. Akun tidak diubah."},409,origin);
+      const body=await request.json().catch(()=>({}));
+      const saltBytes=v8DecodeBase64Url(String(body.password_salt||""));
+      const proofBytes=v8DecodeBase64Url(String(body.password_proof||""));
+      if(saltBytes?.length!==16||proofBytes?.length!==32) return json({error:"Bukti password tidak valid. Ulangi proses reset dari panel Admin."},400,origin);
+      const pepper=String(env.ACCOUNT_PASSWORD_PEPPER||"");
+      if(pepper.length<32) return json({ok:false,code:"password_reset_secret_missing",error:"ACCOUNT_PASSWORD_PEPPER belum tersedia pada environment Production API. Kredensial akun belum diubah."},503,origin);
+      const salt=v8EncodeBase64Url(saltBytes), proof=v8EncodeBase64Url(proofBytes);
+      let passwordHash;
+      try{
+        passwordHash=v8FormatCredentialHash(salt,await v8PasswordVerifier(env,salt,proof,2));
+      }catch(error){
+        console.error("Admin password reset verifier unavailable:",{account_id:accountId});
+        return json({ok:false,code:"password_reset_verifier_unavailable",error:"Verifier password tidak tersedia. Kredensial akun belum diubah."},503,origin);
+      }
+      const identifiers=[account.username,account.full_name,account.display_name].filter(Boolean);
+      const identifierHashes=[...new Set(await Promise.all(identifiers.map(value=>v8Hash(String(value).trim().replace(/^@/,"").toLowerCase()))))];
+      const statements=[
+        db.prepare("UPDATE v8_account_credentials SET password_hash=?,password_changed_at=CURRENT_TIMESTAMP,failed_attempts=0,locked_until=NULL,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(passwordHash,accountId),
+        db.prepare("UPDATE v8_sessions SET revoked_at=COALESCE(revoked_at,CURRENT_TIMESTAMP) WHERE account_id=?").bind(accountId),
+        db.prepare("DELETE FROM v8_device_accounts WHERE account_id=?").bind(accountId),
+        ...identifierHashes.map(hash=>db.prepare("DELETE FROM v8_login_attempts WHERE identifier_hash=?").bind(hash))
+      ];
+      const results=await db.batch(statements);
+      if(!results?.[0]?.meta?.changes) return json({error:"Kredensial akun gagal diperbarui. Tidak ada data profil yang diubah."},500,origin);
+      return json({ok:true,account_id:accountId,password_reset:true,sessions_revoked:true,trusted_devices_cleared:true,message:"Password akun berhasil diperbarui. Semua sesi dan perangkat tepercaya lama telah dicabut."},200,origin);
+    }
     if (url.pathname === "/api/v1/admin/accounts" && request.method === "GET") {
       const status = String(url.searchParams.get("status") || "");
       const where = status ? "WHERE a.verification_status=?" : "";
