@@ -511,6 +511,9 @@ async function handleAdmin(request, env, db, url, origin) {
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status persetujuan media tidak valid."},400,origin);
     if(!["unverified","permission_granted","licensed","public_domain","rejected"].includes(license)) return json({error:"Status lisensi media tidak valid."},400,origin);
     if(approval==="approved"&&!["permission_granted","licensed","public_domain"].includes(license)) return json({error:"Media hanya dapat disetujui untuk arsip jika hak penggunaannya jelas."},400,origin);
+    const media=await db.prepare("SELECT source_url,public_url FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
+    if(!media) return json({error:"Media tidak ditemukan."},404,origin);
+    if(approval==="approved"&&!isLikelyDirectImageUrl(media.source_url||media.public_url)) return json({error:"Media tidak dapat disetujui sebagai gambar karena URL mengarah ke halaman atau bukan file gambar langsung. Perbaiki URL melalui data film/organisasi/acara terlebih dahulu."},409,origin);
     const result=await db.prepare("UPDATE media_assets SET approval_status=?,license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,license,assetId).run();
     return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:approval,license_status:license},200,origin):json({error:"Media tidak ditemukan."},404,origin);
   }
@@ -2290,7 +2293,7 @@ export default {
       if(filmContentMatch&&request.method==="GET"){
         const filmId=decodeURIComponent(filmContentMatch[1]);
         try{await ensureDocumentationMetadata(db);}catch(error){return json({error:"Fitur dokumentasi/video belum siap. "+error.message,code:"documentation_schema_not_ready"},503,origin);}
-        const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published'").bind(filmId).first();
+        const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published' AND verification_status='verified'").bind(filmId).first();
         if(!film) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
         const [documents,videos]=await Promise.all([
           db.prepare("SELECT documentation_id,title,summary,body_markdown,documentation_type,source_url,source_title,author_credit,rights_status,license_name,permission_note,published_at,created_at FROM documentation_entries WHERE film_id=? AND publication_status='published' AND verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY published_at DESC,created_at DESC LIMIT 100").bind(filmId).all(),
@@ -2312,7 +2315,7 @@ export default {
           (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN ('permission_granted','licensed','public_domain') LIMIT 1) AS poster_url,
           (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
           FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-          WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
+          WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'`).bind(decodeURIComponent(filmMatch[1])).first();
         return film?json({ok:true,film},200,origin):json({error:"Film not found"},404,origin);
       }
       if(url.pathname==="/api/v1/organizations"){
