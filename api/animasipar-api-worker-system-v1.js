@@ -1492,7 +1492,7 @@ async function handleV8(request,env,db,url,origin) {
     const q=String(url.searchParams.get("q")||"").trim().replace(/^@/,"").toLowerCase().slice(0,80);
     if(q.length<2) return json({ok:true,results:[]},200,origin);
     const like="%"+q.replace(/[%_]/g,"")+"%";
-    const rows=await db.prepare(`SELECT a.username,a.full_name,a.display_name,a.account_type,a.verification_status,
+    const rows=await db.prepare(`SELECT a.username,a.display_name,a.account_type,a.verification_status,
       COALESCE(p.avatar_url,a.avatar_url) AS avatar_url
       FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id
       WHERE a.account_status='active'
