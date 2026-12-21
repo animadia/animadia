@@ -2077,7 +2077,7 @@ export default {
         const rows = await db.prepare(`SELECT video_id,provider,video_role,source_url,embed_url,external_video_id,
           thumbnail_url,title,description,language,duration_seconds,rights_status,is_primary,display_order,source_id
           FROM film_video_embeds WHERE film_id=? AND is_active=1 AND archived_at IS NULL
-          AND verification_status='verified' ORDER BY is_primary DESC,display_order,created_at DESC`).bind(filmId).all();
+          AND verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY is_primary DESC,display_order,created_at DESC`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
       }
       const extRatingMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/external-ratings$/);
