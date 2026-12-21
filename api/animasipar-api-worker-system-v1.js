@@ -1102,7 +1102,7 @@ const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=1$";
 function v8EncodeBase64Url(bytes) {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 function v8DecodeBase64Url(value) {
   if (typeof value !== "string" || !/^[A-Za-z0-9+/_-]+$/.test(value)) return null;
