@@ -1766,7 +1766,7 @@ function App() {
                                 !clean(selectedFilm.creator)&&!(filmCredits[selectedFilm.id]||[]).length&&React.createElement("small", { className:"muted" }, "Belum ada kredit yang tercatat.")),
                             creditRequestNotice && React.createElement("p", { className:"muted small-note", role:"status" }, creditRequestNotice),
                             authUser?.account_type==='creator' && !selectedFilm.serverFilmId && React.createElement("small", { className:"muted small-note" }, "Pengusulan kredit belum tersedia karena ID arsip film belum terhubung."),
-                            !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit."),
+                            !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit.")),
                         React.createElement("aside", { className: "production-info" },
                             React.createElement("h3", null, "Informasi produksi"),
                             React.createElement("b", null, "Studio / instansi"),
