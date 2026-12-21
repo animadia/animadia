@@ -151,3 +151,10 @@ jobs:
           response="$(curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 https://animasipar-api.augies270.workers.dev/api/v1/system/status)"
           printf '%s\n' "$response" | jq -e '.ok == true' >/dev/null
           echo "API system status returned ok=true."
+      - name: Check SPA deep links survive direct navigation and refresh
+        run: |
+          for path in /films /studios /festivals /history /about /profile/@route-smoke-test; do
+            response="$(curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 "https://animasipar.augies270.workers.dev$path")"
+            printf '%s' "$response" | grep -qi '<html'
+            echo "$path returned the SPA document."
+          done

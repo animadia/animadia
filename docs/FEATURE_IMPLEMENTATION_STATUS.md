@@ -111,3 +111,18 @@
 ### Sinkronisasi poster katalog publik
 
 Website mengambil semua halaman film yang sudah memenuhi filter API publik (`publication_status='published'` dan data aktif), bukan hanya 100 entri pertama. Entri baru hasil impor tetap `draft` / `needs_review` sampai diperiksa Admin, sehingga tidak otomatis muncul. Sinkronisasi API tidak mengubah status publikasi atau hak media.
+
+
+### Navigasi SPA, overlay, dan performa
+
+| Area | Status | Catatan |
+|---|---|---|
+| Alamat halaman utama dan refresh langsung | Di branch fitur; menunggu merge/deploy | `/films`, `/studios`, `/festivals`, `/history`, `/about`, dan `/profile/@username` memakai satu dokumen SPA dengan browser history. URL profil lama tetap kompatibel. |
+| Tombol Back/Forward browser | Di branch fitur; menunggu merge/deploy | Sinkron dengan route React dan query pencarian film. |
+| Overlay hanya ditutup dengan tombol X | Di branch fitur; menunggu merge/deploy | Handler penutup pada backdrop dihapus; handler X tetap aktif. |
+| Pencarian katalog | Di branch fitur; menunggu merge/deploy | Indeks teks dihitung sekali, saran di-debounce dan request lama dibatalkan. |
+| Render kartu film | Di branch fitur; menunggu merge/deploy | 48 kartu awal, berikutnya dimuat bertahap saat scroll. Tampilan kartu tetap. |
+| Editor visual | Di branch fitur; menunggu merge/deploy | Preview melewati request/polling nonvisual; observer menerapkan patch secara incremental. Preview memakai katalog statis, bukan sinkronisasi D1 langsung. |
+| Deep-link fallback Cloudflare | Di branch fitur; menunggu merge/deploy | Wrangler menggunakan `not_found_handling: single-page-application`; smoke test route ditambahkan ke workflow. |
+
+Rincian: `docs/SPA_ROUTING_AND_PERFORMANCE.md`. Syntax dan simulasi route lokal lulus. Pengukuran RAM/CPU fisik dan uji browser nyata belum dilakukan; jangan menyatakan temperatur atau konsumsi memori sudah terukur.
