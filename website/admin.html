@@ -269,7 +269,10 @@ function setupArchiveSearchPicker(inputName,hiddenName,menuId,kind){
     if(current!==sequence||input.value.trim()!==query)return;
     const results=unwrap(data);
     const normalized=value=>String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g,' ').trim();
-    const exact=results.some(item=>normalized(kind==='creator'?item.display_name:item.organization_name)===normalized(query));
+    const exact=results.some(item=>{
+     const candidates=kind==='creator'?[item.display_name,item.username]:[item.organization_name,item.profile_slug];
+     return candidates.some(value=>normalized(value)===normalized(query));
+    });
     let html='';
     if(!exact)html+='<button type="button" class="archive-search-option archive-search-add" data-add-new="1"><b>＋ Tambahkan '+(kind==='creator'?'orang':'studio')+'</b><small>Catat nama “'+escapeHtml(query)+'” tanpa membuat profil ganda.</small></button>';
     if(results.length){
