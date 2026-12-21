@@ -1277,9 +1277,20 @@ async function v8FindLoginAccount(db,identifier) {
     .bind(identifier).all();
   return aliases.results?.length===1 ? aliases.results[0] : null;
 }
+async function v8LoginLockSeconds(db,identifierHash) {
+  const attempts=await db.prepare("SELECT locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
+  if(!attempts?.locked_until) return 0;
+  const lockedUntil=new Date(attempts.locked_until+"Z").getTime();
+  if(!Number.isFinite(lockedUntil)) return 0;
+  return Math.max(0,Math.ceil((lockedUntil-Date.now())/1000));
+}
+function v8LoginLockedPayload(retryAfterSeconds) {
+  return {ok:false,code:"login_locked",error:"Terlalu banyak percobaan login gagal. Login untuk identitas ini ditahan sementara demi keamanan.",retry_after_seconds:retryAfterSeconds};
+}
 async function v8LoginFailure(db,identifierHash) {
   await db.prepare("INSERT INTO v8_login_attempts(identifier_hash,failed_attempts,locked_until,updated_at) VALUES(?,1,NULL,CURRENT_TIMESTAMP) ON CONFLICT(identifier_hash) DO UPDATE SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts+1>=5 THEN datetime('now','+15 minutes') ELSE locked_until END,updated_at=CURRENT_TIMESTAMP")
     .bind(identifierHash).run();
+  return await v8LoginLockSeconds(db,identifierHash);
 }
 async function v8ProfilePayload(db,username) {
   const key=String(username||"").replace(/^@/,"").toLowerCase();
@@ -1385,6 +1396,8 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/auth/challenge"&&method==="POST"){
     const identifier=v8CleanText(body.identifier,120).replace(/^@/,"");
     if(identifier.length<2) return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    const retryAfterSeconds=await v8LoginLockSeconds(db,await v8Hash(identifier.toLowerCase()));
+    if(retryAfterSeconds>0) return json(v8LoginLockedPayload(retryAfterSeconds),429,origin);
     const row=await v8FindLoginAccount(db,identifier);
     if(!row||row.account_status!=="active") return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
     let credential=v8ParseCredentialHash(row.password_hash);
@@ -1460,8 +1473,8 @@ async function handleV8(request,env,db,url,origin) {
     const deviceId=v8DeviceId(request,body);
     if(identifier.length<2||!passwordSalt||!passwordProof) return json({error:"Nama lengkap/username dan password wajib diisi."},400,origin);
     const identifierHash=await v8Hash(identifier.toLowerCase());
-    const attempts=await db.prepare("SELECT failed_attempts,locked_until FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).first();
-    if(attempts?.locked_until && new Date(attempts.locked_until+"Z").getTime()>Date.now()) return json({error:"Login sementara dikunci. Coba lagi 15 menit kemudian."},429,origin);
+    const retryAfterSeconds=await v8LoginLockSeconds(db,identifierHash);
+    if(retryAfterSeconds>0) return json(v8LoginLockedPayload(retryAfterSeconds),429,origin);
     const row=await v8FindLoginAccount(db,identifier);
     let valid=false;
     const credential=row?.password_hash?v8ParseCredentialHash(row.password_hash):null;
@@ -1472,7 +1485,8 @@ async function handleV8(request,env,db,url,origin) {
       }catch{valid=false;}
     }
     if(!valid||row.account_status!=="active"){
-      await v8LoginFailure(db,identifierHash);
+      const retryAfterSeconds=await v8LoginFailure(db,identifierHash);
+      if(retryAfterSeconds>0) return json(v8LoginLockedPayload(retryAfterSeconds),429,origin);
       return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
     }
     // Move any v1 credential to the dedicated account pepper after a successful login.
