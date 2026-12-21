@@ -1,7 +1,7 @@
 # AnimaSipar - Status Implementasi Fitur
 
 **Pembaruan:** 21 Desember 2026  
-**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Tabel D1 v6 (23/23), runtime v7 (6/6), tabel akun v8 (19/19), dan metadata v10 (16/16) terdeteksi di produksi pada 21 Desember 2026. Pemeriksaan status API masih melaporkan v6 partial karena kolom `search_query_events.result_count` dan `search_query_events.is_suggestion_click` belum ada; migrasi perbaikan 0011 sudah disiapkan di PR, belum diterapkan ke D1. PR #10 sudah digabung ke main. Website Worker dan API Worker berhasil di-deploy ke Cloudflare pada 21 Desember 2026 melalui GitHub Actions run #50705114718. Fitur baru tetap menunggu uji end-to-end produksi sebelum dinyatakan aktif.
+**Tujuan:** daftar kontrol implementasi agar kebutuhan proyek tidak hilang saat revisi. Tabel D1 v6 (23/23), runtime v7 (6/6), tabel akun v8 (19/19), dan metadata v10 (16/16) terdeteksi di produksi pada 21 Desember 2026. Pemeriksaan status API masih melaporkan v6 partial karena kolom `search_query_events.result_count` dan `search_query_events.is_suggestion_click` belum ada; migrasi perbaikan 0011 sudah digabung ke main melalui PR #11, tetapi belum diterapkan ke D1. PR #10 sudah digabung ke main. Website Worker dan API Worker berhasil di-deploy ke Cloudflare pada 21 Desember 2026 melalui GitHub Actions run #50705114718. Fitur baru tetap menunggu uji end-to-end produksi sebelum dinyatakan aktif.
 
 ## Arti status
 
@@ -91,7 +91,7 @@
 
 ## Urutan pengerjaan berikutnya
 
-1. Selesaikan perbaikan skema v6: buat bookmark Time Travel baru, jalankan preflight `database/checks/04_CHECK_SEARCH_QUERY_EVENT_COLUMNS.sql`, terapkan `database/migrations/0011_repair_search_query_event_columns.sql` hanya bila kedua kolom memang belum ada, lalu jalankan `database/checks/05_VERIFY_SEARCH_QUERY_EVENT_COLUMNS.sql` dan periksa kembali `/api/v1/system/status`. Setelah v6 ready, uji login empat tipe akun, sesi/cookie, pergantian akun, dan kontrol akses. Deployment Website Worker dan API Worker sudah berhasil pada run #50705114718.
+1. Selesaikan perbaikan skema v6: buat bookmark Time Travel baru, jalankan preflight `database/checks/04_CHECK_SEARCH_QUERY_EVENT_COLUMNS.sql`, terapkan migrasi `database/migrations/0011_repair_search_query_event_columns.sql` dari main hanya bila kedua kolom memang belum ada, lalu jalankan `database/checks/05_VERIFY_SEARCH_QUERY_EVENT_COLUMNS.sql` dan periksa kembali `/api/v1/system/status`. Setelah v6 ready, uji login empat tipe akun, sesi/cookie, pergantian akun, dan kontrol akses. Deployment Website Worker dan API Worker sudah berhasil pada run #50705114718.
 2. Audit alur Admin/API multi-video dan dokumentasi sampai tampil di halaman detail publik. Jangan mengaktifkan R2 atau layanan yang berpotensi menimbulkan biaya; upload lokal dan arsip biner tetap ditahan.
 3. Uji komentar, balasan, like/dislike, antrean moderasi, serta kontribusi dan koreksi data.
 4. Periksa konsistensi metadata media, lisensi, kredit, dan status publikasi pada seluruh slot.
