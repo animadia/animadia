@@ -1097,7 +1097,6 @@ async function ensureV8(db) {
   v8Ready = true;
 }
 const V8_ARGON2_PARAMS = Object.freeze({ memorySize: 19456, iterations: 3, parallelism: 1, hashLength: 32 });
-const V8_CREDENTIAL_PREFIX_V1 = "$animadia-argon2id-hmac-sha256$v=1$";
 const V8_CREDENTIAL_PREFIX = "$animadia-argon2id-hmac-sha256$v=2$";
 
 function v8EncodeBase64Url(bytes) {
@@ -1453,6 +1452,16 @@ async function handleV8(request,env,db,url,origin) {
     if(!valid||row.account_status!=="active"){
       await v8LoginFailure(db,identifierHash);
       return json({ok:false,code:"login_failed",error:"Nama akun atau password tidak cocok."},401,origin);
+    }
+    // Move any v1 credential to the dedicated account pepper after a successful login.
+    if(credential?.kind==="peppered-v1"){
+      try{
+        const upgraded=v8FormatCredentialHash(passwordSalt,await v8PasswordVerifier(env,passwordSalt,passwordProof,2));
+        await db.prepare("UPDATE v8_account_credentials SET password_hash=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=? AND password_hash=?")
+          .bind(upgraded,row.account_id,row.password_hash).run();
+      }catch(error){
+        console.warn("Legacy account password verifier remains on v1 until ACCOUNT_PASSWORD_PEPPER is configured.");
+      }
     }
     await db.prepare("DELETE FROM v8_login_attempts WHERE identifier_hash=?").bind(identifierHash).run();
     let issued;
