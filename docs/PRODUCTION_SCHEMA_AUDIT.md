@@ -1,6 +1,6 @@
 # AnimaSipar Production Deployment and D1 Schema Audit
 
-**Inspection date:** 20 December 2026
+**Inspection date:** 21 December 2026
 
 ## Deployment target
 
@@ -9,27 +9,24 @@ The public and API Workers have been renamed in place in the existing Cloudflare
 - Website: https://animasipar.augies270.workers.dev/
 - API: https://animasipar-api.augies270.workers.dev/
 
-The existing deployments, API secret, and D1 binding ID were preserved. A fresh source deployment after the repository cleanup is still required to apply the new API CORS origin and health-service label.
+The existing deployments, API secret, and D1 binding ID were preserved. Website Worker and API Worker were successfully deployed from GitHub Actions run #50705114718 on 21 December 2026. Deployment logs confirm the website URL and the API's `animasia-database` D1 binding.
 
 The D1 resource itself has not been renamed or migrated. Its data and ID remain intact. A separately backed-up export/import is required before replacing its resource name. See [Deployment Identity](DEPLOYMENT_IDENTITY.md).
 
 ## Live D1 observations
 
-The live API status endpoint reports a connected database and these six v6 tables:
+On 21 December 2026, after deployment run #50705114718, the project owner queried the live endpoint `/api/v1/system/status`. The response reported:
 
-- `film_media_assignments`
-- `film_video_embeds`
-- `film_view_events`
-- `film_popularity_windows`
-- `search_query_events`
-- `comment_reactions`
+- Database: **connected**.
+- v6: **partial**, with 23 of 23 table names present; the runtime validator identifies two missing columns in `search_query_events`: `result_count` and `is_suggestion_click`.
+- v7 runtime: **ready, 6 of 6** tables.
+- v8: **ready, 19 of 19** tables.
+- v10 documentation metadata: **ready, 16 of 16** checked columns.
+- R2 media archive: **disabled**, as intended while avoiding additional service costs.
 
-The latest live `/api/v1/system/status` response reports:
+The v6 table count is not a full audit of every column, index, or foreign key in all 23 tables. The current Worker status validator checks the required columns it explicitly lists; a complete table-by-table contract audit remains a separate task.
 
-- v6 migration: **partial, 6 of 23 required tables**, with 17 missing.
-- v7 runtime tables: **ready, 6 of 6**.
-
-The v7 readiness check reads `sqlite_master`. It does not create or alter tables.
+The current known v6 blocker prevents routes guarded by `requireV6()` from passing their schema-readiness check. The repair for the two reported columns is prepared in branch `fix/v6-search-query-columns`, migration `0011_repair_search_query_event_columns.sql`. It has **not** been executed against production D1.
 
 ## Schema compatibility caution
 
