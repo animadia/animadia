@@ -1198,7 +1198,7 @@ function App() {
       ? (youtube(selectedFilm.trailer) || ((srv.media[fkey(selectedFilm.title)] || {}).video || ''))
       : '';
     const isDirectFilmTrailer = filmTrailerSource.startsWith(API + "/media/animasipar-media/") &&
-      /\\.(mp4|webm|mov)(?:[?#].*)?$/i.test(filmTrailerSource);
+      /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(filmTrailerSource);
     return React.createElement("div", { className: "app" },
         React.createElement("div", { className: "ambient ambient-tl" }),
         React.createElement("div", { className: "ambient ambient-br" }),
