@@ -375,6 +375,12 @@ if '.bind(accountId,displayName,role)' not in signup_route or '.bind(accountId,r
     raise SystemExit("FAIL: all legacy/v8 account and profile display names must start from the full name")
 if '"Username / @username (opsional)"' not in html:
     raise SystemExit("FAIL: signup form must label the optional handle as username, not nickname/display name")
+if "async function v8LoginLockSeconds(db,identifierHash)" not in worker_text or "retry_after_seconds:retryAfterSeconds" not in worker_text:
+    raise SystemExit("FAIL: login lockout API must return the actual remaining lock time")
+if 'code:"login_locked"' not in worker_text or "datetime('now','+15 minutes')" not in worker_text:
+    raise SystemExit("FAIL: login lockout must return a specific code and retain the 15-minute server lock")
+if worker_text.count("v8LoginLockSeconds(db,") < 4:
+    raise SystemExit("FAIL: lockout must be checked before challenge, before login, and refreshed after a failed attempt")
 if "async function v8FindLoginAccount(db,identifier)" not in worker_text:
     raise SystemExit("FAIL: login must support the account's unique display name as a secondary identifier")
 if "WHERE lower(a.display_name)=lower(?) AND a.account_status='active' LIMIT 2" not in worker_text or "aliases.results?.length===1 ? aliases.results[0] : null" not in worker_text:
@@ -383,6 +389,10 @@ if worker_text.count("await v8FindLoginAccount(db,identifier)") != 2:
     raise SystemExit("FAIL: both login challenge and password verification must resolve the same account identifier")
 if "Gunakan username, nama lengkap, atau nama tampilan untuk masuk." not in html:
     raise SystemExit("FAIL: login helper text must describe supported identifiers")
+if "const [loginLockUntil, setLoginLockUntil] = useState(0)" not in html or "setInterval(updateRemaining, 1000)" not in html or "Math.ceil((loginLockUntil - Date.now()) / 1000)" not in html:
+    raise SystemExit("FAIL: login lockout timer must count down against the real deadline once per second")
+if 'loginIsLocked && React.createElement("div", { className: "auth-message locked"' not in html or "loginIsLocked) }, authBusy ?" not in html:
+    raise SystemExit("FAIL: locked account must show a live countdown and disable its Login button")
 if 'const [showAuthPassword, setShowAuthPassword] = useState(false)' not in html:
     raise SystemExit("FAIL: password visibility must start hidden")
 if 'type: showAuthPassword ? "text" : "password"' not in html or '"aria-label": showAuthPassword ? "Sembunyikan password" : "Tampilkan password"' not in html:

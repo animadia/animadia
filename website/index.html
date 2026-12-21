@@ -72,7 +72,7 @@ body{overflow-x:hidden}
 .secondary-action{background:var(--panel2)!important;border:1px solid var(--line)!important;color:var(--ink)!important}
 .auth-message{padding:10px 12px;margin:10px 0 4px;border-radius:10px;font-size:11px;line-height:1.55;border:1px solid transparent}
 .auth-message.info,.auth-message.verified{background:#eaf3ff;color:#1754a3;border-color:#c7dcfa}
-.auth-message.error{background:#fff0ef;color:#9f302a;border-color:#f2c5c0}
+.auth-message.error,.auth-message.locked{background:#fff0ef;color:#9f302a;border-color:#f2c5c0}.auth-message.locked{font-weight:600}.auth-lock-timer{display:block;margin-top:7px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;line-height:1.25;letter-spacing:.08em;font-weight:900;font-variant-numeric:tabular-nums}
 .auth-message button{border:0;background:none;color:inherit;text-decoration:underline;font-weight:900;padding:0 0 0 4px}
 .claim-consent{display:flex;align-items:flex-start;gap:9px;margin:8px 0 11px;padding:10px;border:1px solid #d5b55a;border-radius:10px;background:#fff8df;color:#785817;font-size:11px;line-height:1.5}
 .claim-consent input{margin-top:2px;accent-color:var(--red)}
@@ -403,6 +403,24 @@ function App() {
     const [authMode, setAuthMode] = useState('signup'), [authMessage, setAuthMessage] = useState(null);
     const [authNameMatch, setAuthNameMatch] = useState(false), [authBusy, setAuthBusy] = useState(false);
     const [showAuthPassword, setShowAuthPassword] = useState(false);
+    const [loginIdentifier, setLoginIdentifier] = useState('');
+    const [loginLockIdentifier, setLoginLockIdentifier] = useState('');
+    const [loginLockUntil, setLoginLockUntil] = useState(0);
+    const [loginLockSeconds, setLoginLockSeconds] = useState(0);
+    const normalizeLoginIdentifier = value => String(value || '').trim().replace(/^@/, '').toLowerCase();
+    const formatLoginLock = seconds => { const remaining = Math.max(0, Math.ceil(Number(seconds) || 0)); return String(Math.floor(remaining / 60)).padStart(2, '0') + ':' + String(remaining % 60).padStart(2, '0'); };
+    const loginIsLocked = loginLockSeconds > 0 && normalizeLoginIdentifier(loginIdentifier) === loginLockIdentifier;
+    useEffect(() => {
+      if (!loginLockUntil) return;
+      const updateRemaining = () => {
+        const remaining = Math.max(0, Math.ceil((loginLockUntil - Date.now()) / 1000));
+        setLoginLockSeconds(remaining);
+        if (remaining === 0) { setLoginLockUntil(0); setLoginLockIdentifier(''); }
+      };
+      updateRemaining();
+      const timer = setInterval(updateRemaining, 1000);
+      return () => clearInterval(timer);
+    }, [loginLockUntil]);
     const [profileView, setProfileView] = useState(null), [profileEditMode, setProfileEditMode] = useState(false), [profileNotice, setProfileNotice] = useState('');
     const [accountAddMode, setAccountAddMode] = useState(false);
     const [accountAccess, setAccountAccess] = useState(null), [accessNotice, setAccessNotice] = useState(''), [accessBusy, setAccessBusy] = useState(false);
@@ -719,7 +737,7 @@ function App() {
       } catch { setAuthNameMatch(false); }
     };
     const submitAuthForm = async e => {
-      e.preventDefault(); if (authBusy) return;
+      e.preventDefault(); if (authBusy || (authMode === 'login' && loginIsLocked)) return;
       const form = e.currentTarget, fields = new FormData(form);
       const signup = authMode === 'signup';
       const password = String(fields.get('password') || '');
@@ -751,10 +769,15 @@ function App() {
         }
         const data = await authRequest(signup ? '/api/v1/auth/signup' : '/api/v1/auth/login', { method: 'POST', body: JSON.stringify(payload) });
         setAuthUser(data.user); setAccounts(data.device_accounts || []); setActiveAccount(Math.max(0,(data.device_accounts || []).findIndex(a=>a.account_id===data.user?.account_id)));
-        setAuthCsrf(data.csrf_token || ''); setAccountAddMode(false); setAuthMessage(null); setModal('');
+        setAuthCsrf(data.csrf_token || ''); setAccountAddMode(false); setAuthMessage(null); setLoginLockUntil(0); setLoginLockSeconds(0); setLoginLockIdentifier(''); setModal('');
       } catch (error) {
         const info = error.data || {};
-        if (info.code === 'already_verified') {
+        if (info.code === 'login_locked') {
+          const retryAfterSeconds = Math.max(1, Math.ceil(Number(info.retry_after_seconds) || 900));
+          setLoginLockIdentifier(normalizeLoginIdentifier(identifier));
+          setLoginLockUntil(Date.now() + retryAfterSeconds * 1000);
+          setAuthMessage(null);
+        } else if (info.code === 'already_verified') {
           setAuthMode('login'); setAuthMessage({ type: 'verified', text: 'Akun telah terverifikasi. Silahkan Login.' });
         } else if (info.code === 'existing_identity_requires_consent') {
           setAuthNameMatch(true); setAuthMessage({ type: 'info', text: 'Nama ini sudah tercatat di arsip. Centang persetujuan untuk mengirim permintaan klaim profil.' });
@@ -1653,7 +1676,10 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                         React.createElement("span", null, "Akun Anda sudah terdaftar pada database arsip. Saya meminta izin untuk mengklaim profil ini."))) :
                     React.createElement(React.Fragment, null,
                         React.createElement("label", { className: "fieldlabel" }, "Nama Lengkap / username"),
-                        React.createElement("input", { className: "field", name: "identifier", required: true, autoComplete: "username", placeholder: "Nama lengkap atau @username" })),
+                        React.createElement("input", { className: "field", name: "identifier", required: true, autoComplete: "username", placeholder: "Nama lengkap atau @username", value: loginIdentifier, onChange: e => setLoginIdentifier(e.target.value) })),
+                    loginIsLocked && React.createElement("div", { className: "auth-message locked", role: "status", "aria-live": "polite" },
+                        React.createElement("span", null, "Terlalu banyak percobaan login gagal. Untuk melindungi akun, login bagi identitas ini ditahan sementara setelah lima percobaan gagal tanpa login berhasil."),
+                        React.createElement("strong", { className: "auth-lock-timer" }, "Sisa waktu ", formatLoginLock(loginLockSeconds))),
                 React.createElement("label", { className: "fieldlabel", htmlFor: "auth-password" }, "Password"),
                 React.createElement("div", { className: "password-field-wrap" },
                     React.createElement("input", { id: "auth-password", className: "field password-field-input", name: "password", type: showAuthPassword ? "text" : "password", required: true, minLength: authMode === 'signup' ? 10 : undefined, maxLength: 128, autoComplete: authMode === 'signup' ? "new-password" : "current-password", placeholder: authMode === 'signup' ? "Minimal 10 karakter" : "Masukkan password" }),
@@ -1664,7 +1690,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                             !showAuthPassword && React.createElement("path", { d: "M3 3l18 18" })))),
                 React.createElement("div", { className: "auth-actions" },
                     React.createElement("button", { type: authMode === 'signup' ? "submit" : "button", className: "action secondary-action", onClick: () => { if(authMode === 'login'){setAuthMode('signup');setAuthMessage(null);setAuthNameMatch(false);setShowAuthPassword(false);} }, disabled: authBusy }, "Buat Akun"),
-                    React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);setShowAuthPassword(false);} }, disabled: authBusy }, authBusy ? "Memproses..." : "Login")),
+                    React.createElement("button", { type: authMode === 'signup' ? "button" : "submit", className: "action", onClick: () => { if(authMode === 'signup'){setAuthMode('login');setAuthMessage(null);setAuthNameMatch(false);setShowAuthPassword(false);} }, disabled: authBusy || (authMode === 'login' && loginIsLocked) }, authBusy ? "Memproses..." : (authMode === 'login' && loginIsLocked ? "Tunggu " + formatLoginLock(loginLockSeconds) : "Login"))),
                 authMessage && React.createElement("div", { className: "auth-message " + (authMessage.type || "info") },
                     authMessage.text,
                     authMessage.type === "verified" && React.createElement("button", { type: "button", onClick: () => { setAuthMode('login'); setAuthMessage(null); } }, "Login")),
