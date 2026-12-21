@@ -1,7 +1,7 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
-  # Intentional deployment trigger for password visibility in the account form.
+  # Intentional deployment trigger for unique display-name account login aliases.
   # Ordinary API and website source changes still require the manual deployment action.
   push:
     branches:
