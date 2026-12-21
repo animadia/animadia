@@ -15,18 +15,18 @@ The D1 resource itself has not been renamed or migrated. Its data and ID remain 
 
 ## Live D1 observations
 
-On 21 December 2026, after deployment run #50705114718, the project owner queried the live endpoint `/api/v1/system/status`. The response reported:
+An earlier check after deployment run #50705114718 reported v6 as partial because two `search_query_events` columns were missing. A fresh read-only check of the live `/api/v1/system/status` endpoint on 21 December 2026 now reports:
 
 - Database: **connected**.
-- v6: **partial**, with 23 of 23 table names present; the runtime validator identifies two missing columns in `search_query_events`: `result_count` and `is_suggestion_click`.
+- v6: **ready, 23 of 23** tables, with no missing columns reported by the Worker readiness validator.
 - v7 runtime: **ready, 6 of 6** tables.
 - v8: **ready, 19 of 19** tables.
 - v10 documentation metadata: **ready, 16 of 16** checked columns.
 - R2 media archive: **disabled**, as intended while avoiding additional service costs.
 
-The v6 table count is not a full audit of every column, index, or foreign key in all 23 tables. The current Worker status validator checks the required columns it explicitly lists; a complete table-by-table contract audit remains a separate task.
+This current runtime result supersedes the earlier partial v6 observation for readiness purposes. It does not prove which exact migration or manual operation supplied the previously missing columns. The readiness validator also is not a complete audit of every column, index, foreign key, or migration-history entry in the production database. A complete table-by-table contract audit remains a separate task.
 
-The current known v6 blocker prevents routes guarded by `requireV6()` from passing their schema-readiness check. The repair for the two reported columns is committed to `main` through PR #11 as migration `0011_repair_search_query_event_columns.sql`. It has **not** been executed against production D1.
+Migration `0011_repair_search_query_event_columns.sql` is committed to `main` through PR #11. Its execution history has not been independently confirmed; do not rerun it blindly.
 
 ## Schema compatibility caution
 
