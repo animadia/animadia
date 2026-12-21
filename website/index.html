@@ -1101,22 +1101,22 @@ function App() {
         if(coverFile&&coverFile.size){const fd=new FormData();fd.append('file',coverFile);fd.append('asset_role','cover');payload.cover_url=(await authUpload('/api/v1/profile/media',fd)).url;}
         const result=await authRequest('/api/v1/profile',{method:'PATCH',body:JSON.stringify(payload)});
         const updatedProfile=result.profile;
-        // Re-read the canonical session after saving so the header and device account
-        // switcher both use the same server-backed display name.
+        if(updatedProfile){
+          // Update the active header immediately from the successful save response.
+          setAuthUser(current=>current?.account_id===updatedProfile.account_id?{...current,...updatedProfile}:current);
+          setAccounts(current=>current.map(account=>account.account_id===updatedProfile.account_id
+            ?{...account,display_name:updatedProfile.display_name,avatar_url:updatedProfile.avatar_url}
+            :account));
+        }
+        // Then re-read the canonical session to keep every device account entry aligned.
         let synchronizedSession=null;
         try{synchronizedSession=await authRequest('/api/v1/auth/session');}catch{}
         const synchronizedUser=synchronizedSession?.user?.account_id===updatedProfile?.account_id
           ? synchronizedSession.user
-          : updatedProfile;
+          : null;
         if(synchronizedUser?.account_id){
           setAuthUser(current=>current?.account_id===synchronizedUser.account_id?{...current,...synchronizedUser}:current);
-          if(Array.isArray(synchronizedSession?.device_accounts)){
-            setAccounts(synchronizedSession.device_accounts);
-          }else{
-            setAccounts(current=>current.map(account=>account.account_id===synchronizedUser.account_id
-              ?{...account,display_name:synchronizedUser.display_name,avatar_url:synchronizedUser.avatar_url}
-              :account));
-          }
+          if(Array.isArray(synchronizedSession?.device_accounts)) setAccounts(synchronizedSession.device_accounts);
         }
         setProfileEditMode(false);
         await openProfile(profile.username);
