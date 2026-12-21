@@ -43,6 +43,8 @@
 
 ## Public catalogue and Admin visibility
 
+- The Admin film list now displays per-record publication and verification status, plus a whole-dataset count of public-eligible, draft, archived/inactive, and verification states. This is read-only UI guidance; it does not change publication status or D1 records.
+
 - Admin film management lists D1 film rows regardless of publication status (up to 3,000 rows).
 - The public film API `/api/v1/films` returns only rows with `publication_status='published'` and `archived_at IS NULL`. Draft and archived rows are deliberately excluded.
 - A live read-only check on 21 December 2026 reported **200** public-eligible D1 film records. This count is not expected to equal the Admin total.
