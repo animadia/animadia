@@ -351,6 +351,15 @@ if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
     raise SystemExit("FAIL: API Worker must not compile password-hashing WebAssembly at runtime")
 if "v8PasswordVerifier" not in worker_text or "crypto.subtle.sign" not in worker_text:
     raise SystemExit("FAIL: account password verifier must use the server-side HMAC pepper")
+
+if "async function v8CsrfToken(sessionToken)" not in worker_text or 'return v8Hash("Animadia/session-csrf/v1\\\\0"+sessionToken);' not in worker_text:
+    raise SystemExit("FAIL: account CSRF tokens must be stable and bound to the HttpOnly session secret")
+if "const token=v8Random(), csrf=await v8CsrfToken(token);" not in worker_text:
+    raise SystemExit("FAIL: newly issued sessions must store the stable session-bound CSRF token")
+if "suppliedHash!==row.csrf_hash && !v8EqualSecret(supplied,stableToken)" not in worker_text:
+    raise SystemExit("FAIL: CSRF validation must accept stable tokens and preserve existing random-token sessions")
+if "const csrf=await v8CsrfToken(v8CookieValue(request,V8_COOKIE));" not in worker_text or "const csrf=v8Random();" in worker_text:
+    raise SystemExit("FAIL: session bootstrap must return a stable CSRF token without rotating the token across tabs")
 if 'const secretName = version === 1 ? "ADMIN_API_KEY" : "ACCOUNT_PASSWORD_PEPPER"' not in worker_text:
     raise SystemExit("FAIL: new account hashes must use the dedicated ACCOUNT_PASSWORD_PEPPER while preserving v1 compatibility")
 if '"peppered-v1"' not in worker_text or '"peppered-v2"' not in worker_text:
