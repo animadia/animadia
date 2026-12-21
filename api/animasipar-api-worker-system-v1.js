@@ -1145,7 +1145,7 @@ async function v8PasswordVerifier(env, salt, proof) {
   const pepper = String(env.ADMIN_API_KEY || "");
   if (pepper.length < 32) throw new Error("Secret ADMIN_API_KEY belum tersedia atau terlalu pendek.");
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pepper), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const message = new TextEncoder().encode("AnimaSipar/account-password/v1\\0" + salt + "\\0" + proof);
+  const message = new TextEncoder().encode("Animadia/account-password/v1\\0" + salt + "\\0" + proof);
   const signature = new Uint8Array(await crypto.subtle.sign("HMAC", key, message));
   return v8EncodeBase64Url(signature);
 }
