@@ -407,6 +407,26 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
       React.createElement("span",{className:"calendar-icon","aria-hidden":"true"},"▦")),
     popover);
 }
+const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',about:'/about'};
+function readAppRoute(){
+  const url=new URL(window.location.href);
+  const legacyProfile=url.searchParams.get('profile');
+  const profileMatch=url.pathname.match(/^\/profile\/@([^/]+)\/?$/i);
+  if(legacyProfile||profileMatch){
+    let username=legacyProfile||profileMatch?.[1]||'';
+    try{username=decodeURIComponent(username);}catch{}
+    return {page:'profile',username:String(username).replace(/^@/,''),query:'',legacyProfile:!!legacyProfile};
+  }
+  const path=url.pathname.replace(/\/+$/,'')||'/';
+  const page=Object.keys(APP_PAGE_PATHS).find(name=>APP_PAGE_PATHS[name]===path)||'home';
+  return {page,query:page==='films'?(url.searchParams.get('q')||''):''};
+}
+function appPageUrl(page,query=''){
+  const path=APP_PAGE_PATHS[page]||'/';
+  if(page!=='films'||!String(query||'').trim())return path;
+  return path+'?q='+encodeURIComponent(String(query).trim());
+}
+
 function App() {
     const getCk = n => (document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')) || [])[1];
     const oldThemeCookieKey = atob('YW5pbWFzaWFfdGhlbWU=');
@@ -417,7 +437,9 @@ function App() {
     const [sysDark, setSysDark] = useState(window.matchMedia('(prefers-color-scheme: dark)').matches);
     const effTheme = theme === 'system' ? (sysDark ? 'dark' : 'light') : theme;
     useEffect(() => { const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = e => setSysDark(e.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
-    const [page, setPage] = useState(() => new URLSearchParams(window.location.search).has('profile') ? 'profile' : 'home'), [query, setQuery] = useState('');
+    const [page, setPage] = useState(() => readAppRoute().page), [query, setQuery] = useState(() => readAppRoute().query);
+    const [filmVisibleCount,setFilmVisibleCount] = useState(48);
+    const filmLoadMoreRef = useRef(null);
     window.__ANIMASIPAR_CURRENT_PAGE = page;
     const [filmCategory, setFilmCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
@@ -612,7 +634,27 @@ function App() {
     const shown = useMemo(() => [...filtered].sort((a, b) => sort === 'Terbaru' ? ((Number(yearOf(b)) || 0) - (Number(yearOf(a)) || 0)) : sort === 'A–Z' ? a.title.localeCompare(b.title, 'id') : sort === 'Populer' ? ((popCount[fkey(b.title)] || 0) - (popCount[fkey(a.title)] || 0)) : ((Number(yearOf(a)) || 9999) - (Number(yearOf(b)) || 9999))), [filtered, sort, popCount]);
     const popular = useMemo(() => srv.pop.map(x => films.find(f => fkey(f.title) === x.film_key)).filter(Boolean).slice(0, 6), [films, srv.pop]);
     const historyFilms = history.map(id => films.find(f => f.id === id)).filter(Boolean);
-    const go = p => { setPage(p); setSelectedFilm(null); setSelectedOrg(null); setSelectedCreator(null); setSelectedFestival(null); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const go = (p,options={}) => {
+      const nextQuery=options.query!==undefined?String(options.query):query;
+      const nextUrl=appPageUrl(p,nextQuery),currentUrl=window.location.pathname+window.location.search;
+      if(currentUrl!==nextUrl){
+        if(options.replace)window.history.replaceState({page:p},'',nextUrl);
+        else window.history.pushState({page:p},'',nextUrl);
+      }
+      setPage(p);if(options.query!==undefined)setQuery(nextQuery);
+      if(p!=='profile')setProfileView(null);
+      setSelectedFilm(null);setSelectedOrg(null);setSelectedCreator(null);setSelectedFestival(null);
+      window.scrollTo({top:0,behavior:'smooth'});
+    };
+    const updateSearchQuery=value=>{
+      const next=String(value??''),nextUrl=appPageUrl('films',next),currentUrl=window.location.pathname+window.location.search;
+      if(currentUrl!==nextUrl){
+        if(page==='films')window.history.replaceState({page:'films'},'',nextUrl);
+        else window.history.pushState({page:'films'},'',nextUrl);
+      }
+      setQuery(next);
+      if(page!=='films'){setPage('films');setProfileView(null);setSelectedFilm(null);setSelectedOrg(null);setSelectedCreator(null);setSelectedFestival(null);}
+    };
     const loadFilmDiscussion = async film => {
       if(PREVIEW_READ_ONLY||!film) return;
       const filmId=String(film.serverFilmId||film.id);
@@ -659,7 +701,7 @@ function App() {
       }catch(error){console.warn('Gagal memuat diskusi film',error);}
     };
     const openFilm = f => { post('/api/v1/track/view', { film_key: fkey(f.title) }); setSelectedFilm(f); loadFilmDiscussion(f); setHistory(old => [f.id, ...old.filter(id => id !== f.id)].slice(0, 18)); setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 })); };
-    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); setQuery(''); setPage('films'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
     const findOrg = name => directory.find(x => norm(name) === norm(x.name)) || directory.find(x => norm(name).includes(norm(x.name)) || norm(x.name).includes(norm(name)));
     const youtube = url => { if (!url || url === '—')
         return ''; const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([A-Za-z0-9_-]{6,})/); return m ? 'https://www.youtube-nocookie.com/embed/' + m[1] + '?autoplay=1&mute=1&rel=0' : ''; };
@@ -837,7 +879,7 @@ function App() {
     };
     const logoutAccount = async () => {
       try { await authRequest('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({}) }); } catch {}
-      setAuthUser(null); setAccounts([]); setActiveAccount(0); setAuthCsrf(''); setModal(''); setProfileView(null); setPage('home');
+      setAuthUser(null); setAccounts([]); setActiveAccount(0); setAuthCsrf(''); setModal(''); setProfileView(null); window.history.replaceState({page:'home'},'','/'); setQuery(''); setPage('home');
     };
     const openAccountAccess = async () => {
       setModal('account-access');setAccessBusy(true);setAccessNotice('');setAccountAccess(null);
@@ -902,18 +944,30 @@ function App() {
       finally{setAccessBusy(false);}
     };
 
-    const openProfile = async username => {
-      const key=String(username||'').replace(/^@/,'').trim(); if(!key) return;
-      setModal(''); setProfileEditMode(false); setProfileNotice(''); setProfileView({ loading: true }); setPage('profile');
-      try { window.history.pushState({ profile: key }, '', '/?profile=%40' + encodeURIComponent(key)); } catch {}
-      try { const response=await fetch(API + '/api/v1/profiles/@' + encodeURIComponent(key), { credentials:'include', headers:{'X-Device-ID':deviceId} }); const data=await response.json(); if(!response.ok) throw new Error(data.error||'Profil tidak ditemukan.'); setProfileView(data); }
-      catch(error) { setProfileView({ error:error.message }); }
+    const openProfile = async (username,pushAddress=true) => {
+      const key=String(username||'').replace(/^@/,'').trim();if(!key)return;
+      setModal('');setProfileEditMode(false);setProfileNotice('');setProfileView({loading:true});setPage('profile');setQuery('');
+      if(pushAddress){
+        const profileUrl='/profile/@'+encodeURIComponent(key);
+        if(window.location.pathname+window.location.search!==profileUrl)window.history.pushState({profile:key},'',profileUrl);
+      }
+      try{
+        const response=await fetch(API+'/api/v1/profiles/@'+encodeURIComponent(key),{credentials:'include',headers:{'X-Device-ID':deviceId}});
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'Profil tidak ditemukan.');setProfileView(data);
+      }catch(error){setProfileView({error:error.message});}
       window.scrollTo({top:0,behavior:'smooth'});
     };
-    useEffect(() => {
-      const key=new URLSearchParams(window.location.search).get('profile');
-      if(key) openProfile(key);
-    }, []);
+    useEffect(()=>{
+      const syncRoute=()=>{
+        const route=readAppRoute();
+        if(route.legacyProfile&&route.username)window.history.replaceState({profile:route.username},'','/profile/@'+encodeURIComponent(route.username));
+        setPage(route.page);setQuery(route.query||'');
+        setSelectedFilm(null);setSelectedOrg(null);setSelectedCreator(null);setSelectedFestival(null);setModal('');
+        if(route.page==='profile'&&route.username)openProfile(route.username,false);else setProfileView(null);
+      };
+      window.addEventListener('popstate',syncRoute);syncRoute();
+      return()=>window.removeEventListener('popstate',syncRoute);
+    },[]);
     useEffect(() => {
       if (!selectedFestival) { setFestivalUpdates([]); return; }
       let active=true;
@@ -1234,9 +1288,8 @@ function App() {
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
-                    React.createElement("input", { value: query, onChange: e => { setQuery(e.target.value); if (page !== 'films')
-                            setPage('films'); }, placeholder: "Cari judul, kreator, studio...", "aria-label": "Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if (e.key === 'Enter' && query.trim().length > 1) post('/api/v1/track/search', { q: query }); } }), showSugg && (suggList.length > 0 || profileSuggestions.length > 0) && React.createElement("div", { className: "suggest" },
-                      ...suggList.map(t => React.createElement("button", { key: t, type: "button", onMouseDown: e => e.preventDefault(), onClick: () => { setQuery(t); setPage('films'); setShowSugg(false); post('/api/v1/track/search', { q: t }); } }, "⌕ " + t)),
+                    React.createElement("input", { value: query, onChange: e => updateSearchQuery(e.target.value), placeholder: "Cari judul, kreator, studio...", "aria-label": "Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if (e.key === 'Enter' && query.trim().length > 1) post('/api/v1/track/search', { q: query }); } }), showSugg && (suggList.length > 0 || profileSuggestions.length > 0) && React.createElement("div", { className: "suggest" },
+                      ...suggList.map(t => React.createElement("button", { key: t, type: "button", onMouseDown: e => e.preventDefault(), onClick: () => { go('films',{query:t}); setShowSugg(false); post('/api/v1/track/search', { q: t }); } }, "⌕ " + t)),
                       profileSuggestions.length > 0 && React.createElement("div", { className: "suggest-profile-group" },
                         React.createElement("div", { className: "suggest-heading" }, "Profil"),
                         profileSuggestions.map(person => React.createElement("button", { key: 'profile-'+person.username, type: "button", className: "suggest-profile-item", onMouseDown: e => e.preventDefault(), onClick: () => { setShowSugg(false); openProfile(person.username); } },
@@ -1520,7 +1573,7 @@ function App() {
             React.createElement("div", { className: "copyright" },
                 React.createElement("span", null, "\u00A9 2026 AnimaSipar \u00B7 Arsip Animasi Indonesia"),
                 React.createElement("span", null, "Data sumber diperbarui 17 Desember 2026."))),
-        selectedFilm && React.createElement("div", { className: "overlay", onClick: () => setSelectedFilm(null) },
+        selectedFilm && React.createElement("div", { className: "overlay" },
             React.createElement("article", { className: "detail", "data-ani-entity": "film:" + String(selectedFilm.id), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", "aria-label": "Tutup", onClick: () => setSelectedFilm(null) }, "\u00D7"),
                 React.createElement("div", { className: "detailhero", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":banner" },
@@ -1617,7 +1670,7 @@ function App() {
                                 React.createElement("small", null, currentAccount?.name || 'Mengomentari sebagai Anonim'),
                                 React.createElement("button", { className: "action" }, "Kirim komentar"))),
                         renderComments(comments[selectedFilm.id], selectedFilm.id))))),
-        selectedOrg && React.createElement("div", { className: "overlay", onClick: () => setSelectedOrg(null) },
+        selectedOrg && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "organization:" + String(selectedOrg.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedOrg(null) }, "\u00D7"),
                 React.createElement("div", { className: "profile-top" },
@@ -1654,7 +1707,7 @@ function App() {
                     React.createElement("small", null, yearOf(f) || '—')))),
                 React.createElement("p", { className: "muted small-note" }, "Logo resmi, tahun berdiri, dan alamat kantor perlu dilengkapi atau diverifikasi oleh pemilik profil."),
                 React.createElement("button", { className: "action", onClick: () => setModal('profile-correction') }, "Koreksi profil"))),
-        selectedCreator && React.createElement("div", { className: "overlay", onClick: () => setSelectedCreator(null) },
+        selectedCreator && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "creator:" + String(selectedCreator.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedCreator(null) }, "\u00D7"),
                 React.createElement("div", { className: "profile-top" },
@@ -1682,7 +1735,7 @@ function App() {
                     f.title,
                     React.createElement("small", null, yearOf(f) || '—')))),
                 React.createElement("p", { className: "muted small-note" }, "Foto profil asli, role terverifikasi, serta status hijau/kuning/biru real-time memerlukan akun dan layanan server. Avatar inisial hanya placeholder."))),
-        selectedFestival && React.createElement("div", { className: "overlay", onClick: () => setSelectedFestival(null) },
+        selectedFestival && React.createElement("div", { className: "overlay" },
             React.createElement("article", { className: "detail festival-detail", "data-ani-entity": "festival:" + String(selectedFestival.event_id || selectedFestival['Nama Festival / Platform']).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedFestival(null) }, "\u00D7"),
                 React.createElement("div", { className: "festival-detail-hero" },
@@ -1731,7 +1784,7 @@ function App() {
                         React.createElement("button", { className: "action secondary-action", onClick: () => setModal('festival-schedule') }, "Usulkan jadwal"),
                         React.createElement("button", { className: "action secondary-action", onClick: () => setModal('festival-update') }, "Kirim pembaruan informasi"))))),
         
-modal === 'account' && React.createElement("div", { className: "overlay", onClick: () => { setShowAuthPassword(false); setModal(''); setAccountAddMode(false); } },
+modal === 'account' && React.createElement("div", { className: "overlay" },
             React.createElement("form", { className: "profile-modal auth-modal", onClick: e => e.stopPropagation(), onSubmit: submitAuthForm },
                 React.createElement("button", { type: "button", className: "close", onClick: () => { setShowAuthPassword(false); setModal(''); setAccountAddMode(false); } }, "\u00D7"),
                 React.createElement("div", { className: "auth-mark" }, authMode === 'signup' ? "Buat akun" : accountAddMode ? "Tambahkan akun" : "Login"),
@@ -1772,7 +1825,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     authMessage.text,
                     authMessage.type === "verified" && React.createElement("button", { type: "button", onClick: () => { setAuthMode('login'); setAuthMessage(null); } }, "Login")),
                 React.createElement("p", { className: "muted small-note" }, "Akun disimpan di server. Data password disimpan sebagai hash Argon2id dan tidak dapat dibaca oleh admin."))),
-        modal === 'account-menu' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+        modal === 'account-menu' && authUser && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal account-menu-modal", onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setModal('') }, "\u00D7"),
                 React.createElement("div", { className: "account-menu-head" },
@@ -1794,7 +1847,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                     authUser.account_id === account.account_id && React.createElement("span", { className: "account-active" }, "Aktif"))),
                 React.createElement("button", { className: "linkbtn account-add", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "+ Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun"))),
-        modal === 'organization-application' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+        modal === 'organization-application' && authUser && React.createElement("div", { className: "overlay" },
             React.createElement("form", { className: "profile-modal", onClick: e => e.stopPropagation(), onSubmit: submitOrganizationApplication },
                 React.createElement("button", { type: "button", className: "close", onClick: () => setModal('account-settings') }, "×"),
                 React.createElement("h2", null, "Ajukan profil organisasi"),
@@ -1816,7 +1869,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                 React.createElement("button", { className: "action", type: "submit", disabled: accessBusy }, accessBusy ? "Mengirim…" : "Kirim pengajuan")
             )
         ),
-        modal === 'account-access' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+        modal === 'account-access' && authUser && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal account-settings-modal", onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setModal('account-settings') }, "×"),
                 React.createElement("h2", null, "Organisasi & izin arsip"),
@@ -1842,7 +1895,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                 (accountAccess?.permission_requests||[]).length ? accountAccess.permission_requests.map(item=>React.createElement("p",{className:"muted",key:item.request_id},item.entity_type+" · "+item.entity_id+" · "+item.permission_level+" · "+item.request_status)) : React.createElement("p",{className:"muted"},"Belum ada permintaan izin edit.")
             )
         ),
-        modal === 'account-settings' && authUser && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+        modal === 'account-settings' && authUser && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal account-settings-modal", onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setModal('') }, "\u00D7"),
                 React.createElement("h2", null, "Setting Akun"),
@@ -1856,7 +1909,7 @@ modal === 'account' && React.createElement("div", { className: "overlay", onClic
                 ["studio","community"].includes(authUser.account_type) && authUser.verification_status === 'verified' && React.createElement("button", { className: "action secondary-action", onClick: () => setModal('organization-application') }, "Ajukan profil organisasi"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
                 React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
-['event', 'document', 'feedback', 'cinema', 'profile-correction', 'festival-info', 'festival-schedule', 'festival-update', 'film-submit'].includes(modal) && React.createElement("div", { className: "overlay", onClick: () => setModal('') },
+['event', 'document', 'feedback', 'cinema', 'profile-correction', 'festival-info', 'festival-schedule', 'festival-update', 'film-submit'].includes(modal) && React.createElement("div", { className: "overlay" },
             React.createElement("form", { className: "profile-modal", onClick: e => e.stopPropagation(), onSubmit: submitForm },
                 React.createElement("button", { type: "button", className: "close", onClick: () => setModal('') }, "\u00D7"),
                 React.createElement("h2", null, modal === 'event' || modal === 'festival-info' ? 'Tambahkan informasi festival' : modal === 'festival-schedule' || modal === 'cinema' ? 'Usulkan jadwal festival / acara' : modal === 'festival-update' ? 'Kirim pembaruan informasi festival' : modal === 'profile-correction' ? 'Koreksi profil' : modal === 'film-submit' ? 'Usulkan judul film' : modal === 'document' ? 'Tambah dokumentasi film' : 'Laporkan data / kirim koreksi'),
