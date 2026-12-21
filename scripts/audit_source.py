@@ -242,7 +242,7 @@ with sqlite3.connect(":memory:") as db:
         CREATE TABLE search_query_events (
             search_id TEXT PRIMARY KEY, query_text TEXT NOT NULL,
             normalized_query TEXT NOT NULL, visitor_hash TEXT,
-            searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            searched_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         );
         CREATE TABLE comment_reactions (
             reaction_id TEXT PRIMARY KEY, comment_id TEXT NOT NULL,
@@ -305,7 +305,7 @@ with sqlite3.connect(":memory:") as db:
         if legacy_search != ("legacy-search-1", 0, 0):
             raise SystemExit("FAIL: migration 0011 did not preserve the legacy search row with safe defaults")
     except sqlite3.Error as error:
-        raise SystemExit(f"FAIL: migration sequence 0006-0010 fails against inspected live D1 layout after preflight: {error}")
+        raise SystemExit(f"FAIL: migration sequence 0006-0011 fails against inspected live D1 layout after preflight: {error}")
     index_names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='index'")}
     if "idx_film_view_events_dedupe" not in index_names:
         raise SystemExit("FAIL: v6 did not create the view deduplication index after preflight")
