@@ -281,48 +281,106 @@ async function saveMetadata(db, kind, id, body) {
   }
 }
 
+const MEDIA_FILE_TYPES = {
+  "image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/gif":"gif",
+  "video/mp4":"mp4","video/webm":"webm","video/quicktime":"mov",
+  "application/pdf":"pdf","text/plain":"txt","text/csv":"csv","application/zip":"zip",
+  "application/msword":"doc","application/vnd.openxmlformats-officedocument.wordprocessingml.document":"docx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation":"pptx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"xlsx"
+};
+function mediaUploadLimit(mime){
+  if(mime.startsWith("image/")) return 10*1024*1024;
+  if(mime.startsWith("video/")) return 90*1024*1024;
+  return 20*1024*1024;
+}
 async function uploadMedia(request, env, db, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
   const bucket = env.MEDIA;
-  if (!bucket) return json({ error: "Upload file belum aktif. Tambahkan bucket R2 binding bernama MEDIA pada Worker AnimaSipar API. Untuk sementara, gunakan kolom URL gambar HTTPS." }, 501, origin);
-  const form = await request.formData();
-  const file = form.get("file");
-  if (!file || typeof file.arrayBuffer !== "function") return json({ error: "File gambar tidak ditemukan." }, 400, origin);
-  if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type || "")) return json({ error: "Format gambar harus PNG, JPG, WEBP, atau GIF." }, 400, origin);
-  if (file.size > 10 * 1024 * 1024) return json({ error: "Ukuran maksimal gambar 10 MB." }, 400, origin);
-
-  const entityType = String(form.get("entity_type") || "");
-  const entityId = String(form.get("entity_id") || "");
-  const role = String(form.get("asset_role") || "");
-  const entityToKind = { film: "films", organization: "organizations", event: "events" };
-  const kind = entityToKind[entityType];
-  if ((entityType || entityId || role) && (!kind || !safeId(entityId) || !["poster","logo"].includes(role))) {
-    return json({ error: "Referensi media tidak valid." }, 400, origin);
+  if (!bucket) return json({ error: "Upload file belum aktif. Buat bucket R2 dan tambahkan binding bernama MEDIA pada Worker animasipar-api." }, 501, origin);
+  let form;
+  try { form=await request.formData(); } catch { return json({error:"Form upload tidak valid."},400,origin); }
+  const file=form.get("file");
+  if(!file||typeof file.stream!=="function") return json({error:"Pilih file terlebih dahulu."},400,origin);
+  const mime=String(file.type||"").toLowerCase(),ext=MEDIA_FILE_TYPES[mime];
+  if(!ext) return json({error:"Format file belum didukung. Gunakan PNG, JPG, WEBP, GIF, MP4, WEBM, MOV, PDF, TXT, CSV, DOC, DOCX, PPTX, XLSX, atau ZIP."},415,origin);
+  const limit=mediaUploadLimit(mime);
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>limit) return json({error:"Ukuran file melewati batas untuk jenis ini ("+Math.round(limit/1024/1024)+" MB)."},413,origin);
+  const entityType=String(form.get("entity_type")||"");
+  const entityId=String(form.get("entity_id")||"");
+  const role=String(form.get("asset_role")||"");
+  const entityToKind={film:"films",organization:"organizations",event:"events"};
+  const kind=entityToKind[entityType];
+  if(entityType||entityId||role){
+    if(!kind||!safeId(entityId)||!["poster","logo"].includes(role)) return json({error:"Referensi media tidak valid."},400,origin);
+    if(TABLES[kind].assetRole!==role) return json({error:"Peran gambar tidak cocok dengan jenis data."},400,origin);
+    if(!mime.startsWith("image/")) return json({error:"Poster dan logo harus berupa file gambar."},415,origin);
+    const found=await db.prepare(`SELECT ${TABLES[kind].id} FROM ${TABLES[kind].table} WHERE ${TABLES[kind].id}=?`).bind(entityId).first();
+    if(!found) return json({error:"Simpan data utama terlebih dahulu sebelum mengunggah gambar."},404,origin);
   }
-  if (kind && TABLES[kind].assetRole !== role) return json({ error: "Peran gambar tidak cocok dengan jenis data." }, 400, origin);
-  if (kind) {
-    const found = await db.prepare(`SELECT ${TABLES[kind].id} FROM ${TABLES[kind].table} WHERE ${TABLES[kind].id}=?`).bind(entityId).first();
-    if (!found) return json({ error: "Simpan data utama terlebih dahulu sebelum mengunggah gambar." }, 404, origin);
+  const objectKey="animasipar-media/"+(kind?entityType+"/":"uploads/")+crypto.randomUUID()+"."+ext;
+  try{
+    await bucket.put(objectKey,file.stream(),{
+      httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
+      customMetadata:{originalName:String(file.name||"file").replace(/[\\/\\\\\u0000-\u001f]/g,"_").slice(0,180),uploadedAt:new Date().toISOString()}
+    });
+  }catch(error){
+    console.error("R2 media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
+    return json({error:"Penyimpanan file gagal. Coba lagi."},502,origin);
   }
-
-  const ext = ({ "image/png":"png", "image/jpeg":"jpg", "image/webp":"webp", "image/gif":"gif" })[file.type];
-  const objectKey = "animasipar-media/" + crypto.randomUUID() + "." + ext;
-  await bucket.put(objectKey, await file.arrayBuffer(), { httpMetadata: { contentType: file.type, cacheControl: "public, max-age=31536000, immutable" } });
-  const publicUrl = API_ORIGIN + "/media/" + objectKey;
-  let assetId = null;
-  if (kind) {
-    const prior = await db.prepare(`SELECT ${TABLES[kind].assetColumn} AS asset_id FROM ${TABLES[kind].table} WHERE ${TABLES[kind].id}=?`).bind(entityId).first();
-    if (prior?.asset_id) {
-      await db.prepare("UPDATE media_assets SET archived_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(prior.asset_id).run();
-    }
-    assetId = "asset_" + crypto.randomUUID().replace(/-/g, "");
+  const publicUrl=API_ORIGIN+"/media/"+objectKey;
+  let assetId=null;
+  if(kind){
+    const prior=await db.prepare(`SELECT ${TABLES[kind].assetColumn} AS asset_id FROM ${TABLES[kind].table} WHERE ${TABLES[kind].id}=?`).bind(entityId).first();
+    if(prior?.asset_id) await db.prepare("UPDATE media_assets SET archived_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(prior.asset_id).run();
+    assetId="asset_"+crypto.randomUUID().replace(/-/g,"");
     await db.prepare(`INSERT INTO media_assets
       (asset_id,entity_type,entity_id,asset_role,storage_key,public_url,mime_type,file_size_bytes,alt_text,source_url,license_status,approval_status,created_at,updated_at)
       VALUES (?,?,?,?,?,?,?,?,?,NULL,'unknown','pending',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`)
-      .bind(assetId, entityType, entityId, role, objectKey, publicUrl, file.type, file.size, String(form.get("alt_text") || "").slice(0,500)).run();
-    await db.prepare(`UPDATE ${TABLES[kind].table} SET ${TABLES[kind].assetColumn}=?,updated_at=CURRENT_TIMESTAMP WHERE ${TABLES[kind].id}=?`).bind(assetId, entityId).run();
+      .bind(assetId,entityType,entityId,role,objectKey,publicUrl,mime,file.size,String(form.get("alt_text")||"").slice(0,500)).run();
+    await db.prepare(`UPDATE ${TABLES[kind].table} SET ${TABLES[kind].assetColumn}=?,updated_at=CURRENT_TIMESTAMP WHERE ${TABLES[kind].id}=?`).bind(assetId,entityId).run();
   }
-  return json({ ok: true, asset_id: assetId, key: objectKey, url: publicUrl }, 201, origin);
+  return json({ok:true,asset_id:assetId,key:objectKey,url:publicUrl,mime_type:mime,file_size_bytes:file.size},201,origin);
+}
+
+async function uploadProfileMedia(request,env,db,origin){
+  try{await ensureV8(db);}catch{return json({error:"Layanan akun belum siap."},503,origin);}
+  const auth=await v8Session(request,db,true);
+  if(!auth) return json({error:"Login diperlukan atau sesi keamanan kedaluwarsa."},401,origin);
+  const bucket=env.MEDIA;
+  if(!bucket) return json({error:"Upload foto belum aktif. Bucket R2 dengan binding MEDIA belum tersedia."},501,origin);
+  let form;
+  try{form=await request.formData();}catch{return json({error:"Form upload tidak valid."},400,origin);}
+  const file=form.get("file"),role=String(form.get("asset_role")||"");
+  if(!file||typeof file.stream!=="function") return json({error:"Pilih file terlebih dahulu."},400,origin);
+  if(!["avatar","cover","post"].includes(role)) return json({error:"Tujuan upload profil tidak valid."},400,origin);
+  const mime=String(file.type||"").toLowerCase(),ext=MEDIA_FILE_TYPES[mime];
+  if(!ext) return json({error:"Format file belum didukung."},415,origin);
+  const limit=mediaUploadLimit(mime);
+  if(!Number.isFinite(file.size)||file.size<=0||file.size>limit) return json({error:"Ukuran file melewati batas "+Math.round(limit/1024/1024)+" MB."},413,origin);
+  if(role!=="post"&&!mime.startsWith("image/")) return json({error:"Foto profil dan cover harus berupa gambar."},415,origin);
+  if(role!=="post"&&file.size<8192) return json({error:"Foto profil dan cover harus berukuran minimal 8 KB."},400,origin);
+  const accountId=auth.session.account_id;
+  const objectKey="animasipar-media/profiles/"+accountId+"/"+role+"/"+crypto.randomUUID()+"."+ext;
+  try{
+    await bucket.put(objectKey,file.stream(),{
+      httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
+      customMetadata:{accountId,assetRole:role,uploadedAt:new Date().toISOString()}
+    });
+  }catch(error){
+    console.error("Profile media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
+    return json({error:"Penyimpanan file gagal. Coba lagi."},502,origin);
+  }
+  const publicUrl=API_ORIGIN+"/media/"+objectKey;
+  if(role==="avatar"||role==="cover"){
+    const mediaId="profilemedia_"+crypto.randomUUID().replace(/-/g,"");
+    await db.prepare("INSERT INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,storage_key,rights_status,archive_status,created_at,updated_at) VALUES(?,?,?,?,?,?,'unverified','pending',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+      .bind(mediaId,accountId,role,publicUrl,publicUrl,objectKey).run();
+    const column=role==="avatar"?"avatar_url":"cover_url";
+    await db.prepare("UPDATE v8_profiles SET "+column+"=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,accountId).run();
+    if(role==="avatar") await db.prepare("UPDATE v8_accounts SET avatar_url=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(publicUrl,accountId).run();
+  }
+  return json({ok:true,url:publicUrl,asset_role:role,mime_type:mime,file_size_bytes:file.size},201,origin);
 }
 
 async function handleAdmin(request, env, db, url, origin) {
@@ -362,7 +420,7 @@ async function handleAdmin(request, env, db, url, origin) {
         (SELECT m.media_type FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_type,
         (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
         (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
-        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 500`).all();
+        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -418,7 +476,7 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
     if(request.method==="GET"&&!id){
-      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 500`).all();
+      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -479,7 +537,7 @@ async function handleAdmin(request, env, db, url, origin) {
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
         FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
-        ORDER BY f.title,r.provider LIMIT 500`).all();
+        ORDER BY f.title,r.provider LIMIT 3000`).all();
       return json({ok:true,results:rows.results||[]},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
@@ -1064,8 +1122,13 @@ async function saveV7Film(db, filmId, body) {
   }
   if (body.video_url === "__CLEAR__") await clear("video").run();
   else if (has("video_url")) {
-    const v = parseVideo(body.video_url);
-    if (!v) throw new Error("Link video harus YouTube atau Vimeo (HTTPS).");
+    const parsed = parseVideo(body.video_url);
+    const direct = !parsed && validHttps(body.video_url) &&
+      String(body.video_url).startsWith(API_ORIGIN + "/media/animasipar-media/") &&
+      /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(String(body.video_url))
+      ? { provider:"other", embed:String(body.video_url) } : null;
+    const v = parsed || direct;
+    if (!v) throw new Error("Video harus menggunakan YouTube/Vimeo HTTPS atau file video yang diunggah ke arsip media.");
     await db.batch([clear("video"), db.prepare("INSERT INTO v7_film_media(film_key,kind,url,embed_url,provider) VALUES(?,'video',?,?,?)").bind(key, body.video_url, v.embed, v.provider)]);
   }
   for (const [prov, scale] of [["imdb", 10], ["letterboxd", 5]]) {
@@ -1419,12 +1482,25 @@ async function v8ArchivePlaceholder(db,username) {
 }
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
-  const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p.startsWith("/api/v1/profiles/")||
+  const isV8=p.startsWith("/api/v1/auth/")||p==="/api/v1/profile"||p==="/api/v1/profile-search"||p.startsWith("/api/v1/profiles/")||
     p.startsWith("/api/v1/profile/posts")||p==="/api/v1/comments"||p==="/api/v1/comment-reactions"||p==="/api/v1/contributions"||
     p==="/api/v1/account/access"||p==="/api/v1/organization-memberships"||p.startsWith("/api/v1/organization-memberships/")||p==="/api/v1/permission-requests";
   if(!isV8) return null;
   try { await ensureV8(db); } catch(error) { return json({error:"Layanan akun belum siap. Migrasi database belum diterapkan.",code:"account_schema_not_ready"},503,origin); }
   const body=["POST","PATCH","PUT"].includes(method)?((await request.json().catch(()=>null))||{}):{};
+  if(p==="/api/v1/profile-search"&&method==="GET"){
+    const q=String(url.searchParams.get("q")||"").trim().replace(/^@/,"").toLowerCase().slice(0,80);
+    if(q.length<2) return json({ok:true,results:[]},200,origin);
+    const like="%"+q.replace(/[%_]/g,"")+"%";
+    const rows=await db.prepare(`SELECT a.username,a.display_name,a.account_type,a.verification_status,
+      COALESCE(p.avatar_url,a.avatar_url) AS avatar_url
+      FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id
+      WHERE a.account_status='active'
+      AND (lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ?)
+      ORDER BY CASE WHEN lower(a.username)=? THEN 0 WHEN lower(a.username) LIKE ? THEN 1 ELSE 2 END,
+      lower(a.display_name),lower(a.username) LIMIT 8`).bind(like,like,like,q,q+"%").all();
+    return json({ok:true,results:rows.results||[]},200,origin);
+  }
   if(p==="/api/v1/auth/name-check"&&method==="POST"){
     const fullName=v8CleanText(body.full_name,120);
     if(fullName.length<2) return json({error:"Nama lengkap belum valid."},400,origin);
@@ -2094,6 +2170,7 @@ export default {
         const h=new Headers(); object.writeHttpMetadata(h); h.set("etag",object.httpEtag); h.set("Cache-Control","public, max-age=31536000, immutable");
         return new Response(object.body,{headers:h});
       }
+      if(url.pathname==="/api/v1/profile/media"&&request.method==="POST") return uploadProfileMedia(request,env,db,origin);
       const v7 = await handleV7(request,env,db,url,origin); if (v7) return v7;
       const v8 = await handleV8(request,env,db,url,origin); if (v8) return v8;
       if (url.pathname.startsWith("/api/v1/admin/")) return handleAdmin(request,env,db,url,origin);
