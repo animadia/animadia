@@ -276,28 +276,48 @@ async function ensureArchiveFilmMetadata(db) {
     creator_social_handle TEXT,
     poster_reference_notes TEXT,
     trailer_reference_notes TEXT,
+    creator_profile_username TEXT,
+    studio_organization_id TEXT,
+    studio_profile_slug TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  const columns=new Set(((await db.prepare("PRAGMA table_info(film_archive_metadata)").all()).results||[]).map(row=>row.name));
+  for(const [name,type] of [["creator_profile_username","TEXT"],["studio_organization_id","TEXT"],["studio_profile_slug","TEXT"]]){
+    if(!columns.has(name)) await db.prepare("ALTER TABLE film_archive_metadata ADD COLUMN "+name+" "+type).run();
+  }
 }
 
 async function saveArchiveFilmMetadata(db, filmId, body) {
-  const keys=["studio_social_handle","creator_social_handle","poster_reference_notes","trailer_reference_notes"];
+  const keys=["studio_social_handle","creator_social_handle","poster_reference_notes","trailer_reference_notes","creator_profile_username","studio_organization_id","studio_profile_slug"];
   if(!keys.some(k=>Object.prototype.hasOwnProperty.call(body,k))) return;
   await ensureArchiveFilmMetadata(db);
-  const current=await db.prepare("SELECT studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes FROM film_archive_metadata WHERE film_id=?").bind(filmId).first()||{};
+  const current=await db.prepare("SELECT "+keys.join(",")+" FROM film_archive_metadata WHERE film_id=?").bind(filmId).first()||{};
   const values=keys.map(k=>{
     if(!Object.prototype.hasOwnProperty.call(body,k)) return current[k]??null;
     const value=body[k]==="__CLEAR__"?null:String(body[k]??"").trim();
     return value||null;
   });
+  const creatorIndex=keys.indexOf("creator_profile_username"),studioIndex=keys.indexOf("studio_organization_id");
+  const creatorUsername=values[creatorIndex],organizationId=values[studioIndex];
+  if(creatorUsername){
+    const profile=await db.prepare("SELECT username FROM v8_accounts WHERE lower(username)=lower(?) AND account_type='creator' AND account_status='active' LIMIT 1").bind(creatorUsername).first();
+    if(!profile) throw new Error("Profil Kreator yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
+  }
+  if(organizationId){
+    const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND organization_group='studio' AND archived_at IS NULL LIMIT 1").bind(organizationId).first();
+    if(!organization) throw new Error("Profil studio yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
+  }
   await db.prepare(`INSERT INTO film_archive_metadata
-    (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,updated_at)
-    VALUES (?,?,?,?,?,CURRENT_TIMESTAMP)
+    (film_id,studio_social_handle,creator_social_handle,poster_reference_notes,trailer_reference_notes,creator_profile_username,studio_organization_id,studio_profile_slug,updated_at)
+    VALUES (?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
     ON CONFLICT(film_id) DO UPDATE SET
       studio_social_handle=excluded.studio_social_handle,
       creator_social_handle=excluded.creator_social_handle,
       poster_reference_notes=excluded.poster_reference_notes,
       trailer_reference_notes=excluded.trailer_reference_notes,
+      creator_profile_username=excluded.creator_profile_username,
+      studio_organization_id=excluded.studio_organization_id,
+      studio_profile_slug=excluded.studio_profile_slug,
       updated_at=CURRENT_TIMESTAMP`).bind(filmId,...values).run();
 }
 
@@ -323,13 +343,15 @@ async function listAdminRows(db, kind) {
   const cfg = TABLES[kind];
   if (kind === "films") {
     await ensureArchiveFilmMetadata(db);
-    return db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
+    const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
+      am.creator_profile_username,am.studio_organization_id,am.studio_profile_slug,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
       FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
       ORDER BY f.updated_at DESC LIMIT 3000`).all();
+    return {...result,results:await attachV7FilmBanners(db,result.results||[])};
   }
   if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
@@ -1136,10 +1158,11 @@ async function listPublicFilms(db, url) {
     (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
     (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
     (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
-    (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title
+    (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title,
+    am.creator_profile_username,am.studio_organization_id,am.studio_profile_slug
     FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
     WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
-  return { ok:true,total:count?.total||0,limit,offset,results:result.results };
+  return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,result.results||[]) };
 }
 
 
@@ -1164,6 +1187,16 @@ async function ensureV7(db) {
   v7Ready = true;
 }
 
+async function attachV7FilmBanners(db, rows) {
+  if(!Array.isArray(rows)||!rows.length) return rows||[];
+  await ensureV7(db);
+  const keyed=[...new Set(rows.map(row=>titleKey(row.title)).filter(Boolean))];
+  if(!keyed.length) return rows;
+  const placeholders=keyed.map(()=>"?").join(",");
+  const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner' AND film_key IN ("+placeholders+")").bind(...keyed).all();
+  const byKey=new Map((result.results||[]).map(item=>[item.film_key,item.url]));
+  return rows.map(row=>({...row,banner_url:byKey.get(titleKey(row.title))||null}));
+}
 async function visitorHash(env, vid) {
   const v = String(vid || "");
   if (v.length < 8 || v.length > 80) return null;
@@ -1594,12 +1627,13 @@ async function v8OrganizationProfilePayload(db,username,accountId=null) {
   const profile=await db.prepare("SELECT pp.public_profile_id,pp.display_name,pp.profile_type,pp.slug,pp.bio_public,pp.verification_status,o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.verification_status AS organization_verification_status,(SELECT m.public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS avatar_url FROM public_profiles pp JOIN organizations o ON o.organization_id=pp.linked_organization_id WHERE lower(pp.slug)=? AND pp.profile_visibility='public' AND o.archived_at IS NULL LIMIT 1")
     .bind(key).first();
   if(!profile) return null;
-  const [links,posts,manager]=await Promise.all([
+  const [links,posts,manager,relatedFilms]=await Promise.all([
     db.prepare("SELECT provider,url,display_order FROM v8_organization_profile_links WHERE organization_id=? ORDER BY display_order,provider").bind(profile.organization_id).all(),
     db.prepare("SELECT post_id,body,media_json,created_at FROM v8_organization_profile_posts WHERE organization_id=? AND visibility='public' ORDER BY created_at DESC LIMIT 50").bind(profile.organization_id).all(),
     accountId
       ? db.prepare("SELECT 1 AS allowed FROM v8_organization_memberships WHERE organization_id=? AND user_id=? AND membership_status='active' AND member_role IN ('owner','admin','editor') LIMIT 1").bind(profile.organization_id,accountId).first()
-      : Promise.resolve(null)
+      : Promise.resolve(null),
+    db.prepare("SELECT film_id,title,release_year,production_category FROM films WHERE archived_at IS NULL AND publication_status='published' AND lower(trim(legacy_studio_text))=lower(trim(?)) ORDER BY COALESCE(release_year,9999),title LIMIT 100").bind(profile.organization_name).all()
   ]);
   const accountPermission=accountId&&!manager
     ? await db.prepare("SELECT 1 AS allowed FROM v8_content_edit_permissions WHERE user_id=? AND entity_type='organization' AND entity_id=? AND is_active=1 AND permission_level IN ('edit','manage') AND (expires_at IS NULL OR expires_at>CURRENT_TIMESTAMP) LIMIT 1").bind(accountId,profile.organization_id).first()
@@ -1622,7 +1656,8 @@ async function v8OrganizationProfilePayload(db,username,accountId=null) {
     posts:(posts.results||[]).map(p=>{
       let media=[];try{media=JSON.parse(p.media_json||"[]");}catch{}
       return {...p,media,media_json:undefined};
-    })
+    }),
+    related_films:relatedFilms.results||[]
   };
 }
 async function v8ArchivePlaceholder(db,username) {
@@ -1657,6 +1692,17 @@ async function v8ArchivePlaceholder(db,username) {
       return {profile:{username:key,full_name:String(row.entity_name),display_name:String(row.entity_name),account_type:type,category_label:categoryLabel||"",organization_type:row.org_type||"",verification_status:"unclaimed",biography:"",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true},links:[],posts:[]};
     }catch{}
   }
+  try{
+    const rows=await db.prepare("SELECT DISTINCT legacy_studio_text AS entity_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' ORDER BY legacy_studio_text LIMIT 5000").all();
+    const studio=(rows.results||[]).find(row=>v8Slug(row.entity_name)===key);
+    if(studio){
+      const related=await db.prepare("SELECT film_id,title,release_year,production_category FROM films WHERE archived_at IS NULL AND publication_status='published' AND lower(trim(legacy_studio_text))=lower(trim(?)) ORDER BY COALESCE(release_year,9999),title LIMIT 100").bind(studio.entity_name).all();
+      return {
+        profile:{username:key,full_name:String(studio.entity_name),display_name:String(studio.entity_name),account_type:"studio",category_label:"Studio / Rumah Produksi",organization_type:"Studio",verification_status:"unclaimed",biography:"Studio ini tercatat melalui kredit produksi pada film-film dalam arsip Animadia.",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true,is_archive_studio:true},
+        links:[],posts:[],related_films:related.results||[]
+      };
+    }
+  }catch{}
   return null;
 }
 async function handleV8(request,env,db,url,origin) {
@@ -1672,13 +1718,18 @@ async function handleV8(request,env,db,url,origin) {
     const q=String(url.searchParams.get("q")||"").trim().replace(/^@/,"").toLowerCase().slice(0,80);
     if(q.length<2) return json({ok:true,results:[]},200,origin);
     const like="%"+q.replace(/[%_]/g,"")+"%";
+    const accountType=String(url.searchParams.get("account_type")||"").trim();
+    const typeClause=["creator","studio","community","consumer"].includes(accountType)?" AND a.account_type=?":"";
+    const binds=[like,like,like];
+    if(typeClause) binds.push(accountType);
+    binds.push(q,q+"%");
     const rows=await db.prepare(`SELECT a.username,a.display_name,a.account_type,a.verification_status,
       COALESCE(p.avatar_url,a.avatar_url) AS avatar_url
       FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id
       WHERE a.account_status='active'
-      AND (lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ?)
+      AND (lower(a.username) LIKE ? OR lower(a.display_name) LIKE ? OR lower(a.full_name) LIKE ?)${typeClause}
       ORDER BY CASE WHEN lower(a.username)=? THEN 0 WHEN lower(a.username) LIKE ? THEN 1 ELSE 2 END,
-      lower(a.display_name),lower(a.username) LIMIT 8`).bind(like,like,like,q,q+"%").all();
+      lower(a.display_name),lower(a.username) LIMIT 12`).bind(...binds).all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
   if(p==="/api/v1/auth/name-check"&&method==="POST"){
@@ -2406,13 +2457,15 @@ export default {
       const filmMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)$/);
       if(filmMatch){
         await ensureArchiveFilmMetadata(db);
-        const film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
+        let film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
+          am.creator_profile_username,am.studio_organization_id,am.studio_profile_slug,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
           (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
           (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
           (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title
           FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
           WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
+        if(film) film=(await attachV7FilmBanners(db,[film]))[0];
         return film?json({ok:true,film},200,origin):json({error:"Film not found"},404,origin);
       }
       if(url.pathname==="/api/v1/organizations"){
