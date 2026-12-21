@@ -35,7 +35,7 @@
     <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
-    <section class="review-card"><h3>Media film / logo</h3><div id="reviewMedia" class="review-list">Memuat…</div></section>
+    <section class="review-card"><h3>Media film / logo</h3><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip Animadia. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa Animadia memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
     <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
@@ -332,17 +332,23 @@ function reviewCard(title,detail,meta,buttons){
 }
 function reviewMediaCard(item){
  const direct=validImageUrl(item.public_url),source=validHttps(item.reference_source_url)?item.reference_source_url:(validHttps(item.source_url)?item.source_url:'');
- const preview=direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer"><img class="review-media-thumb" data-review-media-preview="${escapeHtml(item.asset_id)}" loading="lazy" src="${escapeHtml(item.public_url)}" alt="${escapeHtml(item.alt_text||'Pratinjau media')}"></a>`:'<div class="review-media-thumb" style="display:grid;place-items:center;font-size:10px;color:var(--muted)">Tidak ada file gambar langsung</div>';
- const meta=[item.mime_type||'jenis belum diketahui',Number(item.file_size_bytes||0)?(Number(item.file_size_bytes)/1024).toFixed(1)+' KB':'ukuran tidak diketahui','Hak: '+(item.license_status||'unverified'),'Persetujuan: '+(item.approval_status||'pending'),item.created_at||''].filter(Boolean).join(' · ');
- const links=(direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer">Buka gambar ↗</a>`:'')+(source?`<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Buka sumber ↗</a>`:'');
- const rights=['unverified','permission_granted','licensed','public_domain','rejected'];
- const names={unverified:'Hak belum diverifikasi',permission_granted:'Izin diberikan',licensed:'Berlisensi',public_domain:'Domain publik',rejected:'Ditolak'};
- const options=rights.map(value=>`<option value="${value}" ${item.license_status===value?'selected':''}>${names[value]}</option>`).join('');
+ const preview=direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer"><img class="review-media-thumb" data-review-media-preview="${escapeHtml(item.asset_id)}" loading="lazy" src="${escapeHtml(item.public_url)}" alt="${escapeHtml(item.alt_text||'Pratinjau media')}"></a>`:'<div class="review-media-thumb" style="display:grid;place-items:center;font-size:10px;color:var(--muted)">Tidak ada gambar langsung</div>';
+ const statusNames={pending:'Menunggu review',approved:'Ditampilkan di arsip',rejected:'Disembunyikan'};
+ const meta=[item.mime_type||'jenis belum diketahui',Number(item.file_size_bytes||0)?(Number(item.file_size_bytes)/1024).toFixed(1)+' KB':'ukuran tidak diketahui','Status: '+(statusNames[item.approval_status]||item.approval_status||'Menunggu review'),item.created_at||''].filter(Boolean).join(' · ');
+ const links=(direct?`<a href="${escapeHtml(item.public_url)}" target="_blank" rel="noopener noreferrer">Buka gambar ↗</a>`:'')+(source?`<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">Buka sumber asli ↗</a>`:'');
  const entityType={film:'Film',organization:'Studio / organisasi',event:'Festival / acara'}[item.entity_type]||item.entity_type;
  const entityName=item.entity_name||item.entity_id;
- const approve=direct?reviewButton('Simpan hak & setujui','data-review-media="'+escapeHtml(item.asset_id)+'" data-review-media-approve="'+escapeHtml(item.asset_id)+'" data-approval="approved" disabled'):'<button type="button" class="btn" disabled>Pratinjau gambar wajib</button>';
- const note=direct?'Pratinjau gambar harus berhasil dimuat sebelum persetujuan. Periksa sumber dan hak penggunaannya.':'URL ini bukan alamat gambar langsung. Perbaiki poster/logo pada entri terkait sebelum menyetujui.';
- return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tidak ada tautan sumber yang dapat dibuka.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions"><select data-license="${escapeHtml(item.asset_id)}">${options}</select>${approve}${reviewButton('Tolak media','data-review-media="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true)}</div></article>`;
+ let actions='';
+ if(item.approval_status==='approved'){
+  actions=reviewButton('Sembunyikan dari arsip','data-review-media-action="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true);
+ }else if(item.approval_status==='rejected'){
+  actions=direct?reviewButton('Tampilkan di arsip','data-review-media-action="'+escapeHtml(item.asset_id)+'" data-review-media-approve="'+escapeHtml(item.asset_id)+'" data-approval="approved" disabled'):'<button type="button" class="btn" disabled>URL gambar perlu diperbaiki</button>';
+ }else{
+  actions=(direct?reviewButton('Tampilkan di arsip','data-review-media-action="'+escapeHtml(item.asset_id)+'" data-review-media-approve="'+escapeHtml(item.asset_id)+'" data-approval="approved" disabled'):'<button type="button" class="btn" disabled>URL gambar perlu diperbaiki</button>')+
+   reviewButton('Sembunyikan','data-review-media-action="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true);
+ }
+ const note=direct?'Pratinjau gambar langsung tersedia. Pastikan gambar cocok dengan entri dan sumbernya dapat ditelusuri.':'URL ini bukan gambar langsung yang dapat dipratinjau. Perbaiki URL poster/logo pada entri terkait.';
+ return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tautan sumber belum tersedia.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions">${actions}</div></article>`;
 }
 function reviewButton(label,attrs,secondary=false){
  return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
@@ -395,7 +401,7 @@ async function loadReview(){
   request('/api/v1/admin/accounts?status=unverified'),
   request('/api/v1/admin/contributions?status=pending'),
   request('/api/v1/admin/comments'),
-  request('/api/v1/admin/media'),
+  request('/api/v1/admin/media?status='+encodeURIComponent($('reviewMediaStatus')?.value||'pending')),
   request('/api/v1/admin/profile-media'),
   request('/api/v1/admin/memberships?status=pending'),
   request('/api/v1/admin/permission-requests?status=pending')
@@ -436,7 +442,7 @@ async function loadReview(){
   const note=$('reviewMedia').querySelector('[data-review-media-note="'+id+'"]');
   const setState=loaded=>{
    if(button)button.disabled=!loaded;
-   if(note)note.textContent=loaded?'Pratinjau gambar berhasil dimuat. Periksa sumber dan hak penggunaannya sebelum menyetujui.':'Pratinjau gagal dimuat. Tombol persetujuan tetap dinonaktifkan.';
+   if(note)note.textContent=loaded?'Pratinjau gambar berhasil dimuat. Pilih Tampilkan di arsip setelah memeriksa kecocokan dan sumber.':'Pratinjau gambar gagal dimuat; tombol tampilkan tetap dinonaktifkan.';
   };
   img.addEventListener('load',()=>setState(img.naturalWidth>0&&img.naturalHeight>0));
   img.addEventListener('error',()=>setState(false));
@@ -450,10 +456,11 @@ async function loadReview(){
  $('reviewPanel').querySelectorAll('[data-review-account-reject]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/accounts/'+encodeURIComponent(b.dataset.reviewAccountReject),{verification_status:'rejected',claim_id:b.dataset.claim||undefined},'Klaim akun ditolak.'));
  $('reviewPanel').querySelectorAll('[data-review-contribution]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/contributions/'+encodeURIComponent(b.dataset.reviewContribution),{review_status:b.dataset.status},'Status kontribusi diperbarui.'));
  $('reviewPanel').querySelectorAll('[data-review-comment]').forEach(b=>b.onclick=()=>reviewAction('/api/v1/admin/comments/'+encodeURIComponent(b.dataset.reviewComment),{moderation_status:b.dataset.status},'Moderasi komentar diperbarui.'));
- $('reviewPanel').querySelectorAll('[data-review-media]').forEach(b=>b.onclick=()=>{
-  const select=$('reviewPanel').querySelector('[data-license="'+CSS.escape(b.dataset.reviewMedia)+'"]');
-  const license=select?select.value:'unverified';
-  reviewAction('/api/v1/admin/media/'+encodeURIComponent(b.dataset.reviewMedia),{approval_status:b.dataset.approval,license_status:b.dataset.approval==='approved'?license:(license==='unverified'?'rejected':license)},'Status hak media diperbarui.');
+ $('reviewPanel').querySelectorAll('[data-review-media-action]').forEach(b=>b.onclick=()=>{
+  const assetId=b.dataset.reviewMediaAction,approval=b.dataset.approval;
+  b.disabled=true;
+  reviewAction('/api/v1/admin/media/'+encodeURIComponent(assetId),{approval_status:approval},approval==='approved'?'Media sekarang ditampilkan di arsip.':'Media disembunyikan dari arsip.')
+   .finally(()=>{if(b.isConnected)b.disabled=false;});
  });
  $('reviewMemberships').innerHTML=val(6).length?val(6).map(x=>reviewCard(
   x.full_name+' (@'+(x.username||'akun lama')+')',
@@ -486,6 +493,7 @@ async function loadReview(){
  ));
 }
 $('refreshReview').onclick=loadReview;
+$('reviewMediaStatus').onchange=loadReview;
 $('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;renderRows();});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
