@@ -295,6 +295,7 @@ const posterColors = [['#5e2638', '#c06a78'], ['#344b55', '#7896a0'], ['#7a4939'
 const orgColors = [['#eee4df', '#b98783'], ['#e7e2d8', '#89949a'], ['#e6dfd8', '#b28a72'], ['#ece2e2', '#a77780'], ['#e0e9e2', '#78978b'], ['#eee5dc', '#b99a72']];
 const festivalColors = [['#4a1d2d', '#b95c6a'], ['#293d48', '#75949d'], ['#5a3d32', '#c38a60'], ['#2d4d45', '#7fa58f'], ['#593044', '#bd7182']];
 const clean = v => !v || v === '—' ? '' : String(v).trim();
+const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
 const yearOf = f => f.year || ((String(f.note || '').match(/\b(19|20)\d{2}\b/) || [])[0] || null);
 const initials = s => String(s || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, ' ').trim();
