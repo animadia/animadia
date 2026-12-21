@@ -218,13 +218,37 @@ function renderRows(){
 function youtubeId(value){try{const u=new URL(value);if(u.hostname==='youtu.be')return u.pathname.slice(1).split('/')[0];if(/youtube\.com$/.test(u.hostname)||u.hostname.endsWith('.youtube.com')){if(u.searchParams.get('v'))return u.searchParams.get('v');const m=u.pathname.match(/\/(?:embed|shorts)\/([^/]+)/);return m?.[1]||'';}}catch{}return '';}
 function validHttps(value){try{return new URL(value).protocol==='https:';}catch{return false;}}
 function validYoutube(value){return !!youtubeId(value);}
+function imageUrlInfo(value){
+ try{
+  const u=new URL(String(value||''));
+  if(u.protocol!=='https:'||u.username||u.password)return {kind:'invalid',label:'URL tidak valid',message:'Gunakan URL HTTPS yang valid.'};
+  const host=u.hostname.toLowerCase().replace(/^www\\./,'');
+  const pages=[['instagram.com','Instagram'],['facebook.com','Facebook'],['fb.watch','Facebook'],['tiktok.com','TikTok'],['pinterest.com','Pinterest'],['pin.it','Pinterest'],['x.com','X'],['twitter.com','X/Twitter'],['threads.net','Threads'],['youtube.com','YouTube'],['youtu.be','YouTube'],['vimeo.com','Vimeo']];
+  const social=pages.find(([domain])=>host===domain||host.endsWith('.'+domain));
+  if(social)return {kind:'page',label:social[1],message:'Ini tautan halaman/postingan, bukan file gambar langsung.'};
+  if(/\\.(?:mp4|m4v|mov|webm|avi|mkv|pdf)$/i.test(u.pathname))return {kind:'other',label:'Bukan gambar',message:'Tautan mengarah ke video atau dokumen.'};
+  return {kind:'candidate',label:/\\.(?:jpe?g|png|webp|gif|avif)$/i.test(u.pathname)?'File gambar':'Kandidat gambar',message:'Pratinjau perlu berhasil dimuat sebelum disimpan.'};
+ }catch{return {kind:'invalid',label:'URL tidak lengkap',message:'Masukkan URL HTTPS yang valid.'};}
+}
+const imagePreviewTimers=new Map();
+function probeImageUrl(url,timeoutMs=8000){
+ return new Promise(resolve=>{
+  const image=new Image();let finished=false;
+  const done=ok=>{if(finished)return;finished=true;clearTimeout(timer);image.onload=null;image.onerror=null;resolve(ok);};
+  const timer=setTimeout(()=>done(false),timeoutMs);
+  image.referrerPolicy='no-referrer';
+  image.onload=()=>done(image.naturalWidth>0&&image.naturalHeight>0);
+  image.onerror=()=>done(false);
+  image.src=url;
+ });
+}
 function fieldMarkup(meta,value=''){
  const [name,label,type,requiredOrOptions]=meta;const required=requiredOrOptions===true;let control='';
  if(type==='textarea')control=`<textarea id="f_${name}" name="${name}" ${required?'required':''}>${escapeHtml(value)}</textarea>`;
  else if(type==='select'){const opts=Array.isArray(requiredOrOptions)?requiredOrOptions:[];control=`<select id="f_${name}" name="${name}" ${required?'required':''}>${opts.map(x=>`<option value="${escapeHtml(x)}" ${String(value||'')===x?'selected':''}>${escapeHtml(x)}</option>`).join('')}</select>`;}
  else if(type==='date'){const current=String(value||'');control=`<input type="hidden" id="f_${name}" name="${name}" value="${escapeHtml(current)}"><div class="date-picker-wrap"><button type="button" class="date-picker-trigger" data-calendar-toggle="${name}">${current?escapeHtml(current):'Pilih tanggal'} <span>▦</span></button><div class="date-picker-popover hidden" data-calendar-panel="${name}"></div></div>`;}
  else if(type==='file'){control=`<div class="file-control"><span class="custom-file-picker disabled" aria-disabled="true"><span class="file-icon">📁</span><span>Upload belum aktif</span></span><input class="file-input-native" id="f_${name}" name="${name}" type="file" disabled><span class="file-name">Gunakan kolom URL HTTPS untuk saat ini.</span></div><small class="field-help">Pemilih file sudah disiapkan, tetapi penyimpanan upload belum diaktifkan. Tidak perlu berlangganan atau membuat bucket sekarang.</small>`;}
- else if(type==='imageurl')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://alamat-gambar/langsung.jpg" ${required?'required':''}><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan gambar</button><div class="field-help">Gunakan URL HTTPS yang langsung menuju file gambar, atau unggah file pada kolom berikutnya.</div><div class="image-preview" id="pv_${name}">${value?`<img src="${escapeHtml(value)}" alt="Pratinjau">`: '<span>Pratinjau gambar akan muncul di sini</span>'}</div>`;
+ else if(type==='imageurl')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://alamat-gambar/langsung.jpg" ${required?'required':''}><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan gambar</button><div class="field-help" id="state_${name}">Gunakan tautan langsung menuju file gambar. Tautan posting sosial bukan file gambar.</div><div class="image-preview" id="pv_${name}"><span>Pratinjau gambar akan muncul di sini</span></div>${name==='poster_url'&&kind==='films'?'<div class="poster-candidates" id="posterCandidates"></div>':''}`;
  else if(type==='youtube')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..."><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan tautan</button><div class="video-preview" id="pv_${name}">${youtubeId(value)?`<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(youtubeId(value))}" title="Pratinjau teaser" allowfullscreen></iframe>`:'<span>Tempel link YouTube untuk melihat pratinjau teaser.</span>'}</div>`;
  else if(type==='url')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://..." ${required?'required':''}><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan tautan</button>`;
  else control=`<input id="f_${name}" name="${name}" type="${type}" value="${escapeHtml(value)}" ${required?'required':''} ${type==='number'?'step="1"':''}>`;
@@ -232,9 +256,55 @@ function fieldMarkup(meta,value=''){
  return `<div class="field ${full?'full':''}"><label for="f_${name}">${label}${required?' *':''}</label>${control}</div>`;
 }
 function updatePreviews(){
- for(const meta of configs[kind].fields){const [name,,type]=meta;const input=$('f_'+name);if(!input)continue;
-  if(type==='imageurl'){const box=$('pv_'+name),url=input.value.trim();box.innerHTML=url==='__CLEAR__'?'<span>Gambar akan dikosongkan saat disimpan.</span>':validHttps(url)?`<img src="${escapeHtml(url)}" alt="Pratinjau" onerror="this.parentElement.innerHTML='<span>Gambar tidak dapat dimuat dari URL ini.</span>'">`:'<span>Pratinjau gambar akan muncul di sini</span>';}
+ for(const meta of configs[kind].fields){
+  const [name,,type]=meta,input=$('f_'+name);if(!input)continue;
+  if(type==='imageurl'){
+   const box=$('pv_'+name),state=$('state_'+name),url=input.value.trim();
+   if(!box)continue;
+   const previous=imagePreviewTimers.get(name);if(previous)clearTimeout(previous);
+   box.replaceChildren();
+   if(url==='__CLEAR__'){box.textContent='Gambar akan dikosongkan saat disimpan.';if(state)state.textContent='Nilai gambar akan dihapus.';}
+   else if(!url){box.textContent='Pratinjau gambar akan muncul di sini';if(state)state.textContent='Gunakan tautan langsung menuju file gambar.';}
+   else{
+    const info=imageUrlInfo(url);
+    if(info.kind!=='candidate'){
+     box.textContent=info.message;if(state)state.textContent=info.label+' · tidak dapat dipakai sebagai poster/logo.';
+     if(info.kind==='page'){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buka halaman sumber ↗';link.style.cssText='display:inline-block;margin-top:8px;color:var(--red);font-weight:700';box.appendChild(link);}
+    }else{
+     box.textContent='Memeriksa gambar…';if(state)state.textContent=info.message;
+     const timer=setTimeout(()=>{
+      const image=new Image();image.alt='Pratinjau gambar';image.referrerPolicy='no-referrer';image.style.cssText='display:block;max-width:100%;max-height:190px;object-fit:contain';
+      image.onload=()=>{if(input.value.trim()!==url)return;box.replaceChildren(image);if(state)state.textContent='Gambar berhasil dimuat.';};
+      image.onerror=()=>{if(input.value.trim()!==url)return;box.textContent='Alamat ini tidak mengembalikan gambar yang dapat ditampilkan.';if(state)state.textContent='Pratinjau gagal. Periksa alamat gambar.';};
+      image.src=url;
+     },350);
+     imagePreviewTimers.set(name,timer);
+    }
+   }
+  }
   if(type==='youtube'){const box=$('pv_'+name),raw=input.value.trim(),id=youtubeId(raw);box.innerHTML=raw==='__CLEAR__'?'<span>Tautan akan dikosongkan saat disimpan.</span>':id?`<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(id)}" title="Pratinjau teaser" allowfullscreen></iframe>`:'<span>Tempel link YouTube untuk melihat pratinjau teaser.</span>';}
+ }
+ renderPosterCandidates();
+}
+function renderPosterCandidates(){
+ const box=$('posterCandidates'),notes=$('f_poster_reference_notes'),target=$('f_poster_url');
+ if(!box||!notes||!target)return;
+ box.replaceChildren();
+ const seen=new Set(),items=archiveSegments(notes.value).flatMap(segment=>segment.urls.map(url=>({url,label:segment.label}))).filter(item=>{if(seen.has(item.url))return false;seen.add(item.url);return true;});
+ if(!items.length){box.textContent='Alternatif poster dari catatan workbook akan muncul di sini bila tersedia.';return;}
+ const heading=document.createElement('div');heading.className='poster-candidates-title';heading.textContent='Alternatif poster dari catatan workbook';box.appendChild(heading);
+ for(const item of items){
+  const info=imageUrlInfo(item.url),row=document.createElement('div');row.className='poster-candidate';
+  const copy=document.createElement('div');copy.className='poster-candidate-copy';
+  const title=document.createElement('b');title.textContent=item.label||info.label;copy.appendChild(title);
+  const sub=document.createElement('small');sub.textContent=info.kind==='candidate'?'Kandidat gambar · pratinjau akan diperiksa':info.label+' · tautan sumber, bukan file gambar';copy.appendChild(sub);
+  row.appendChild(copy);
+  if(info.kind==='candidate'){
+   const button=document.createElement('button');button.type='button';button.textContent='Coba sebagai poster';button.addEventListener('click',()=>{target.value=item.url;updatePreviews();});row.appendChild(button);
+  }else{
+   const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buka sumber ↗';row.appendChild(link);
+  }
+  box.appendChild(row);
  }
 }
 function previewSelectedFile(fileName,file){const nameBox=$('fn_'+fileName);if(nameBox)nameBox.textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB':'Belum ada file dipilih';const map={poster_file:'poster_url',logo_file:'logo_url',banner_file:'banner_url'};const target=map[fileName];if(!target||!file)return;const box=$('pv_'+target);if(!box)return;const url=URL.createObjectURL(file);box.innerHTML=`<img src="${url}" alt="Pratinjau file yang dipilih">`;}
@@ -242,7 +312,13 @@ function closeEditor(){$('editorBackdrop').classList.add('hidden');document.body
 function openEditor(row=null){
  editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
- $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input').forEach(el=>{el.addEventListener('input',updatePreviews);if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();mountDatePickers($('formFields'));
+ const notice=$('editorWorkflowNote');
+ if(notice)notice.textContent=kind==='films'
+  ?'Film tampil setelah verifikasi verified dan publikasi published. Poster tampil setelah hak media disetujui pada Review Pengguna → Media film/logo.'
+  :kind==='organizations'
+   ?'Studio/organisasi tampil setelah verifikasi verified. Logo memerlukan persetujuan hak media pada Review Pengguna → Media film/logo.'
+   :'Festival/acara tampil setelah verifikasi verified. Poster memerlukan persetujuan hak media pada Review Pengguna → Media film/logo.';
+ $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea,select').forEach(el=>{el.addEventListener('input',updatePreviews);el.addEventListener('change',()=>{updatePreviews();if(el.type==='file')previewSelectedFile(el.name,el.files?.[0]);});});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();mountDatePickers($('formFields'));
 }
 async function loadRows(){const cfg=configs[kind];$('listTitle').textContent=cfg.title;$('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;$('rows').innerHTML='<div class="empty">Memuat data…</div>';try{const data=await request('/api/v1/admin/'+kind);rows=unwrap(data);adminPage=1;renderRows();}catch(e){rows=[];$('rows').innerHTML=`<div class="empty">Gagal memuat daftar: ${escapeHtml(e.message)}</div>`;}}
 async function checkV6Schema(){
@@ -485,6 +561,7 @@ function chooseArchivePoster(value){
   if(/2\s*[:x\/]\s*3/.test(label))score+=4;
   if(/vidio|imdb|official|resmi/.test(label))score+=1;
   if(/title screen|title card|thumbnail|visual resmi|bukan poster|not a poster|bukan poster tunggal/.test(label))score-=10;
+  if(imageUrlInfo(url).kind!=='candidate')score-=20;
   return {url,label:x.label,score};
  }));
  candidates.sort((a,b)=>b.score-a.score);
@@ -597,7 +674,7 @@ function closeImport(){$('importBackdrop').classList.add('hidden');document.body
 $('importBtn').onclick=()=>{$('importBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('importSummary').textContent='Pilih workbook, lalu klik “Periksa & tampilkan pratinjau”.';$('importProgress').textContent='';$('previewWrap').classList.add('hidden');$('applyImport').disabled=true;importPlan=[];};
 $('closeImport').onclick=closeImport;$('cancelImport').onclick=closeImport;$('importBackdrop').addEventListener('click',e=>{if(e.target===$('importBackdrop'))closeImport();});
 function cleanCell(v){const s=String(v??'').trim();return (!s||['—','-','n/a','na'].includes(s.toLowerCase()))?'':s;}
-function importValue(meta,raw){const type=meta[2];if(typeof raw==='string'&&raw.trim()==='__CLEAR__')return {value:null,clear:true};if(raw===null||raw===undefined||cleanCell(raw)==='')return {skip:true};if(type==='file')return {skip:true};if(type==='number'){const n=Number(String(raw).replace(',','.'));if(!Number.isFinite(n))return {invalid:true};return {value:n};}if(type==='select'){const opts=Array.isArray(meta[3])?meta[3]:[];const v=String(raw).trim();if(!opts.includes(v))return {invalid:true};return {value:v};}if(type==='youtube'){if(!validYoutube(String(raw).trim()))return {invalid:true};}else if(type==='url'||type==='imageurl'){if(!validHttps(String(raw).trim()))return {invalid:true};}return {value:String(raw).trim()};}
+function importValue(meta,raw){const type=meta[2];if(typeof raw==='string'&&raw.trim()==='__CLEAR__')return {value:null,clear:true};if(raw===null||raw===undefined||cleanCell(raw)==='')return {skip:true};if(type==='file')return {skip:true};if(type==='number'){const n=Number(String(raw).replace(',','.'));if(!Number.isFinite(n))return {invalid:true};return {value:n};}if(type==='select'){const opts=Array.isArray(meta[3])?meta[3]:[];const v=String(raw).trim();if(!opts.includes(v))return {invalid:true};return {value:v};}if(type==='youtube'){if(!validYoutube(String(raw).trim()))return {invalid:true};}else if(type==='url'||type==='imageurl'){if(!validHttps(String(raw).trim()))return {invalid:true};if(type==='imageurl'&&imageUrlInfo(String(raw).trim()).kind!=='candidate')return {invalid:true};}return {value:String(raw).trim()};}
 function normalizedImportName(value){return String(value??'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g,' ').trim();}
 function planImportRow(source,index){const row=source.row||source,cfg=configs[kind],id=cleanCell(row[cfg.id]);const name=cleanCell(row.title||row.organization_name||row.event_name)||`Baris ${index+2}`;let matches=id?rows.filter(x=>String(idOf(x))===id):rows.filter(x=>normalizedImportName(titleOf(x))===normalizedImportName(name));const sheet=source.sheet||'';if(source.conflict)return {index,title:name,id:id||'-',state:'invalid',detail:source.conflict};if(matches.length>1)return {index,title:name,id:id||'-',state:'invalid',detail:'Nama cocok dengan lebih dari satu entri. Gunakan ID yang tepat atau tinjau duplikat secara manual.'};const existing=matches[0]||null,matchedId=existing?String(idOf(existing)):id;const patch={};let changed=[],invalid=[];for(const meta of cfg.fields){const [field,,type]=meta;if(type==='file'||!(field in row))continue;const parsed=importValue(meta,row[field]);if(parsed.skip)continue;if(parsed.invalid){invalid.push(field);continue;}const value=parsed.value,old=existing?.[field]??'';if(!existing){patch[field]=value;changed.push(field);}else if(value===null){if(old!==''&&old!==null){patch[field]=null;changed.push(field+' (dikosongkan)');}}else if(String(old)!==String(value)){patch[field]=value;changed.push(field);}}
  if(invalid.length)return {index,title:name,id:matchedId||'-',state:'invalid',detail:'Nilai tidak valid: '+invalid.join(', ')};
