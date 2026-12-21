@@ -1220,6 +1220,7 @@ function App() {
       const customSections = Array.isArray(layout.customSections) ? layout.customSections : [];
       const links = profileView.links || [];
       const posts = profileView.posts || [];
+      const relatedFilms = Array.isArray(profileView.related_films) ? profileView.related_films : [];
       const providers = ['website','instagram','x','facebook','letterboxd','imdb','linkedin'];
       return React.createElement(React.Fragment, null,
         React.createElement("section", { className: "profile-page", "data-ani-entity": "profile:" + String(profile.username) },
@@ -1235,9 +1236,9 @@ function App() {
               profile.verification_status === 'verified' && React.createElement("span", { className: "verified-pill" }, "✓ Terverifikasi")),
             own && React.createElement("button", { className: "action", onClick: () => setProfileEditMode(!profileEditMode) }, profileEditMode ? "Tutup editor" : "Edit Profile")),
           profile.is_placeholder && React.createElement("div", { className: "placeholder-notice" },
-            React.createElement("b", null, "Profil arsip belum diklaim"),
-            React.createElement("p", null, "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
-            React.createElement("button", { className: "action", onClick: () => { setAuthMode('signup'); setAuthNameMatch(true); setModal('account'); } }, "Klaim profil / Buat Akun")),
+            React.createElement("b", null, profile.is_archive_studio ? "Profil studio dari kredit arsip" : "Profil arsip belum diklaim"),
+            React.createElement("p", null, profile.is_archive_studio ? "Halaman ini dibuat otomatis karena nama studio tercatat pada kredit film di arsip Animadia. Profil ini bersifat informatif dan dapat dilengkapi ketika data resmi tersedia." : "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
+            !profile.is_archive_studio && React.createElement("button", { className: "action", onClick: () => { setAuthMode('signup'); setAuthNameMatch(true); setModal('account'); } }, "Klaim profil / Buat Akun")),
           own && profileEditMode && React.createElement("form", { className: "profile-edit-form", onSubmit: saveProfile },
             React.createElement("h2", null, "Edit Profile"),
             React.createElement("div", { className: "profile-edit-grid" },
@@ -1267,6 +1268,14 @@ function App() {
             !profile.is_organization_profile && React.createElement("textarea", { className: "field", name: "custom_body", rows: 3, placeholder: "Isi bagian baru…" }),
             React.createElement("button", { className: "action" }, "Simpan perubahan"),
             profileNotice && React.createElement("p", { className: "auth-message info" }, profileNotice)),
+          relatedFilms.length>0 && React.createElement("section", { className:"profile-posts profile-related-films" },
+            React.createElement("h2", null, "Film dalam arsip"),
+            React.createElement("div", { className:"related-list" }, relatedFilms.map(item=>{
+              const localFilm=films.find(f=>String(f.serverFilmId||'')===String(item.film_id));
+              return React.createElement("button", { key:item.film_id, onClick:()=>localFilm?openFilm(localFilm):go('films',{query:item.title||''}) },
+                item.title,
+                React.createElement("small", null, [item.release_year||'Tahun belum diketahui',item.production_category].filter(Boolean).join(' · ')));
+            }))),
           sections.about !== false && React.createElement("section", { className: "profile-bio" },
             React.createElement("h2", null, "Tentang"),
             React.createElement("p", null, profile.biography || "Belum ada deskripsi profil."),
