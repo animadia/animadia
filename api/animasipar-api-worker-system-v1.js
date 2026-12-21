@@ -1091,7 +1091,9 @@ async function listPublicFilms(db, url) {
   const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category,f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.trailer_url,f.official_watch_url,f.poster_asset_id,f.verification_status,
     am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
     (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
-    (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text
+    (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
+    (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
+    (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title
     FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
     WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
   return { ok:true,total:count?.total||0,limit,offset,results:result.results };
@@ -2305,7 +2307,9 @@ export default {
         await ensureArchiveFilmMetadata(db);
         const film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
+          (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
+          (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title
           FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
           WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published'`).bind(decodeURIComponent(filmMatch[1])).first();
         return film?json({ok:true,film},200,origin):json({error:"Film not found"},404,origin);
@@ -2319,6 +2323,8 @@ export default {
         const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,am.social_account_text AS archive_social_account,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_url,
           (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text,
+          (SELECT s.source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_url,
+          (SELECT s.source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_title,
           (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
@@ -2326,7 +2332,7 @@ export default {
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
-        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url FROM festival_events e WHERE e.archived_at IS NULL`;
+        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,(SELECT s.source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,(SELECT s.source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title FROM festival_events e WHERE e.archived_at IS NULL`;
         const r=valid.includes(status)?await db.prepare(sql+" AND e.status=? ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(status,limit).all():await db.prepare(sql+" ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(limit).all();
         return json({ok:true,count:r.results.length,results:r.results},200,origin);
       }
