@@ -978,9 +978,8 @@ html[data-theme="light"] .mobile-bottom-nav{
   fill:none;
 }
 .asipar-pendulum-bead{
-  fill:var(--asipar-cursor-bead);
-  stroke:var(--asipar-cursor-bead-stroke);
-  stroke-width:1.8;
+  fill:var(--asipar-cursor-bead-stroke);
+  stroke:none;
   transform-box:fill-box;
   transform-origin:center;
   transition:transform .18s cubic-bezier(.2,.85,.25,1.25),fill .18s ease;
@@ -1060,7 +1059,7 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   const cursor=document.createElement('div');
   cursor.className='asipar-cursor';
   cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<svg viewBox="0 0 48 48" focusable="false"><g class="asipar-pendulum-body"><line class="asipar-pendulum-cord" x1="24" y1="3" x2="24" y2="30"/><circle class="asipar-pendulum-bead" cx="24" cy="33" r="1.5"/></g></svg>';
+  cursor.innerHTML='<svg viewBox="0 0 48 48" focusable="false"><g class="asipar-pendulum-body"><line class="asipar-pendulum-cord" x1="24" y1="3" x2="24" y2="32"/><circle class="asipar-pendulum-bead" cx="24" cy="33.5" r="1.5"/></g></svg>';
   document.body.appendChild(cursor);
 
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
