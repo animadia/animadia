@@ -103,6 +103,26 @@ if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,12
     raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
 if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
     raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
+public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
+if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
+    raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
+if worker.count("getPublicFilmRecord(db,filmId)") != 2:
+    raise SystemExit("FAIL: only the content lookup and comment-submission path should need a separate public-film read")
+for required in (
+    "JOIN films f ON f.film_id=a.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
+    "JOIN films f ON f.film_id=v.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
+    "JOIN films f ON f.film_id=r.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
+    "f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified' GROUP BY r.comment_id",
+    "AND EXISTS (SELECT 1 FROM films f WHERE f.film_id=documentation_entries.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified')",
+):
+    if required not in worker:
+        raise SystemExit("FAIL: public film visibility must be integrated into the existing data query: " + required[:90])
+if "WHERE f.film_id=? AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'" not in worker:
+    raise SystemExit("FAIL: individual film detail endpoint is missing the verified-public filter")
+if "WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND legacy_studio_text IS NOT NULL" not in worker:
+    raise SystemExit("FAIL: studio directory discovery must not reference unverified films")
+print("PASS: detail endpoints and related film references use the shared public-film gate")
+
 print("PASS: public film visibility, poster approval, and Admin sync status contracts")
 
 m = re.search(r"window\.ANIMASIPAR_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)

@@ -45,3 +45,8 @@ A film appears in the public catalogue only when all three conditions are true:
 A linked poster is returned to the public website only when its media asset is not archived and `approval_status = 'approved'`. External poster URLs added through Admin are intentionally created with an initial `approval_status = 'pending'` and must pass the media review queue. This does not imply that the film record itself is unpublished.
 
 The Admin film list includes drafts, review-pending records, and archived records. Its public-ready count must therefore be calculated from the three film visibility conditions above, not from publication status alone.
+
+
+## Consistent public film access
+
+The public eligibility rule applies to every film-facing public endpoint, not just the catalogue list. Individual detail, media, video, external-rating, documentation, credit, comment, and reaction routes must not expose a film that is unverified, unpublished, or archived. Studio-profile film lists and studio discovery derived from film credits use the same eligibility conditions.
