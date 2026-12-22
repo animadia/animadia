@@ -9,6 +9,7 @@ on:
       - "website/index.html"
       - "website/admin.html"
       - "website/editor.html"
+      - "website/asipar-favicon.svg"
       - "website/date-picker.js"
       - "wrangler.jsonc"
 
