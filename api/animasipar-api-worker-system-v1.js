@@ -372,6 +372,16 @@ async function saveArchiveOrganizationMetadata(db, organizationId, body) {
     .bind(organizationId,value).run();
 }
 
+const adminListCountCache = new Map();
+const ADMIN_LIST_COUNT_CACHE_TTL_MS = 30_000;
+async function cachedAdminListCount(key,statement){
+  const cached=adminListCountCache.get(key);
+  if(cached&&cached.expiresAt>Date.now()) return cached.total;
+  const row=await statement.first(),total=Number(row?.total||0);
+  if(adminListCountCache.size>250)adminListCountCache.clear();
+  adminListCountCache.set(key,{total,expiresAt:Date.now()+ADMIN_LIST_COUNT_CACHE_TTL_MS});
+  return total;
+}
 function adminListWindow(url){
   const all=url.searchParams.get("all")==="1";
   const page=Math.max(1,Math.min(100000,Math.trunc(Number(url.searchParams.get("page")||1)||1)));
@@ -390,8 +400,7 @@ async function listAdminRows(db, kind, url) {
     await ensureArchiveFilmMetadata(db);
     const search=adminSearchFilter(page.q,["f.title","f.film_id","f.legacy_no","f.legacy_creator_text","f.legacy_studio_text","f.production_category","f.publication_status","f.verification_status","f.year_or_period_note","CAST(f.release_year AS TEXT)"]);
     if(!page.all){
-      const count=await db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds).first();
-      total=Number(count?.total||0);
+      total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds));
     }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
@@ -407,8 +416,7 @@ async function listAdminRows(db, kind, url) {
     await ensureArchiveOrganizationMetadata(db);
     const search=adminSearchFilter(page.q,["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"]);
     if(!page.all){
-      const count=await db.prepare("SELECT COUNT(*) AS total FROM organizations o"+search.sql).bind(...search.binds).first();
-      total=Number(count?.total||0);
+      total=await cachedAdminListCount("organizations|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM organizations o"+search.sql).bind(...search.binds));
     }
     const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
@@ -421,8 +429,7 @@ async function listAdminRows(db, kind, url) {
   } else {
     const search=adminSearchFilter(page.q,["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"]);
     if(!page.all){
-      const count=await db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+search.sql).bind(...search.binds).first();
-      total=Number(count?.total||0);
+      total=await cachedAdminListCount("events|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+search.sql).bind(...search.binds));
     }
     const result=await db.prepare(`SELECT e.*,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
@@ -640,7 +647,7 @@ async function handleAdmin(request, env, db, url, origin) {
     const id=documentMatch[1]?decodeURIComponent(documentMatch[1]):null,archive=!!documentMatch[2];
     if(request.method==="GET"&&!id){
       const page=adminListWindow(url),search=adminSearchFilter(page.q,["d.documentation_id","d.film_id","d.title","d.documentation_type","d.publication_status","d.verification_status","d.source_title","d.author_credit"]);
-      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM documentation_entries d"+search.sql).bind(...search.binds).first();
+      const total=page.all?null:await cachedAdminListCount("documents|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM documentation_entries d"+search.sql).bind(...search.binds));
       const rows=await db.prepare(`SELECT d.*,
         (SELECT COUNT(*) FROM documentation_media m WHERE m.documentation_id=d.documentation_id) AS attachment_count,
         (SELECT m.source_url FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_url,
@@ -648,7 +655,7 @@ async function handleAdmin(request, env, db, url, origin) {
         (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
         (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
         FROM documentation_entries d${search.sql} ORDER BY d.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      const results=rows.results||[],total=page.all?results.length:Number(total||0);
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -706,9 +713,9 @@ async function handleAdmin(request, env, db, url, origin) {
     if(request.method==="GET"&&!id){
       const page=adminListWindow(url),search=adminSearchFilter(page.q,["v.video_id","v.film_id","f.title","v.title","v.provider","v.video_role","v.verification_status","v.source_title"]);
       const baseWhere="v.archived_at IS NULL"+(search.sql?" AND "+search.sql.slice(7):"");
-      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE "+baseWhere).bind(...search.binds).first();
+      const total=page.all?null:await cachedAdminListCount("videos|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE "+baseWhere).bind(...search.binds));
       const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE ${baseWhere} ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      const results=rows.results||[],total=page.all?results.length:Number(total||0);
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
@@ -765,14 +772,14 @@ async function handleAdmin(request, env, db, url, origin) {
     const archive=!!externalAdminMatch[2];
     if(request.method==="GET"&&!id){
       const page=adminListWindow(url),search=adminSearchFilter(page.q,["r.source_rating_id","r.film_id","f.title","r.provider","r.external_title_id","r.external_url","r.access_permission_status","r.refresh_status"]);
-      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id"+search.sql).bind(...search.binds).first();
+      const total=page.all?null:await cachedAdminListCount("external-ratings|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id"+search.sql).bind(...search.binds));
       const rows=await db.prepare(`SELECT r.*,f.title AS film_title,
         (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at,
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
         FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id${search.sql}
         ORDER BY f.title,r.provider LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      const results=rows.results||[],total=page.all?results.length:Number(total||0);
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
