@@ -1057,7 +1057,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   .creator.asipar-proximity-item .avatar,.directory-item.asipar-proximity-item,.home-era-option.asipar-proximity-item{
     filter:none!important;box-shadow:initial;transition:none!important
   }
-}</style></head><body><div id="root"></div><script>
+}\n/* Studio identity marks sit edge-to-edge; other directory grids keep their existing spacing. */\n.studio-logo-grid{gap:0!important}\n</style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
   screen.className='asipar-loading-screen';
@@ -3239,7 +3239,7 @@ function App() {
                         React.createElement("span", { className: "resultcount" },
                             items.length,
                             " logo")),
-                    React.createElement("div", { className: "directory-grid" }, items.map(directoryTile))) : null; }),
+                    React.createElement("div", { className: "directory-grid studio-logo-grid" }, items.map(directoryTile))) : null; }),
                 React.createElement("p", { className: "directory-note" }, "Logo resmi belum tersedia pada workbook sumber. Monogram di atas hanya placeholder netral, bukan identitas resmi. Arahkan kursor selama 0,8 detik untuk melihat nama dan domisili, atau tekan logonya untuk membuka profil.")),
             page === 'festivals' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
