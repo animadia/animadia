@@ -918,16 +918,12 @@ html[data-theme="light"] .mobile-bottom-nav{
 
 /* The loading mark stays transparent and centered; palette is handled by the hex/dot fills. */
 
-/* AnimaSipar split-tone cursor: diamond pointer + hourglass text selector. */
+/* AnimaSipar cursor modes: Keyframe, Pendulum, or native system cursor. */
 :root:not([data-theme="dark"]){
-  --asipar-cursor-left:#76283d;
-  --asipar-cursor-right:#f1e4dd;
-  --asipar-cursor-outline:#542235;
+  --asipar-cursor-left:#76283d;--asipar-cursor-right:#f1e4dd;--asipar-cursor-outline:#542235;
 }
 [data-theme="dark"]{
-  --asipar-cursor-left:#e6c7ce;
-  --asipar-cursor-right:#482735;
-  --asipar-cursor-outline:#e6c7ce;
+  --asipar-cursor-left:#e6c7ce;--asipar-cursor-right:#482735;--asipar-cursor-outline:#e6c7ce;
 }
 .asipar-cursor{
   --asipar-cursor-x:-120px;--asipar-cursor-y:-120px;
@@ -940,14 +936,21 @@ html[data-theme="light"] .mobile-bottom-nav{
 .asipar-cursor svg{display:block;width:56px;height:56px;overflow:visible;transform-origin:center;transition:transform .14s cubic-bezier(.2,.85,.25,1.2)}
 .asipar-cursor.is-mirrored:not(.is-base-mirrored) svg,
 .asipar-cursor.is-base-mirrored:not(.is-mirrored) svg{transform:scaleX(-1)}
-.asipar-pointer-mode{display:block}
+.asipar-keyframe-mode{display:block}
+.asipar-pendulum-mode{display:none}
 .asipar-text-mode{display:none}
-.asipar-cursor.is-text-mode .asipar-pointer-mode{display:none}
+.asipar-cursor.is-pendulum-mode .asipar-keyframe-mode{display:none}
+.asipar-cursor.is-pendulum-mode .asipar-pendulum-mode{display:block}
+.asipar-cursor.is-text-mode .asipar-keyframe-mode,
+.asipar-cursor.is-text-mode .asipar-pendulum-mode{display:none}
 .asipar-cursor.is-text-mode .asipar-text-mode{display:block}
 .asipar-cursor-half-left{fill:var(--asipar-cursor-left)}
 .asipar-cursor-half-right{fill:var(--asipar-cursor-right)}
 .asipar-cursor-outline{fill:none;stroke:var(--asipar-cursor-outline);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
 .asipar-cursor-divider{stroke:var(--asipar-cursor-outline);stroke-width:1.7;stroke-linecap:round}
+.asipar-pendulum-cord{stroke:var(--asipar-cursor-outline);stroke-width:3;stroke-linecap:round}
+.asipar-pendulum-pivot{fill:var(--asipar-cursor-outline)}
+.asipar-pendulum-bob{fill:var(--asipar-cursor-right);stroke:var(--asipar-cursor-outline);stroke-width:1.6}
 .asipar-cursor.is-pressed svg{transform:scale(.91)}
 .asipar-cursor.is-pressed.is-base-mirrored:not(.is-mirrored) svg,
 .asipar-cursor.is-pressed.is-mirrored:not(.is-base-mirrored) svg{transform:scaleX(-1) scale(.91)}
@@ -975,7 +978,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .asipar-context-head{display:flex;justify-content:space-between;align-items:center;padding:3px 7px 8px;color:var(--ctx-muted);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 .asipar-context-brand{color:var(--ctx-red);font-weight:900}
 .asipar-context-caption{padding:5px 7px 6px;color:var(--ctx-muted);font-size:11px;font-weight:750}
-.asipar-context-types{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.asipar-context-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .asipar-context-type{
   display:grid;place-items:center;width:100%;height:42px;min-width:0;padding:6px;
   border:1px solid var(--ctx-line);border-radius:9px;background:#ffffff40;
@@ -1068,31 +1071,50 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 </script><script>
 (function(){
   const cursorStorageKey='animasipar_cursor_type';
-  const normalizeCursorType=value=>(value==='keyframe'||value==='mirrored')?'mirrored':'normal';
+  const normalizeCursorType=value=>['keyframe','pendulum','none'].includes(value)?value:'keyframe';
+  let savedCursorType='keyframe';
+  try{
+    const stored=localStorage.getItem(cursorStorageKey);
+    savedCursorType=normalizeCursorType(stored);
+    if(stored==='normal'||stored==='mirrored'||!stored)localStorage.setItem(cursorStorageKey,'keyframe');
+  }catch{}
+  const media=window.matchMedia('(hover:hover) and (pointer:fine) and (min-width:721px)');
+  let cursor=null,pointerActive=false;
+
   const setCursorType=(value,persist=true)=>{
     const type=normalizeCursorType(value);
     document.body.dataset.asiparCursor=type;
-    document.querySelector('.asipar-cursor')?.classList.toggle('is-base-mirrored',type==='mirrored');
     if(persist){try{localStorage.setItem(cursorStorageKey,type);}catch{}}
+    if(cursor){
+      cursor.classList.toggle('is-pendulum-mode',type==='pendulum');
+      cursor.classList.toggle('is-keyframe-mode',type==='keyframe');
+      if(type==='none')cursor.classList.remove('is-active');
+      else if(pointerActive)cursor.classList.add('is-active');
+    }
+    if(type==='none'||!media.matches)document.body.classList.remove('asipar-custom-cursor');
+    else if(pointerActive)document.body.classList.add('asipar-custom-cursor');
+    document.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===type)));
     return type;
   };
-  let savedCursorType='normal';
-  try{savedCursorType=normalizeCursorType(localStorage.getItem(cursorStorageKey));}catch{}
   setCursorType(savedCursorType,false);
   window.AnimaSiparSetCursorType=setCursorType;
   window.addEventListener('storage',event=>{if(event.key===cursorStorageKey)setCursorType(event.newValue,false);});
-
-  const media=window.matchMedia('(hover:hover) and (pointer:fine) and (min-width:721px)');
   if(!media.matches)return;
-  const cursor=document.createElement('div');
-  cursor.className='asipar-cursor';
+
+  cursor=document.createElement('div');
+  cursor.className='asipar-cursor is-keyframe-mode';
   cursor.setAttribute('aria-hidden','true');
   cursor.innerHTML='<svg viewBox="0 0 56 56" focusable="false">'+
-    '<g class="asipar-pointer-mode">'+
+    '<g class="asipar-keyframe-mode">'+
       '<path class="asipar-cursor-half-left" d="M28 3 28 53 3 28Z"/>'+
       '<path class="asipar-cursor-half-right" d="M28 3 53 28 28 53Z"/>'+
       '<path class="asipar-cursor-outline" d="M28 3 53 28 28 53 3 28Z"/>'+
       '<path class="asipar-cursor-divider" d="M28 4V52"/>'+
+    '</g>'+
+    '<g class="asipar-pendulum-mode">'+
+      '<circle class="asipar-pendulum-pivot" cx="28" cy="4" r="1.7"/>'+
+      '<line class="asipar-pendulum-cord" x1="28" y1="4" x2="28" y2="43"/>'+
+      '<circle class="asipar-pendulum-bob" cx="28" cy="43" r="5"/>'+
     '</g>'+
     '<g class="asipar-text-mode">'+
       '<path class="asipar-cursor-half-left" d="M7 5 Q4 5 6 9 L22 24 Q26 28 22 32 L6 47 Q4 51 8 51 L28 51 L28 5Z"/>'+
@@ -1102,7 +1124,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     '</g>'+
   '</svg>';
   document.body.appendChild(cursor);
-  cursor.classList.toggle('is-base-mirrored',document.body.dataset.asiparCursor==='mirrored');
+  setCursorType(savedCursorType,false);
 
   const editable='input,textarea,[contenteditable="true"],[contenteditable=""]';
   const getEditable=target=>{
@@ -1114,60 +1136,83 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   };
   const isInteractive=target=>!!target?.closest?.('a[href],button,[role="button"],.poster,.festival-card,.directory-item,.creator,.film-video-choice,.home-era-option');
   let pointerX=-120,pointerY=-120,renderX=-120,renderY=-120;
-  let raf=0,active=false,textMode=false,typingMirror=false,lastInteractive=false;
+  let raf=0,textMode=false,typingMirror=false,lastInteractive=false;
+  let pendulumAngle=0,pendulumVelocity=0,lastPointerX=null,lastTime=0;
 
+  const baseMirrored=()=>document.body.dataset.asiparCursor==='mirrored';
+  const setMirroredFromBase=mirrored=>cursor.classList.toggle('is-mirrored',!!mirrored!==baseMirrored());
   const applyTextMode=value=>{
     if(textMode===value)return;
     textMode=value;typingMirror=false;
     cursor.classList.toggle('is-text-mode',textMode);
-    cursor.classList.toggle('is-mirrored',textMode?false:lastInteractive);
+    if(textMode)setMirroredFromBase(false);
+    else setMirroredFromBase(lastInteractive);
   };
   const stopCursor=()=>{
-    active=false;raf=0;textMode=false;typingMirror=false;lastInteractive=false;
+    pointerActive=false;raf=0;textMode=false;typingMirror=false;lastInteractive=false;lastPointerX=null;lastTime=0;
+    pendulumVelocity=0;
     cursor.classList.remove('is-active','is-text-mode','is-mirrored','is-pressed');
     document.body.classList.remove('asipar-custom-cursor');
   };
   const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw);};
-  const draw=()=>{
-    raf=0;if(!active)return;
+  const draw=timestamp=>{
+    raf=0;
+    if(!pointerActive||document.body.dataset.asiparCursor==='none')return;
+    const dt=lastTime?Math.max(.25,Math.min(2,(timestamp-lastTime)/16.667)):1;
+    lastTime=timestamp;
     renderX+=(pointerX-renderX)*.48;renderY+=(pointerY-renderY)*.48;
+    if(document.body.dataset.asiparCursor==='pendulum'&&!textMode){
+      const gravity=-.022*Math.sin(pendulumAngle);
+      pendulumVelocity=(pendulumVelocity+gravity*dt)*Math.pow(.988,dt);
+      pendulumAngle+=pendulumVelocity*dt;
+      cursor.querySelector('.asipar-pendulum-mode')?.setAttribute('transform','rotate('+(pendulumAngle*180/Math.PI)+' 28 4)');
+    }
+    const isPendulum=document.body.dataset.asiparCursor==='pendulum'&&!textMode;
     cursor.style.setProperty('--asipar-cursor-x',(renderX-28)+'px');
-    cursor.style.setProperty('--asipar-cursor-y',(renderY-28)+'px');
-    if(Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12)schedule();
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-(isPendulum?4:28))+'px');
+    const pointerMoving=Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12;
+    const pendulumMoving=document.body.dataset.asiparCursor==='pendulum'&&!textMode&&(Math.abs(pendulumAngle)>.0015||Math.abs(pendulumVelocity)>.001);
+    if(pointerMoving||pendulumMoving)schedule();else lastTime=0;
   };
-  const baseMirrored=()=>document.body.dataset.asiparCursor==='mirrored';
-  const setMirroredFromBase=mirrored=>cursor.classList.toggle('is-mirrored',!!mirrored!==baseMirrored());
   const updateTargetMode=target=>{
-    const editableTarget=getEditable(target);
-    if(editableTarget){lastInteractive=false;applyTextMode(true);return;}
+    if(getEditable(target)){
+      lastInteractive=false;applyTextMode(true);return;
+    }
     applyTextMode(false);
     lastInteractive=isInteractive(target);
     setMirroredFromBase(lastInteractive);
   };
   window.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch')return;
+    const mode=document.body.dataset.asiparCursor;
+    if(mode==='none'){stopCursor();return;}
     pointerX=event.clientX;pointerY=event.clientY;
-    if(!active){renderX=pointerX;renderY=pointerY;}
+    if(!pointerActive){renderX=pointerX;renderY=pointerY;}
+    if(lastPointerX!==null&&mode==='pendulum'&&!textMode){
+      const movementX=pointerX-lastPointerX;
+      pendulumVelocity=Math.max(-.092,Math.min(.092,pendulumVelocity+movementX*.00048));
+    }
+    lastPointerX=pointerX;
     updateTargetMode(event.target);
-    active=true;cursor.classList.add('is-active');
+    pointerActive=true;cursor.classList.add('is-active');
     document.body.classList.add('asipar-custom-cursor');
     schedule();
   },{passive:true});
-  document.addEventListener('pointerover',event=>{if(active)updateTargetMode(event.target);},true);
+  document.addEventListener('pointerover',event=>{if(pointerActive)updateTargetMode(event.target);},true);
   document.addEventListener('pointerdown',()=>{
-    if(active){cursor.classList.add('is-pressed');setMirroredFromBase(true);}
+    if(pointerActive){cursor.classList.add('is-pressed');setMirroredFromBase(true);}
   },true);
   window.addEventListener('pointerup',()=>{
     cursor.classList.remove('is-pressed');
     setMirroredFromBase(textMode?typingMirror:lastInteractive);
   },true);
   document.addEventListener('input',event=>{
-    if(!getEditable(event.target)||!active)return;
+    if(!getEditable(event.target)||!pointerActive)return;
     textMode=true;cursor.classList.add('is-text-mode');
     typingMirror=!typingMirror;setMirroredFromBase(typingMirror);
   },true);
   document.addEventListener('compositionend',event=>{
-    if(!getEditable(event.target)||!active)return;
+    if(!getEditable(event.target)||!pointerActive)return;
     textMode=true;cursor.classList.add('is-text-mode');
     typingMirror=!typingMirror;setMirroredFromBase(typingMirror);
   },true);
@@ -1186,10 +1231,12 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   menu.setAttribute('aria-label','Menu AnimaSipar');
   menu.innerHTML=
     '<div class="asipar-context-types">'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="normal" aria-label="Orientasi kursor pertama" aria-pressed="true">'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="keyframe" aria-label="Gunakan kursor Keyframe" aria-pressed="true">'+
         '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 15 28 2 15Z" fill="#76283d"/><path d="M15 2 28 15 15 28Z" fill="#f0e2dc"/><path d="M15 2 28 15 15 28 2 15Z" fill="none" stroke="#542235" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3V27" stroke="#542235" stroke-width="1.3"/></svg></button>'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="mirrored" aria-label="Orientasi kursor kedua" aria-pressed="false">'+
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 15 28 2 15Z" fill="#f0e2dc"/><path d="M15 2 28 15 15 28Z" fill="#76283d"/><path d="M15 2 28 15 15 28 2 15Z" fill="none" stroke="#542235" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3V27" stroke="#542235" stroke-width="1.3"/></svg></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="pendulum" aria-label="Gunakan kursor Pendulum" aria-pressed="false">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="3" r="1.7" fill="#76283d"/><path d="M15 4.5v17" stroke="#76283d" stroke-width="2.2" stroke-linecap="round"/><circle cx="15" cy="23" r="3.5" fill="#e7cbd0" stroke="#76283d" stroke-width="1.2"/></svg></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="none" aria-label="Gunakan cursor bawaan perangkat" aria-pressed="false">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M6 3 24 18 15.5 19.5 19 27 15 28.5 11.5 21 6 27Z" fill="#f1e4dd" stroke="#542235" stroke-width="1.7" stroke-linejoin="round"/></svg></button>'+
     '</div>'+
     '<div class="asipar-context-separator"></div>'+
     '<button type="button" class="asipar-context-item" data-action="reload"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg><span>Muat ulang</span></button>'+
@@ -1260,12 +1307,12 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>toast.classList.remove('is-visible'),1900);
   };
   const setCursorType=type=>{
-    const normalized=type==='mirrored'?'mirrored':'normal';
+    const normalized=['keyframe','pendulum','none'].includes(type)?type:'keyframe';
     try{localStorage.setItem('animasipar_cursor_type',normalized);}catch{}
     document.body.dataset.asiparCursor=normalized;
     window.AnimaSiparSetCursorType?.(normalized,false);
     menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===normalized)));
-    notify('Orientasi cursor diperbarui');
+    notify(normalized==='none'?'Cursor bawaan perangkat aktif':('Cursor '+normalized+' aktif'));
   };
   const closeMenu=()=>{
     menu.classList.remove('is-open');menu.style.display='none';
@@ -1325,11 +1372,11 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     }
   };
   const onContextMenu=event=>{
+    if(event.cancelable)event.preventDefault();
+    event.stopImmediatePropagation();
     const target=event.target?.nodeType===1?event.target:event.target?.parentElement;
-    if(!target||target.closest('#asipar-context-menu'))return;
-    // Preserve native media controls and browser-provided download menus.
-    if(target.closest('video,audio,iframe'))return;
-    event.preventDefault();
+    if(!target)return;
+    if(target.closest('#asipar-context-menu'))return;
     const editable=getEditable(target);
     const anchor=target.closest('a[href]');
     let start=null,end=null,range=null;
@@ -1356,7 +1403,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     q('.asipar-context-emoji-panel').hidden=true;
     q('.asipar-context-emoji-search').value='';
     renderEmojiChoices('');
-    menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===(document.body.dataset.asiparCursor||'normal'))));
+    menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===(document.body.dataset.asiparCursor||'keyframe'))));
     placeMenu(event.clientX,event.clientY);
   };
   menu.addEventListener('click',async event=>{
@@ -1400,7 +1447,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     if(action==='open-link'){const url=selectedLink;closeMenu();if(url)location.assign(url);return;}
     if(action==='open-new-tab'){const url=selectedLink;closeMenu();if(url){const opened=window.open(url,'_blank','noopener,noreferrer');if(!opened)notify('Tab baru diblokir browser');}return;}
   });
-  document.addEventListener('contextmenu',onContextMenu,true);
+  window.addEventListener('contextmenu',onContextMenu,{capture:true,passive:false});
   document.addEventListener('pointerdown',event=>{if(menu.classList.contains('is-open')&&!menu.contains(event.target))closeMenu();},true);
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.classList.contains('is-open'))closeMenu();});
   window.addEventListener('resize',closeMenu);
