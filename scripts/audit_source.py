@@ -505,6 +505,38 @@ if "externalAdminMatch" not in worker_text or "external_film_rating_snapshots" n
     raise SystemExit("FAIL: external rating snapshot API/history is missing")
 if "refresh_status='not_configured'" not in worker_text:
     raise SystemExit("FAIL: manual external rating snapshots must not claim automatic refresh is configured")
+
+# Verify Admin lists use bounded server-side reads and retain explicit full exports.
+for required in (
+    "function adminListWindow(url)",
+    "function adminSearchFilter(q,fields)",
+    "LIMIT ? OFFSET ?",
+    "cachedAdminListCount",
+    "adminListCountCache",
+    "COUNT(*) AS total FROM films f",
+    "COUNT(*) AS total FROM organizations o",
+    "COUNT(*) AS total FROM festival_events e",
+    "adminListWindow(url),search=adminSearchFilter(page.q,[\"d.documentation_id\"",
+    "adminListWindow(url),search=adminSearchFilter(page.q,[\"v.video_id\"",
+    "adminListWindow(url),search=adminSearchFilter(page.q,[\"r.source_rating_id\"",
+):
+    if required not in worker_text:
+        raise SystemExit("FAIL: Admin API server pagination/search contract is missing: " + required)
+admin_list_block = worker_text[worker_text.index("async function listAdminRows(db, kind, url)"):worker_text.index("async function saveMetadata", worker_text.index("async function listAdminRows(db, kind, url)"))]
+if "LIMIT 3000" in admin_list_block or "LIMIT ? OFFSET ?" not in admin_list_block:
+    raise SystemExit("FAIL: Film, organization, and event Admin lists must use bounded SQL pagination")
+for required in (
+    "new URLSearchParams({page:String(pageNumber),limit:String(ADMIN_PAGE_SIZE)})",
+    "params.set('q',requestedQuery)",
+    "loadRows(n)",
+    "adminPageCache",
+    "request('/api/v1/admin/'+cfg.kind+'?all=1')",
+    "request('/api/v1/admin/'+kind+'?all=1')",
+):
+    if required not in admin_html:
+        raise SystemExit("FAIL: Admin UI pagination/search or explicit full-data workflow is missing: " + required)
+if "adminSearchTimer=setTimeout(()=>loadRows(1),280)" not in admin_html:
+    raise SystemExit("FAIL: Admin search must debounce server requests")
 if "renderExternalRatings" not in public_index or "externalRatingsResponse" not in public_index:
     raise SystemExit("FAIL: public film pages must show external rating snapshots")
 result = subprocess.run(["node", "--check", str(worker)], capture_output=True, text=True)

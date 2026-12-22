@@ -107,7 +107,9 @@ const DOC_RIGHTS = new Set(["unknown","permission_granted","licensed","public_do
 const DOC_PUBLIC_RIGHTS = ["permission_granted","licensed","public_domain"];
 const DOC_TYPES = new Set(["article","production_note","making_of","interview","research","archive_note","other"]);
 const VIDEO_ROLES = new Set(["teaser","trailer","full_film","clip","behind_the_scenes","interview","making_of","documentation","other"]);
+const documentationMetadataReady = new WeakSet();
 async function ensureDocumentationMetadata(db){
+  if(documentationMetadataReady.has(db)) return;
   const requirements={
     documentation_entries:["source_url","source_title","author_credit","rights_status","license_name","permission_note"],
     documentation_media:["media_type","alt_text","creator_credit","rights_status","license_name","permission_note"],
@@ -120,6 +122,7 @@ async function ensureDocumentationMetadata(db){
     for(const column of required) if(!present.has(column)) missing.push(table+"."+column);
   }
   if(missing.length) throw new Error("Migrasi 0010 belum diterapkan. Kolom belum tersedia: "+missing.join(", "));
+  documentationMetadataReady.add(db);
 }
 
 async function saveDocumentationAttachment(db,documentationId,body){
@@ -369,10 +372,36 @@ async function saveArchiveOrganizationMetadata(db, organizationId, body) {
     .bind(organizationId,value).run();
 }
 
-async function listAdminRows(db, kind) {
-  const cfg = TABLES[kind];
+const adminListCountCache = new Map();
+const ADMIN_LIST_COUNT_CACHE_TTL_MS = 30_000;
+async function cachedAdminListCount(key,statement){
+  const cached=adminListCountCache.get(key);
+  if(cached&&cached.expiresAt>Date.now()) return cached.total;
+  const row=await statement.first(),total=Number(row?.total||0);
+  if(adminListCountCache.size>250)adminListCountCache.clear();
+  adminListCountCache.set(key,{total,expiresAt:Date.now()+ADMIN_LIST_COUNT_CACHE_TTL_MS});
+  return total;
+}
+function adminListWindow(url){
+  const all=url.searchParams.get("all")==="1";
+  const page=Math.max(1,Math.min(100000,Math.trunc(Number(url.searchParams.get("page")||1)||1)));
+  const limit=all?10000:Math.max(1,Math.min(100,Math.trunc(Number(url.searchParams.get("limit")||20)||20)));
+  const q=String(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_]/g,"");
+  return {all,page,limit,offset:all?0:(page-1)*limit,q};
+}
+function adminSearchFilter(q,fields){
+  if(!q)return {sql:"",binds:[]};
+  return {sql:" WHERE ("+fields.map(field=>field+" LIKE ?").join(" OR ")+")",binds:fields.map(()=>"%"+q+"%")};
+}
+async function listAdminRows(db, kind, url) {
+  const page=adminListWindow(url);
+  let results=[],total=0;
   if (kind === "films") {
     await ensureArchiveFilmMetadata(db);
+    const search=adminSearchFilter(page.q,["f.title","f.film_id","f.legacy_no","f.legacy_creator_text","f.legacy_studio_text","f.production_category","f.publication_status","f.verification_status","f.year_or_period_note","CAST(f.release_year AS TEXT)"]);
+    if(!page.all){
+      total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds));
+    }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
@@ -380,28 +409,39 @@ async function listAdminRows(db, kind) {
       (SELECT approval_status FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_approval_status,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-      ORDER BY f.updated_at DESC LIMIT 3000`).all();
-    return {...result,results:await attachV7FilmBanners(db,result.results||[])};
-  }
-  if (kind === "organizations") {
+      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id${search.sql}
+      ORDER BY f.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=await attachV7FilmBanners(db,result.results||[]);
+  } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
-    return db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
+    const search=adminSearchFilter(page.q,["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"]);
+    if(!page.all){
+      total=await cachedAdminListCount("organizations|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM organizations o"+search.sql).bind(...search.binds));
+    }
+    const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
-      ORDER BY o.updated_at DESC LIMIT 3000`).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
+      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=result.results||[];
+  } else {
+    const search=adminSearchFilter(page.q,["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"]);
+    if(!page.all){
+      total=await cachedAdminListCount("events|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+search.sql).bind(...search.binds));
+    }
+    const result=await db.prepare(`SELECT e.*,
+      (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
+      (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
+      (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=result.results||[];
   }
-  return db.prepare(`SELECT e.*,
-    (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
-    (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
-    (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-    (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-    FROM festival_events e ORDER BY e.updated_at DESC LIMIT 3000`).all();
+  if(page.all)total=results.length;
+  return {results,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,all:page.all};
 }
-
 async function saveMetadata(db, kind, id, body) {
   const cfg = TABLES[kind];
   if (kind === "films") {
@@ -521,6 +561,7 @@ async function uploadProfileMedia(request,env,db,origin){
 
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+  if (request.method !== "GET") adminListCountCache.clear();
 
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
@@ -606,14 +647,17 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=documentMatch[1]?decodeURIComponent(documentMatch[1]):null,archive=!!documentMatch[2];
     if(request.method==="GET"&&!id){
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["d.documentation_id","d.film_id","d.title","d.documentation_type","d.publication_status","d.verification_status","d.source_title","d.author_credit"]);
+      const totalCount=page.all?null:await cachedAdminListCount("documents|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM documentation_entries d"+search.sql).bind(...search.binds));
       const rows=await db.prepare(`SELECT d.*,
         (SELECT COUNT(*) FROM documentation_media m WHERE m.documentation_id=d.documentation_id) AS attachment_count,
         (SELECT m.source_url FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_url,
         (SELECT m.media_type FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_type,
         (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
         (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
-        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+        FROM documentation_entries d${search.sql} ORDER BY d.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(totalCount||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
       const body=await request.json().catch(()=>null);
@@ -668,8 +712,12 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
     if(request.method==="GET"&&!id){
-      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["v.video_id","v.film_id","f.title","v.title","v.provider","v.video_role","v.verification_status","v.source_title"]);
+      const baseWhere="v.archived_at IS NULL"+(search.sql?" AND "+search.sql.slice(7):"");
+      const totalCount=page.all?null:await cachedAdminListCount("videos|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE "+baseWhere).bind(...search.binds));
+      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE ${baseWhere} ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(totalCount||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
       const body=await request.json().catch(()=>null);
@@ -724,13 +772,16 @@ async function handleAdmin(request, env, db, url, origin) {
     const id=externalAdminMatch[1]?decodeURIComponent(externalAdminMatch[1]):null;
     const archive=!!externalAdminMatch[2];
     if(request.method==="GET"&&!id){
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["r.source_rating_id","r.film_id","f.title","r.provider","r.external_title_id","r.external_url","r.access_permission_status","r.refresh_status"]);
+      const totalCount=page.all?null:await cachedAdminListCount("external-ratings|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id"+search.sql).bind(...search.binds));
       const rows=await db.prepare(`SELECT r.*,f.title AS film_title,
         (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at,
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
-        FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
-        ORDER BY f.title,r.provider LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+        FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id${search.sql}
+        ORDER BY f.title,r.provider LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(totalCount||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
       const body=await request.json().catch(()=>null);
@@ -1023,8 +1074,8 @@ async function handleAdmin(request, env, db, url, origin) {
   const kind = m[1], id = m[2] ? decodeURIComponent(m[2]) : null, archive = !!m[3], cfg = TABLES[kind];
 
   if (request.method === "GET" && !id) {
-    const data = await listAdminRows(db, kind);
-    return json({ ok: true, count: data.results.length, results: data.results }, 200, origin);
+    const data = await listAdminRows(db, kind, url);
+    return json({ ok:true,count:data.total,total:data.total,page:data.page,page_size:data.page_size,total_pages:Math.max(1,Math.ceil(data.total/Math.max(1,data.page_size))),results:data.results },200,origin);
   }
 
   if (request.method === "POST" && !id) {
