@@ -1820,8 +1820,6 @@ function App() {
     const filmTrailerSource = selectedFilm
       ? (youtube(selectedFilm.trailer) || ((srv.media[fkey(selectedFilm.title)] || {}).video || ''))
       : '';
-    const isDirectFilmTrailer = filmTrailerSource.startsWith(API + "/media/animasipar-media/") &&
-      /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(filmTrailerSource);
     return React.createElement("div", { className: "app" },
         React.createElement("div", { className: "ambient ambient-tl" }),
         React.createElement("div", { className: "ambient ambient-br" }),
@@ -2147,7 +2145,6 @@ function App() {
                 authUser && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestFilmPermission(selectedFilm) }, "Ajukan izin edit arsip"),
                 accessNotice && React.createElement("p", { className: "muted" }, accessNotice),
                 React.createElement("div", { className: "detailbody" },
-                    React.createElement("div", { className: "detailcols" },
                     renderFilmVideos(selectedFilm),
                     React.createElement("div", { className: "detailcols" },
                         React.createElement("div", null,
