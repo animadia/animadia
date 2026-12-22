@@ -616,25 +616,29 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   .mobile-nav-item{transition:none}
 }
 
-/* AnimaSipar contextual loading layer */
-.asipar-loading-screen{position:fixed;inset:0;z-index:1000000;background:#353840;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .16s ease,visibility .16s ease;--asipar-loader-x:50vw;--asipar-loader-y:50vh}
-.asipar-loading-screen.is-visible{opacity:1;visibility:visible;pointer-events:auto}
-.asipar-loading-mark{position:absolute;left:var(--asipar-loader-x);top:var(--asipar-loader-y);width:164px;height:164px;display:grid;place-items:center;transform:translate(-50%,-50%);filter:drop-shadow(0 5px 16px #8de5e522);pointer-events:none}
+/* Minimal centered page-transition indicator. No backdrop, pointer tracking, or input blocking. */
+.asipar-loading-screen{
+  position:fixed;inset:0;z-index:1000000;display:grid;place-items:center;
+  background:transparent;opacity:0;visibility:hidden;pointer-events:none;
+  transition:opacity .12s ease,visibility .12s ease;
+}
+.asipar-loading-screen.is-visible{opacity:1;visibility:visible}
+.asipar-loading-mark{
+  position:relative;width:104px;height:95px;display:grid;place-items:center;
+  transform:none;filter:drop-shadow(0 3px 8px #76283d20);pointer-events:none;
+}
 .asipar-loading-mark svg{display:block;width:100%;height:100%;overflow:visible}
-.asipar-loading-hexes polygon{fill:#9de7e7;transform-box:fill-box;transform-origin:center;animation:asipar-hex-pulse 1.22s ease-in-out infinite}
-.asipar-loading-hexes polygon:nth-child(3n){fill:#74d4d8}
-.asipar-loading-hexes polygon:nth-child(4n){animation-delay:-.3s}
-.asipar-loading-hexes polygon:nth-child(4n+1){animation-delay:-.62s}
-.asipar-loading-hexes polygon:nth-child(4n+2){animation-delay:-.92s}
-.asipar-loading-dots circle{fill:#a8eeee;opacity:.45;transform-box:fill-box;transform-origin:center;animation:asipar-dot-pulse 1.5s ease-in-out infinite}
+.asipar-loading-hexes polygon{fill:#f3d9d9;transform-box:fill-box;transform-origin:center;animation:asipar-hex-pulse 1.16s cubic-bezier(.42,0,.3,1) infinite}
+.asipar-loading-hexes polygon:nth-child(3n){fill:#d98c9a}
+.asipar-loading-hexes polygon:nth-child(4n){animation-delay:-.29s}
+.asipar-loading-hexes polygon:nth-child(4n+1){animation-delay:-.58s}
+.asipar-loading-hexes polygon:nth-child(4n+2){animation-delay:-.87s}
+.asipar-loading-dots circle{fill:#b96575;opacity:.5;transform-box:fill-box;transform-origin:center;animation:asipar-dot-pulse 1.55s ease-in-out infinite}
 .asipar-loading-dots circle:nth-child(2n){animation-delay:-.45s}
 .asipar-loading-dots circle:nth-child(3n){animation-delay:-.9s}
 .asipar-loading-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-body.asipar-loading-visible,body.asipar-loading-visible *{cursor:none!important}
-body.asipar-loading-visible{overflow:hidden!important}
-@keyframes asipar-hex-pulse{0%,100%{opacity:.56;transform:scale(.78)}50%{opacity:1;transform:scale(1.08)}}
-@keyframes asipar-dot-pulse{0%,100%{opacity:.18;transform:scale(.72)}50%{opacity:.78;transform:scale(1.16)}}
-@media(hover:none),(pointer:coarse),(max-width:720px){.asipar-loading-mark{left:50vw!important;top:50vh!important;top:50dvh!important}}
+@keyframes asipar-hex-pulse{0%,100%{opacity:.58;transform:scale(.78)}48%{opacity:1;transform:scale(1.14)}}
+@keyframes asipar-dot-pulse{0%,100%{opacity:.2;transform:scale(.72)}50%{opacity:.82;transform:scale(1.18)}}
 @media(prefers-reduced-motion:reduce){.asipar-loading-screen{transition:none}.asipar-loading-hexes polygon,.asipar-loading-dots circle{animation:none!important;opacity:.85}}
 
 /* AnimaSipar motion language: playful, editorial, restrained */
@@ -912,36 +916,7 @@ html[data-theme="light"] .mobile-bottom-nav{
   border-color:#cbb9b1;
 }
 
-/* Brand-coloured loading screen: warm maroon with a rose pulse. */
-.asipar-loading-screen{
-  background:
-    radial-gradient(ellipse at 50% 46%,#713348 0%,#512638 43%,#351c29 78%,#281722 100%);
-}
-.asipar-loading-screen:before{
-  content:"";position:absolute;left:50%;top:50%;width:230px;height:230px;
-  border-radius:50%;transform:translate(-50%,-50%);
-  background:radial-gradient(circle,#df9eaa24 0%,#b85c7620 38%,#b85c7600 72%);
-  animation:asipar-loader-breathe 2.25s ease-in-out infinite;
-}
-.asipar-loading-mark{filter:drop-shadow(0 8px 22px #170a123d)}
-.asipar-loading-hexes polygon{fill:#f3d9d9;animation:asipar-hex-pulse 1.16s cubic-bezier(.42,0,.3,1) infinite}
-.asipar-loading-hexes polygon:nth-child(3n){fill:#d98c9a}
-.asipar-loading-hexes polygon:nth-child(4n){animation-delay:-.29s}
-.asipar-loading-hexes polygon:nth-child(4n+1){animation-delay:-.58s}
-.asipar-loading-hexes polygon:nth-child(4n+2){animation-delay:-.87s}
-.asipar-loading-dots circle{fill:#edb9c2;opacity:.5;animation:asipar-dot-pulse 1.55s ease-in-out infinite}
-@keyframes asipar-hex-pulse{
-  0%,100%{opacity:.58;transform:scale(.78)}
-  48%{opacity:1;transform:scale(1.14)}
-}
-@keyframes asipar-dot-pulse{
-  0%,100%{opacity:.2;transform:scale(.72)}
-  50%{opacity:.82;transform:scale(1.18)}
-}
-@keyframes asipar-loader-breathe{
-  0%,100%{opacity:.45;scale:.88}
-  50%{opacity:1;scale:1.08}
-}
+/* The loading mark stays transparent and centered; palette is handled by the hex/dot fills. */
 
 /* One custom cursor: a single pendulum cord and weighted bead. */
 :root:not([data-theme="dark"]){
@@ -995,7 +970,6 @@ body.asipar-custom-cursor,
 body.asipar-custom-cursor *,
 body.asipar-custom-cursor *:before,
 body.asipar-custom-cursor *:after{cursor:none!important}
-body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden!important}
 @media(hover:none),(pointer:coarse),(max-width:720px){
   .asipar-cursor{display:none!important}
 }
@@ -1008,30 +982,20 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   screen.className='asipar-loading-screen';
   screen.setAttribute('role','status');
   screen.setAttribute('aria-live','polite');
-  screen.setAttribute('aria-label','Memuat AnimaSipar');
+  screen.setAttribute('aria-label','Memuat halaman AnimaSipar');
   const hexPositions=[[70,46,7],[90,46,7],[110,46,7],[52,64,7],[76,64,8],[100,64,8],[124,64,7],[42,82,7],[66,82,8],[90,82,10],[114,82,8],[138,82,7],[52,100,7],[76,100,8],[100,100,8],[124,100,7],[70,118,7],[90,118,7],[110,118,7]];
   const hexes=hexPositions.map(([x,y,r])=>'<polygon points="'+x+','+(y-r)+' '+(x+r*.86)+','+(y-r/2)+' '+(x+r*.86)+','+(y+r/2)+' '+x+','+(y+r)+' '+(x-r*.86)+','+(y+r/2)+' '+(x-r*.86)+','+(y-r/2)+'"/>').join('');
   const dots=[[90,15,1.5],[122,22,1],[145,48,1.4],[155,82,1.2],[145,116,1],[122,142,1.5],[90,151,1.2],[58,142,1],[35,116,1.5],[25,82,1],[35,48,1.2],[58,22,1.3],[90,31,1],[132,82,1],[90,133,1],[48,82,1]];
   const dotMarkup=dots.map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>').join('');
-  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Memuat halaman dan data…</span>';
+  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Memuat halaman…</span>';
   document.body.appendChild(screen);
   const pending=new Set();
   let sequence=0,delayTimer=null,visible=false;
-  const finePointer=()=>window.matchMedia('(hover:hover) and (pointer:fine)').matches&&window.innerWidth>720;
-  const moveWithPointer=event=>{
-    if(!finePointer())return;
-    screen.style.setProperty('--asipar-loader-x',event.clientX+'px');
-    screen.style.setProperty('--asipar-loader-y',event.clientY+'px');
-  };
-  window.addEventListener('pointermove',moveWithPointer,{passive:true});
   const reveal=()=>{
     delayTimer=null;
-    if(!pending.size)return;
-    visible=true;
-    screen.classList.add('is-visible');
-    document.body.classList.add('asipar-loading-visible');
+    if(pending.size){visible=true;screen.classList.add('is-visible');}
   };
-  const start=({delay=160}={})=>{
+  const start=({delay=100}={})=>{
     const token=++sequence;
     pending.add(token);
     if(pending.size===1&&!visible){
@@ -1044,17 +1008,11 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
       finished=true;
       pending.delete(token);
       if(pending.size)return;
-      clearTimeout(delayTimer);
-      delayTimer=null;
-      if(visible){
-        visible=false;
-        screen.classList.remove('is-visible');
-        document.body.classList.remove('asipar-loading-visible');
-      }
+      clearTimeout(delayTimer);delayTimer=null;visible=false;
+      screen.classList.remove('is-visible');
     };
   };
   window.AnimaSiparLoading={start};
-  window.__ANIMASIPAR_BOOT_LOADING_FINISH=start({delay:160});
 })();
 </script><script>
 (function(){
@@ -1751,9 +1709,16 @@ function App() {
         })
         .sort((a, b) => (a.status === b.status ? String(a.start_date || '9999-12-31').localeCompare(String(b.start_date || '9999-12-31')) : a.status === 'ongoing' ? -1 : 1));
     }, [archiveSyncRevision]);
+    const showPageTransition = () => {
+      const stop=window.AnimaSiparLoading?.start({delay:90});
+      if(!stop)return;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>window.setTimeout(stop,210)));
+    };
+    const isMainNavPage = value => ['home','films','studios','festivals'].includes(value);
     const go = (p,options={}) => {
       const nextQuery=options.query!==undefined?String(options.query):query;
       const nextUrl=appPageUrl(p,nextQuery),currentUrl=window.location.pathname+window.location.search;
+      if(page!==p&&isMainNavPage(page)&&isMainNavPage(p))showPageTransition();
       if(currentUrl!==nextUrl){
         if(options.replace)window.history.replaceState({page:p},'',nextUrl);
         else window.history.pushState({page:p},'',nextUrl);
@@ -1769,12 +1734,12 @@ function App() {
         if(page==='films')window.history.replaceState({page:'films'},'',nextUrl);
         else window.history.pushState({page:'films'},'',nextUrl);
       }
+      if(page!=='films'&&isMainNavPage(page))showPageTransition();
       setQuery(next);
       if(page!=='films'){setPage('films');setProfileView(null);setSelectedFilm(null);setSelectedOrg(null);setSelectedCreator(null);setSelectedFestival(null);}
     };
     const loadFilmDiscussion = async film => {
       if(PREVIEW_READ_ONLY||!film) return;
-      const stopLoading=window.AnimaSiparLoading?.start({delay:160});
       const filmId=String(film.serverFilmId||film.id);
       const headers={'X-Device-ID':deviceId};
       try{
@@ -1821,7 +1786,6 @@ function App() {
           setFilmCredits(old=>({...old,[film.id]:Array.isArray(creditsData.results)?creditsData.results:[]}));
         }
       }catch(error){console.warn('Gagal memuat diskusi film',error);}
-      finally{stopLoading?.();}
     };
     const writeOverlayAddress = (parameter, value, replace=false) => {
       const url=new URL(window.location.href);
@@ -3381,7 +3345,7 @@ modal === 'credit-request' && React.createElement("div", { className:"overlay", 
             hoverTip.kicker && React.createElement("small", { className: "tip-kicker" }, hoverTip.kicker),
             (hoverTip.lines || []).map((line, i) => React.createElement("small", { key: i }, line)))));
 }
-const mountAnimaSipar=()=>{try{ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App,null));}catch(error){console.error('AnimaSipar gagal menampilkan halaman.',error);}finally{requestAnimationFrame(()=>{window.__ANIMASIPAR_BOOT_LOADING_FINISH?.();window.__ANIMASIPAR_BOOT_LOADING_FINISH=null;});}};
+const mountAnimaSipar=()=>{try{ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App,null));}catch(error){console.error('AnimaSipar gagal menampilkan halaman.',error);}};
 Promise.resolve(window.ANIMASIPAR_SYNC_PROMISE).then(mountAnimaSipar,mountAnimaSipar);
 </script><script>
 /* AnimaSipar visual-edit runtime. Incremental DOM observation keeps the site and editor responsive. */
