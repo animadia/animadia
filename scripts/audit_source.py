@@ -93,7 +93,7 @@ print("PASS: repository paths and text files use only the AnimaSipar identity")
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
 worker = (ROOT / "api/animasipar-api-worker-system-v1.js").read_text(encoding="utf-8")
 admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
-public_list = re.search(r"async function listPublicFilms\\(db, url\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
+public_list = re.search(r"async function listPublicFilms\(db, url\)\s*\{(.*?)\n\}", worker, re.S)
 if not public_list:
     raise SystemExit("FAIL: public film listing query not found")
 for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL", "m.approval_status='approved'"):
