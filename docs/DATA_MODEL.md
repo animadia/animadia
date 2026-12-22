@@ -32,3 +32,16 @@ A source record is not proof that the film already exists in D1 or is safe to pu
 ## Required follow-up
 
 Add a complete migration ledger, schema snapshot, backup/restore procedure, pre/post checks, tests for foreign keys/uniqueness/authorization, and a mapping report that accounts for all 587 source records.
+
+
+## Public catalogue visibility gates
+
+A film appears in the public catalogue only when all three conditions are true:
+
+- `publication_status = 'published'`
+- `verification_status = 'verified'`
+- `archived_at IS NULL`
+
+A linked poster is returned to the public website only when its media asset is not archived and `approval_status = 'approved'`. External poster URLs added through Admin are intentionally created with an initial `approval_status = 'pending'` and must pass the media review queue. This does not imply that the film record itself is unpublished.
+
+The Admin film list includes drafts, review-pending records, and archived records. Its public-ready count must therefore be calculated from the three film visibility conditions above, not from publication status alone.

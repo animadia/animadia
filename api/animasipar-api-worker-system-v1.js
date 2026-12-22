@@ -370,6 +370,7 @@ async function listAdminRows(db, kind) {
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
+      (SELECT approval_status FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_approval_status,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
       FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
@@ -1169,7 +1170,7 @@ async function listPublicFilms(db, url) {
   const from = Number(url.searchParams.get("year_from")), to = Number(url.searchParams.get("year_to"));
   const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 24),1),100);
   const offset = Math.max(Number(url.searchParams.get("offset") || 0),0);
-  const where = ["f.publication_status='published'","f.archived_at IS NULL"];
+  const where = ["f.publication_status='published'","f.verification_status='verified'","f.archived_at IS NULL"];
   const binds = [];
   if (q) { where.push("(f.title LIKE ? OR f.legacy_creator_text LIKE ? OR f.legacy_studio_text LIKE ? OR f.year_or_period_note LIKE ? OR f.synopsis LIKE ?)"); const p=`%${q}%`; binds.push(p,p,p,p,p); }
   if (category) { where.push("f.production_category=?"); binds.push(category); }
@@ -2507,7 +2508,7 @@ export default {
         return json({ok:true,film_id:filmId,documents:documentRows,videos:videos.results||[]},200,origin);
       }
       if (request.method !== "GET") return json({error:"Method not allowed"},405,origin);
-      if (url.pathname === "/api/v1/films") return cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,600);
+      if (url.pathname === "/api/v1/films") return cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120);
       const filmMatch=url.pathname.match(/^\/api\/v1\/films\/([^/]+)$/);
       if(filmMatch){
         await ensureArchiveFilmMetadata(db);

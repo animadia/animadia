@@ -91,6 +91,20 @@ print("PASS: repository paths and text files use only the AnimaSipar identity")
 
 # Verify the embedded public catalogue without modifying it.
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
+worker = (ROOT / "api/animasipar-api-worker-system-v1.js").read_text(encoding="utf-8")
+admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
+public_list = re.search(r"async function listPublicFilms\(db, url\)\s*\{(.*?)\n\}", worker, re.S)
+if not public_list:
+    raise SystemExit("FAIL: public film listing query not found")
+for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL", "m.approval_status='approved'"):
+    if required not in public_list.group(1):
+        raise SystemExit("FAIL: public film or poster visibility gate is missing: " + required)
+if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120)' not in worker:
+    raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
+if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
+    raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
+print("PASS: public film visibility, poster approval, and Admin sync status contracts")
+
 m = re.search(r"window\.ANIMASIPAR_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
 if not m:
     raise SystemExit("FAIL: embedded website catalogue JSON not found")
