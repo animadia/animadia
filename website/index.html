@@ -918,70 +918,45 @@ html[data-theme="light"] .mobile-bottom-nav{
 
 /* The loading mark stays transparent and centered; palette is handled by the hex/dot fills. */
 
-/* One custom cursor: a single pendulum cord and weighted bead. */
+/* AnimaSipar split-tone cursor: diamond pointer + hourglass text selector. */
 :root:not([data-theme="dark"]){
-  --asipar-cursor-cord:#76283d;
-  --asipar-cursor-bead:#f0e2dc;
-  --asipar-cursor-bead-stroke:#76283d;
+  --asipar-cursor-left:#76283d;
+  --asipar-cursor-right:#f1e4dd;
+  --asipar-cursor-outline:#542235;
 }
 [data-theme="dark"]{
-  --asipar-cursor-cord:#dfabb6;
-  --asipar-cursor-bead:#302127;
-  --asipar-cursor-bead-stroke:#dfabb6;
+  --asipar-cursor-left:#e6c7ce;
+  --asipar-cursor-right:#482735;
+  --asipar-cursor-outline:#e6c7ce;
 }
 .asipar-cursor{
-  --asipar-cursor-x:-120px;
-  --asipar-cursor-y:-120px;
-  --asipar-cursor-angle:0deg;
-  position:fixed;left:0;top:0;width:48px;height:48px;
+  --asipar-cursor-x:-120px;--asipar-cursor-y:-120px;
+  position:fixed;left:0;top:0;width:56px;height:56px;
   z-index:2147483002;pointer-events:none;opacity:0;visibility:hidden;
   transform:translate3d(var(--asipar-cursor-x),var(--asipar-cursor-y),0);
-  will-change:transform;
-  transition:opacity .16s ease,visibility .16s ease;
+  will-change:transform;transition:opacity .14s ease,visibility .14s ease;
 }
 .asipar-cursor.is-active{opacity:1;visibility:visible}
-.asipar-cursor svg{display:block;width:56px;height:56px;overflow:visible}
-.asipar-pendulum-body{
-  transform:rotate(var(--asipar-cursor-angle));
-  transform-origin:28px 4px;
-  transition:filter .18s ease;
-}
-.asipar-keyframe-body{display:none;transform:none;transform-origin:28px 28px}
-body[data-asipar-cursor="keyframe"] .asipar-pendulum-body{display:none!important;visibility:hidden!important}
-body[data-asipar-cursor="keyframe"] .asipar-keyframe-body{display:block!important;visibility:visible!important}
-.asipar-keyframe-diamond{fill:var(--asipar-cursor-bead);stroke:var(--asipar-cursor-cord);stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 2px 2px #27111a25)}
-.asipar-keyframe-core{fill:var(--asipar-cursor-cord)}
-.asipar-pendulum-cord{
-  stroke:var(--asipar-cursor-cord);
-  stroke-width:3;
-  stroke-linecap:round;
-  fill:none;
-}
-.asipar-pendulum-pivot{
-  fill:var(--asipar-cursor-cord);
-  stroke:none;
-}
-.asipar-pendulum-bead{
-  fill:var(--asipar-cursor-bead-stroke);
-  stroke:none;
-  transform-box:fill-box;
-  transform-origin:center;
-  transition:transform .18s cubic-bezier(.2,.85,.25,1.25),fill .18s ease;
-  filter:drop-shadow(0 2px 2px #27111a35);
-}
-.asipar-cursor.is-interactive .asipar-pendulum-bead{transform:scale(1.18)}
-.asipar-cursor.is-pressed .asipar-pendulum-bead{transform:scale(.78)}
+.asipar-cursor svg{display:block;width:56px;height:56px;overflow:visible;transform-origin:center;transition:transform .14s cubic-bezier(.2,.85,.25,1.2)}
+.asipar-cursor.is-mirrored:not(.is-base-mirrored) svg,
+.asipar-cursor.is-base-mirrored:not(.is-mirrored) svg{transform:scaleX(-1)}
+.asipar-pointer-mode{display:block}
+.asipar-text-mode{display:none}
+.asipar-cursor.is-text-mode .asipar-pointer-mode{display:none}
+.asipar-cursor.is-text-mode .asipar-text-mode{display:block}
+.asipar-cursor-half-left{fill:var(--asipar-cursor-left)}
+.asipar-cursor-half-right{fill:var(--asipar-cursor-right)}
+.asipar-cursor-outline{fill:none;stroke:var(--asipar-cursor-outline);stroke-width:2.4;stroke-linejoin:round;stroke-linecap:round}
+.asipar-cursor-divider{stroke:var(--asipar-cursor-outline);stroke-width:1.7;stroke-linecap:round}
+.asipar-cursor.is-pressed svg{transform:scale(.91)}
+.asipar-cursor.is-pressed.is-base-mirrored:not(.is-mirrored) svg,
+.asipar-cursor.is-pressed.is-mirrored:not(.is-base-mirrored) svg{transform:scaleX(-1) scale(.91)}
 body.asipar-custom-cursor,
 body.asipar-custom-cursor *,
 body.asipar-custom-cursor *:before,
 body.asipar-custom-cursor *:after{cursor:none!important}
-@media(hover:none),(pointer:coarse),(max-width:720px){
-  .asipar-cursor{display:none!important}
-}
-@media(prefers-reduced-motion:reduce){
-  .asipar-cursor{transition:none!important}
-  .asipar-pendulum-bead{transition:none!important}
-}
+@media(hover:none),(pointer:coarse),(max-width:720px){.asipar-cursor{display:none!important}}
+@media(prefers-reduced-motion:reduce){.asipar-cursor,.asipar-cursor svg{transition:none!important}}
 /* AnimaSipar native-code context menu */
 .asipar-context-menu{
   --ctx-bg:var(--panel,#f7f1ec);--ctx-bg2:var(--panel2,#eae0da);
@@ -1021,9 +996,27 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .asipar-context-item[hidden],.asipar-context-emoji-grid[hidden]{display:none!important}
 .asipar-context-item svg{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .asipar-context-item .context-shortcut{margin-left:auto;color:var(--ctx-muted);font-size:10px}
-.asipar-context-emoji-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:3px;padding:7px 4px 4px}
-.asipar-context-emoji-grid button{height:34px;border:0;border-radius:7px;background:transparent;font-size:19px;cursor:pointer}
-.asipar-context-emoji-grid button:hover{background:color-mix(in srgb,var(--ctx-red) 12%,transparent);transform:scale(1.08)}
+.asipar-context-emoji-panel{padding:6px 2px 3px}
+.asipar-context-emoji-panel[hidden]{display:none!important}
+.asipar-context-emoji-search{
+  display:block;width:100%;height:30px;margin:0 0 6px;padding:5px 9px;
+  border:1px solid var(--ctx-line);border-radius:8px;outline:none;
+  background:var(--ctx-bg);color:var(--ctx-ink);font:12px/1.2 system-ui,sans-serif;
+}
+.asipar-context-emoji-search:focus{border-color:var(--ctx-red);box-shadow:0 0 0 2px color-mix(in srgb,var(--ctx-red) 14%,transparent)}
+.asipar-context-emoji-grid{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding:2px;
+  max-height:122px;overflow:auto;overscroll-behavior:contain;
+}
+.asipar-context-emoji-grid button{
+  display:grid;place-items:center;height:29px;min-width:0;padding:0;
+  border:0;border-radius:7px;background:transparent;font-size:21px;line-height:1;cursor:pointer;
+  transition:transform .12s ease,background .12s ease;
+}
+.asipar-context-emoji-grid button:hover,.asipar-context-emoji-grid button:focus-visible{
+  outline:none;background:color-mix(in srgb,var(--ctx-red) 12%,transparent);transform:scale(1.28);z-index:1;
+}
+.asipar-context-emoji-empty{grid-column:1/-1;padding:10px 4px;color:var(--ctx-muted);font-size:11px;text-align:center}
 .asipar-context-toast{
   position:fixed;z-index:2147483001;left:50%;bottom:24px;transform:translateX(-50%);
   max-width:calc(100vw - 32px);padding:9px 13px;border:1px solid var(--ctx-line,#d5c6c0);
@@ -1075,15 +1068,15 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 </script><script>
 (function(){
   const cursorStorageKey='animasipar_cursor_type';
-  const normalizeCursorType=value=>value==='keyframe'?'keyframe':'pendulum';
+  const normalizeCursorType=value=>(value==='keyframe'||value==='mirrored')?'mirrored':'normal';
   const setCursorType=(value,persist=true)=>{
     const type=normalizeCursorType(value);
     document.body.dataset.asiparCursor=type;
+    document.querySelector('.asipar-cursor')?.classList.toggle('is-base-mirrored',type==='mirrored');
     if(persist){try{localStorage.setItem(cursorStorageKey,type);}catch{}}
-    window.AnimaSiparRefreshCursorAnchor?.();
     return type;
   };
-  let savedCursorType='pendulum';
+  let savedCursorType='normal';
   try{savedCursorType=normalizeCursorType(localStorage.getItem(cursorStorageKey));}catch{}
   setCursorType(savedCursorType,false);
   window.AnimaSiparSetCursorType=setCursorType;
@@ -1094,108 +1087,94 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   const cursor=document.createElement('div');
   cursor.className='asipar-cursor';
   cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<svg viewBox="0 0 56 56" focusable="false"><g class="asipar-pendulum-body"><circle class="asipar-pendulum-pivot" cx="28" cy="4" r="1.5"/><line class="asipar-pendulum-cord" x1="28" y1="4" x2="28" y2="43"/><circle class="asipar-pendulum-bead" cx="28" cy="43" r="5"/></g><g class="asipar-keyframe-body"><path class="asipar-keyframe-diamond" d="M28 8 48 28 28 48 8 28Z"/><path class="asipar-keyframe-core" d="M28 19 37 28 28 37 19 28Z"/><circle class="asipar-keyframe-core" cx="28" cy="28" r="2"/></g></svg>';
+  cursor.innerHTML='<svg viewBox="0 0 56 56" focusable="false">'+
+    '<g class="asipar-pointer-mode">'+
+      '<path class="asipar-cursor-half-left" d="M28 3 28 53 3 28Z"/>'+
+      '<path class="asipar-cursor-half-right" d="M28 3 53 28 28 53Z"/>'+
+      '<path class="asipar-cursor-outline" d="M28 3 53 28 28 53 3 28Z"/>'+
+      '<path class="asipar-cursor-divider" d="M28 4V52"/>'+
+    '</g>'+
+    '<g class="asipar-text-mode">'+
+      '<path class="asipar-cursor-half-left" d="M7 5 Q4 5 6 9 L22 24 Q26 28 22 32 L6 47 Q4 51 8 51 L28 51 L28 5Z"/>'+
+      '<path class="asipar-cursor-half-right" d="M28 5 L48 5 Q52 5 50 9 L34 24 Q30 28 34 32 L50 47 Q52 51 48 51 L28 51Z"/>'+
+      '<path class="asipar-cursor-outline" d="M7 5 Q4 5 6 9 L22 24 Q26 28 22 32 L6 47 Q4 51 8 51 L48 51 Q52 51 50 47 L34 32 Q30 28 34 24 L50 9 Q52 5 48 5Z"/>'+
+      '<path class="asipar-cursor-divider" d="M28 6V50"/>'+
+    '</g>'+
+  '</svg>';
   document.body.appendChild(cursor);
+  cursor.classList.toggle('is-base-mirrored',document.body.dataset.asiparCursor==='mirrored');
 
-  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
-  const editable='input,textarea,select,[contenteditable="true"]';
+  const editable='input,textarea,[contenteditable="true"],[contenteditable=""]';
+  const getEditable=target=>{
+    if(!target?.closest)return null;
+    const el=target.closest(editable);
+    if(!el||el.disabled||el.readOnly)return null;
+    if(el instanceof HTMLInputElement&&!['text','search','email','url','tel','password'].includes((el.type||'text').toLowerCase()))return null;
+    return el;
+  };
+  const isInteractive=target=>!!target?.closest?.('a[href],button,[role="button"],.poster,.festival-card,.directory-item,.creator,.film-video-choice,.home-era-option');
   let pointerX=-120,pointerY=-120,renderX=-120,renderY=-120;
-  let previousPointerX=null,angle=0,angularVelocity=0,lastFrame=0,raf=0;
-  let active=false,overEditable=false;
+  let raf=0,active=false,textMode=false,typingMirror=false,lastInteractive=false;
 
+  const applyTextMode=value=>{
+    if(textMode===value)return;
+    textMode=value;typingMirror=false;
+    cursor.classList.toggle('is-text-mode',textMode);
+    cursor.classList.toggle('is-mirrored',textMode?false:lastInteractive);
+  };
   const stopCursor=()=>{
-    active=false;
-    cursor.classList.remove('is-active','is-interactive','is-pressed');
+    active=false;raf=0;textMode=false;typingMirror=false;lastInteractive=false;
+    cursor.classList.remove('is-active','is-text-mode','is-mirrored','is-pressed');
     document.body.classList.remove('asipar-custom-cursor');
   };
-  const schedule=()=>{
-    if(!raf)raf=requestAnimationFrame(draw);
-  };
-  const refreshCursorAnchor=()=>{
-    if(!active)return;
-    const keyframeMode=document.body.dataset.asiparCursor==='keyframe';
-    cursor.style.setProperty('--asipar-cursor-y',(renderY-(keyframeMode?28:4))+'px');
-    schedule();
-  };
-  window.AnimaSiparRefreshCursorAnchor=refreshCursorAnchor;
-  const draw=timestamp=>{
-    raf=0;
-    if(!active||overEditable)return;
-    const frameScale=lastFrame?clamp((timestamp-lastFrame)/16.667,.25,2):1;
-    lastFrame=timestamp;
-
-    renderX+=(pointerX-renderX)*Math.min(.72,.48*frameScale);
-    renderY+=(pointerY-renderY)*Math.min(.72,.48*frameScale);
-
-    // A horizontal hand movement gives the bob an impulse. Gravity and damping
-    // then carry it through a natural, progressively smaller pendulum swing.
-    const gravity=-.022*Math.sin(angle);
-    angularVelocity=(angularVelocity+gravity*frameScale)*Math.pow(.988,frameScale);
-    angle=angle+angularVelocity*frameScale;
-
-    const keyframeMode=document.body.dataset.asiparCursor==='keyframe';
+  const schedule=()=>{if(!raf)raf=requestAnimationFrame(draw);};
+  const draw=()=>{
+    raf=0;if(!active)return;
+    renderX+=(pointerX-renderX)*.48;renderY+=(pointerY-renderY)*.48;
     cursor.style.setProperty('--asipar-cursor-x',(renderX-28)+'px');
-    cursor.style.setProperty('--asipar-cursor-y',(renderY-(keyframeMode?28:4))+'px');
-    cursor.style.setProperty('--asipar-cursor-angle',(angle*180/Math.PI)+'deg');
-
-    const positionMoving=Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12;
-    const pendulumMoving=Math.abs(angle)>.0015||Math.abs(angularVelocity)>.001;
-    if(positionMoving||pendulumMoving)schedule();
-    else lastFrame=0;
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-28)+'px');
+    if(Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12)schedule();
   };
-
+  const updateTargetMode=target=>{
+    const editableTarget=getEditable(target);
+    if(editableTarget){lastInteractive=false;applyTextMode(true);return;}
+    applyTextMode(false);
+    lastInteractive=isInteractive(target);
+    cursor.classList.toggle('is-mirrored',lastInteractive);
+  };
   window.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch')return;
-    if(event.target?.closest?.(editable)){
-      overEditable=true;
-      stopCursor();
-      return;
-    }
-    overEditable=false;
-    const nextX=event.clientX,nextY=event.clientY;
-    if(previousPointerX!==null){
-      const movementX=nextX-previousPointerX;
-      angularVelocity=clamp(angularVelocity+movementX*.00048,-.092,.092);
-    }else{
-      renderX=nextX;renderY=nextY;
-    }
-    previousPointerX=nextX;
-    pointerX=nextX;pointerY=nextY;
-    active=true;
-    cursor.classList.add('is-active');
+    pointerX=event.clientX;pointerY=event.clientY;
+    if(!active){renderX=pointerX;renderY=pointerY;}
+    updateTargetMode(event.target);
+    active=true;cursor.classList.add('is-active');
     document.body.classList.add('asipar-custom-cursor');
     schedule();
   },{passive:true});
-
-  document.addEventListener('pointerover',event=>{
-    if(!active)return;
-    if(event.target?.closest?.(editable)){
-      overEditable=true;
-      stopCursor();
-      return;
-    }
-    overEditable=false;
-    const interactive=event.target?.closest?.('a,button,[role="button"],.poster,.festival-card,.directory-item,.creator,.film-video-choice,.home-era-option');
-    cursor.classList.toggle('is-interactive',!!interactive);
+  document.addEventListener('pointerover',event=>{if(active)updateTargetMode(event.target);},true);
+  document.addEventListener('pointerdown',()=>{
+    if(active)cursor.classList.add('is-pressed','is-mirrored');
   },true);
-  document.addEventListener('pointerdown',()=>cursor.classList.add('is-pressed'),true);
-  window.addEventListener('pointerup',()=>cursor.classList.remove('is-pressed'),true);
-  window.addEventListener('blur',()=>{
-    previousPointerX=null;lastFrame=0;stopCursor();
-  });
-  document.documentElement.addEventListener('pointerleave',()=>{
-    previousPointerX=null;lastFrame=0;stopCursor();
-  });
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){lastFrame=0;stopCursor();}
-  });
-  const onMediaChange=event=>{
-    if(!event.matches)stopCursor();
-  };
-  if(media.addEventListener)media.addEventListener('change',onMediaChange);
-  else media.addListener(onMediaChange);
-})();
-</script><script>(function(){
+  window.addEventListener('pointerup',()=>{
+    cursor.classList.remove('is-pressed');
+    cursor.classList.toggle('is-mirrored',textMode?typingMirror:lastInteractive);
+  },true);
+  document.addEventListener('input',event=>{
+    if(!getEditable(event.target)||!active)return;
+    textMode=true;cursor.classList.add('is-text-mode');
+    typingMirror=!typingMirror;cursor.classList.toggle('is-mirrored',typingMirror);
+  },true);
+  document.addEventListener('compositionend',event=>{
+    if(!getEditable(event.target)||!active)return;
+    textMode=true;cursor.classList.add('is-text-mode');
+    typingMirror=!typingMirror;cursor.classList.toggle('is-mirrored',typingMirror);
+  },true);
+  window.addEventListener('blur',stopCursor);
+  document.documentElement.addEventListener('pointerleave',stopCursor);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCursor();});
+  const onMediaChange=event=>{if(!event.matches)stopCursor();};
+  if(media.addEventListener)media.addEventListener('change',onMediaChange);else media.addListener(onMediaChange);
+})();</script><script>(function(){
   if(window.__ANIMASIPAR_CONTEXT_MENU_READY)return;
   window.__ANIMASIPAR_CONTEXT_MENU_READY=true;
   const menu=document.createElement('div');
@@ -1205,17 +1184,15 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   menu.setAttribute('aria-label','Menu AnimaSipar');
   menu.innerHTML=
     '<div class="asipar-context-types">'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="pendulum" aria-label="Pilih kursor pendulum" aria-pressed="true">'+
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="3" r="1.7" fill="#76283d"/><path d="M15 4.5v17" stroke="#76283d" stroke-width="2.2" stroke-linecap="round"/><circle cx="15" cy="23" r="3.5" fill="#e7cbd0" stroke="#76283d" stroke-width="1.2"/></svg></button>'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="keyframe" aria-label="Pilih kursor keyframe" aria-pressed="false">'+
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 28 15 15 28 2 15Z" fill="#f0e2dc" stroke="#76283d" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 9 21 15 15 21 9 15Z" fill="#c77a88"/><circle cx="15" cy="15" r="1.7" fill="#76283d"/></svg></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="normal" aria-label="Orientasi kursor pertama" aria-pressed="true">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 15 28 2 15Z" fill="#76283d"/><path d="M15 2 28 15 15 28Z" fill="#f0e2dc"/><path d="M15 2 28 15 15 28 2 15Z" fill="none" stroke="#542235" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3V27" stroke="#542235" stroke-width="1.3"/></svg></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="mirrored" aria-label="Orientasi kursor kedua" aria-pressed="false">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 15 28 2 15Z" fill="#f0e2dc"/><path d="M15 2 28 15 15 28Z" fill="#76283d"/><path d="M15 2 28 15 15 28 2 15Z" fill="none" stroke="#542235" stroke-width="1.7" stroke-linejoin="round"/><path d="M15 3V27" stroke="#542235" stroke-width="1.3"/></svg></button>'+
     '</div>'+
     '<div class="asipar-context-separator"></div>'+
     '<button type="button" class="asipar-context-item" data-action="reload"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg><span>Muat ulang</span></button>'+
     '<button type="button" class="asipar-context-item" data-action="emoji" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg><span>Emoji</span><span class="context-shortcut">›</span></button>'+
-    '<div class="asipar-context-emoji-grid" hidden>'+
-      ['😀','😄','😊','😂','🥹','😍','🤔','😭','😎','👍','👏','❤️','✨','⭐','🔥','🎬','🎨','🎞️','🎥','🧡','💡','🫶','🙏','🇮🇩'].map(x=>'<button type="button" data-emoji="'+x+'" aria-label="Sisipkan '+x+'">'+x+'</button>').join('')+
-    '</div>'+
+    '<div class="asipar-context-emoji-panel" hidden><input class="asipar-context-emoji-search" type="search" placeholder="Cari emoji..." aria-label="Cari emoji" autocomplete="off" spellcheck="false"><div class="asipar-context-emoji-grid"></div></div>'+
     '<button type="button" class="asipar-context-item" data-action="copy" hidden><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>Salin</span><span class="context-shortcut">Ctrl+C</span></button>'+
     '<button type="button" class="asipar-context-item" data-action="cut" hidden><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 8 12 10M8 16l12-10"/></svg><span>Potong</span><span class="context-shortcut">Ctrl+X</span></button>'+
     '<button type="button" class="asipar-context-item" data-action="paste" hidden><svg viewBox="0 0 24 24"><path d="M8 5H5v16h14V5h-3M9 3h6v4H9zM9 13h6M9 17h6"/></svg><span>Tempel</span><span class="context-shortcut">Ctrl+V</span></button>'+
@@ -1228,6 +1205,32 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   toast.className='asipar-context-toast';toast.setAttribute('role','status');document.body.appendChild(toast);
   let toastTimer=0,contextState=null,selectedLink='';
   const q=selector=>menu.querySelector(selector);
+  const emojiChoices=[
+    ['😀','senyum bahagia happy smile'],['😄','senyum tertawa grin'],['😊','senyum ramah malu'],
+    ['😂','tertawa ngakak lucu'],['🥹','terharu terima kasih'],['😍','cinta suka kagum'],
+    ['🤔','berpikir bingung'],['😭','menangis sedih'],['😎','keren cool'],
+    ['👍','setuju jempol oke'],['👏','tepuk tangan apresiasi'],['❤️','hati cinta love'],
+    ['✨','kilau sparkle'],['⭐','bintang star'],['🔥','api keren populer'],
+    ['🎬','film bioskop slate'],['🎨','seni gambar art'],['🎞️','film reel animasi'],
+    ['🎥','kamera video'],['🧡','hati oranye'],['💡','ide lampu'],['🫶','sayang dukungan'],
+    ['🙏','terima kasih doa'],['🇮🇩','indonesia bendera'],['🎭','teater drama'],
+    ['🖌️','kuas melukis'],['🧩','puzzle teka teki'],['📽️','proyektor film'],
+    ['🌟','bintang bersinar'],['🌈','pelangi warna'],['🚀','roket cepat'],
+    ['🎉','perayaan pesta'],['💬','komentar pesan'],['📝','catatan menulis'],
+    ['✅','centang selesai'],['❗','seru penting'],['💯','seratus sempurna'],
+    ['👀','melihat mata'],['🙌','hore tangan'],['🤝','sepakat kerja sama'],
+    ['🌻','bunga matahari'],['🐣','anak ayam'],['🐱','kucing'],['🐻','beruang'],['🍿','popcorn film']
+  ];
+  const renderEmojiChoices=(query='')=>{
+    const term=String(query||'').trim().toLocaleLowerCase('id');
+    const grid=q('.asipar-context-emoji-grid');
+    const matches=emojiChoices.filter(([emoji,keywords])=>!term||(emoji+' '+keywords).toLocaleLowerCase('id').includes(term));
+    grid.innerHTML=matches.length
+      ?matches.map(([emoji,keywords])=>'<button type="button" data-emoji="'+emoji+'" aria-label="Sisipkan '+keywords.split(' ')[0]+'">'+emoji+'</button>').join('')
+      :'<div class="asipar-context-emoji-empty">Emoji tidak ditemukan</div>';
+  };
+  renderEmojiChoices('');
+  q('.asipar-context-emoji-search').addEventListener('input',event=>renderEmojiChoices(event.target.value));
   const isEditable=el=>{
     if(!el||el.nodeType!==1)return false;
     if(el.isContentEditable)return true;
@@ -1255,16 +1258,18 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     clearTimeout(toastTimer);toastTimer=window.setTimeout(()=>toast.classList.remove('is-visible'),1900);
   };
   const setCursorType=type=>{
-    const normalized=type==='keyframe'?'keyframe':'pendulum';
+    const normalized=type==='mirrored'?'mirrored':'normal';
     try{localStorage.setItem('animasipar_cursor_type',normalized);}catch{}
     document.body.dataset.asiparCursor=normalized;
     window.AnimaSiparSetCursorType?.(normalized,false);
     menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===normalized)));
-    notify('Ikon kursor: '+(normalized==='keyframe'?'Keyframe':'Pendulum'));
+    notify('Orientasi cursor diperbarui');
   };
   const closeMenu=()=>{
     menu.classList.remove('is-open');menu.style.display='none';
-    q('.asipar-context-emoji-grid').hidden=true;
+    q('.asipar-context-emoji-panel').hidden=true;
+    q('.asipar-context-emoji-search').value='';
+    renderEmojiChoices('');
     contextState=null;selectedLink='';
   };
   const placeMenu=(x,y)=>{
@@ -1346,8 +1351,10 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     q('[data-action="emoji"]').hidden=!editable;
     q('.asipar-context-link-separator').hidden=!link;
     ['copy-link','open-link','open-new-tab'].forEach(action=>{q('[data-action="'+action+'"]').hidden=!link;});
-    q('.asipar-context-emoji-grid').hidden=true;
-    menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===(document.body.dataset.asiparCursor||'pendulum'))));
+    q('.asipar-context-emoji-panel').hidden=true;
+    q('.asipar-context-emoji-search').value='';
+    renderEmojiChoices('');
+    menu.querySelectorAll('[data-cursor-type]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.cursorType===(document.body.dataset.asiparCursor||'normal'))));
     placeMenu(event.clientX,event.clientY);
   };
   menu.addEventListener('click',async event=>{
@@ -1358,8 +1365,15 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     const action=event.target.closest('[data-action]')?.dataset.action;
     if(!action)return;
     if(action==='emoji'){
-      const grid=q('.asipar-context-emoji-grid');grid.hidden=!grid.hidden;
-      placeMenu(parseFloat(menu.style.left)||8,parseFloat(menu.style.top)||8);return;
+      const panel=q('.asipar-context-emoji-panel');
+      panel.hidden=!panel.hidden;
+      if(!panel.hidden){
+        q('.asipar-context-emoji-search').value='';
+        renderEmojiChoices('');
+        placeMenu(parseFloat(menu.style.left)||8,parseFloat(menu.style.top)||8);
+        q('.asipar-context-emoji-search').focus({preventScroll:true});
+      }else placeMenu(parseFloat(menu.style.left)||8,parseFloat(menu.style.top)||8);
+      return;
     }
     const state=contextState;
     if(action==='reload'){closeMenu();window.location.reload();return;}
