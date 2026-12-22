@@ -369,10 +369,27 @@ async function saveArchiveOrganizationMetadata(db, organizationId, body) {
     .bind(organizationId,value).run();
 }
 
-async function listAdminRows(db, kind) {
-  const cfg = TABLES[kind];
+function adminListWindow(url){
+  const all=url.searchParams.get("all")==="1";
+  const page=Math.max(1,Math.min(100000,Math.trunc(Number(url.searchParams.get("page")||1)||1)));
+  const limit=all?10000:Math.max(1,Math.min(100,Math.trunc(Number(url.searchParams.get("limit")||20)||20)));
+  const q=String(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_]/g,"");
+  return {all,page,limit,offset:all?0:(page-1)*limit,q};
+}
+function adminSearchFilter(q,fields){
+  if(!q)return {sql:"",binds:[]};
+  return {sql:" WHERE ("+fields.map(field=>field+" LIKE ?").join(" OR ")+")",binds:fields.map(()=>"%"+q+"%")};
+}
+async function listAdminRows(db, kind, url) {
+  const page=adminListWindow(url);
+  let results=[],total=0;
   if (kind === "films") {
     await ensureArchiveFilmMetadata(db);
+    const search=adminSearchFilter(page.q,["f.title","f.film_id","f.legacy_no","f.legacy_creator_text","f.legacy_studio_text","f.production_category","f.publication_status","f.verification_status","f.year_or_period_note","CAST(f.release_year AS TEXT)"]);
+    if(!page.all){
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds).first();
+      total=Number(count?.total||0);
+    }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
@@ -380,28 +397,41 @@ async function listAdminRows(db, kind) {
       (SELECT approval_status FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_approval_status,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-      ORDER BY f.updated_at DESC LIMIT 3000`).all();
-    return {...result,results:await attachV7FilmBanners(db,result.results||[])};
-  }
-  if (kind === "organizations") {
+      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id${search.sql}
+      ORDER BY f.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=await attachV7FilmBanners(db,result.results||[]);
+  } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
-    return db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
+    const search=adminSearchFilter(page.q,["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"]);
+    if(!page.all){
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM organizations o"+search.sql).bind(...search.binds).first();
+      total=Number(count?.total||0);
+    }
+    const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
-      ORDER BY o.updated_at DESC LIMIT 3000`).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
+      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=result.results||[];
+  } else {
+    const search=adminSearchFilter(page.q,["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"]);
+    if(!page.all){
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+search.sql).bind(...search.binds).first();
+      total=Number(count?.total||0);
+    }
+    const result=await db.prepare(`SELECT e.*,
+      (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
+      (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
+      (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+    results=result.results||[];
   }
-  return db.prepare(`SELECT e.*,
-    (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
-    (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
-    (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-    (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-    FROM festival_events e ORDER BY e.updated_at DESC LIMIT 3000`).all();
+  if(page.all)total=results.length;
+  return {results,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,all:page.all};
 }
-
 async function saveMetadata(db, kind, id, body) {
   const cfg = TABLES[kind];
   if (kind === "films") {
@@ -1023,8 +1053,8 @@ async function handleAdmin(request, env, db, url, origin) {
   const kind = m[1], id = m[2] ? decodeURIComponent(m[2]) : null, archive = !!m[3], cfg = TABLES[kind];
 
   if (request.method === "GET" && !id) {
-    const data = await listAdminRows(db, kind);
-    return json({ ok: true, count: data.results.length, results: data.results }, 200, origin);
+    const data = await listAdminRows(db, kind, url);
+    return json({ ok:true,count:data.total,total:data.total,page:data.page,page_size:data.page_size,total_pages:Math.max(1,Math.ceil(data.total/Math.max(1,data.page_size))),results:data.results },200,origin);
   }
 
   if (request.method === "POST" && !id) {
