@@ -1363,12 +1363,15 @@ body.asipar-custom-cursor *:after{cursor:none!important}
       closeMenu();return;
     }
     if(action==='paste'){
+      const savedContext=contextState;
       closeMenu();
       try{
         const text=await navigator.clipboard.readText();
         if(!text){notify('Clipboard kosong');return;}
+        contextState=savedContext;
         if(!insertText(text))notify('Tidak bisa menempelkan teks di kolom ini');
-      }catch{notify('Izinkan akses clipboard atau gunakan Ctrl+V');}
+        closeMenu();
+      }catch{contextState=null;notify('Izinkan akses clipboard atau gunakan Ctrl+V');}
       return;
     }
     if(action==='copy-link'){const url=selectedLink;closeMenu();if(url)await copyText(url);return;}
