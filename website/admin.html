@@ -58,7 +58,7 @@ const priorAdminKey=atob('YW5pbWFzaWFfYWRtaW5fa2V5');
 if(!sessionStorage.getItem(ADMIN_SESSION_KEY)&&sessionStorage.getItem(priorAdminKey))sessionStorage.setItem(ADMIN_SESSION_KEY,sessionStorage.getItem(priorAdminKey));
 sessionStorage.removeItem(priorAdminKey);
 const $=id=>document.getElementById(id);
-let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSearchTerm='',loadRowsSequence=0;
+let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSearchTerm='',loadRowsSequence=0,adminTotal=0,staleListData=false,adminPageCache=new Map(),adminSearchTimer=null;
 let reviewIsOpen=false,reviewLoadInFlight=false;
 const ADMIN_PAGE_SIZE=20;
 const configs={
@@ -218,27 +218,21 @@ function renderPagination(target,totalPages){
  const pages=new Set([1,totalPages,adminPage-1,adminPage,adminPage+1]),sorted=[...pages].filter(n=>n>=1&&n<=totalPages).sort((a,b)=>a-b),parts=[];
  let previous=0;for(const n of sorted){if(previous&&n-previous>1)parts.push('<span class="page-gap">…</span>');parts.push('<button type="button" class="'+(n===adminPage?'active':'')+'" data-admin-page="'+n+'">'+n+'</button>');previous=n;}
  box.innerHTML='<button type="button" data-admin-page="'+Math.max(1,adminPage-1)+'" '+(adminPage===1?'disabled':'')+'>&lt;</button>'+parts.join('')+'<button type="button" data-admin-page="'+Math.min(totalPages,adminPage+1)+'" '+(adminPage===totalPages?'disabled':'')+'>&gt;</button>';
- box.querySelectorAll('[data-admin-page]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.adminPage);if(n!==adminPage){adminPage=n;renderRows();}});
+ box.querySelectorAll('[data-admin-page]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.adminPage);if(n!==adminPage)loadRows(n);});
 }
 function renderRows(){
- const q=adminSearchTerm.trim().toLocaleLowerCase('id-ID');
- const filtered=rows.filter(row=>!q||Object.values(row||{}).some(v=>String(v??'').toLocaleLowerCase('id-ID').includes(q)));
- const total=filtered.length,totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
+ const filtered=rows,total=adminTotal,totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
  adminPage=Math.min(Math.max(1,adminPage),totalPages);
- const start=(adminPage-1)*ADMIN_PAGE_SIZE,visible=filtered.slice(start,start+ADMIN_PAGE_SIZE);
- const pageSummary=total?'Menampilkan '+(start+1)+'–'+Math.min(start+ADMIN_PAGE_SIZE,total)+' dari '+total.toLocaleString('id-ID')+' data · '+totalPages+' halaman':'Tidak ada data yang cocok dengan pencarian.';
+ const start=(adminPage-1)*ADMIN_PAGE_SIZE,visible=filtered;
+ const pageSummary=total?'Menampilkan '+(start+1)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' data · halaman '+adminPage+' dari '+totalPages:'Tidak ada data yang cocok dengan pencarian.';
  let statusSummary='';
- if(kind==='films'){
+ if(kind==='films'&&rows.length){
   const counts={published:0,draft:0,archived:0,other:0,publicReady:0,publishedAwaitingVerification:0,verified:0,needsReview:0,unverified:0,rejected:0,posterApproved:0,posterPending:0,posterRejected:0,posterMissing:0,posterOther:0};
   for(const row of rows){
    const isArchived=!!row.archived_at||row.publication_status==='archived';
    if(isArchived)counts.archived++;
-   else if(row.publication_status==='published'){
-    counts.published++;
-    if(row.verification_status==='verified')counts.publicReady++;
-    else counts.publishedAwaitingVerification++;
-   }else if(row.publication_status==='draft')counts.draft++;
-   else counts.other++;
+   else if(row.publication_status==='published'){counts.published++;if(row.verification_status==='verified')counts.publicReady++;else counts.publishedAwaitingVerification++;}
+   else if(row.publication_status==='draft')counts.draft++;else counts.other++;
    if(row.verification_status==='verified')counts.verified++;
    else if(row.verification_status==='needs_review')counts.needsReview++;
    else if(row.verification_status==='unverified')counts.unverified++;
@@ -249,11 +243,15 @@ function renderRows(){
    else if(row.poster_approval_status==='rejected')counts.posterRejected++;
    else counts.posterOther++;
   }
-  statusSummary='\nStatus seluruh data D1: '+rows.length.toLocaleString('id-ID')+' · Layak tampil publik (Verified + Published): '+counts.publicReady.toLocaleString('id-ID')+' · Terbit belum Verified: '+counts.publishedAwaitingVerification.toLocaleString('id-ID')+' · Draft: '+counts.draft.toLocaleString('id-ID')+' · Arsip/nonaktif: '+counts.archived.toLocaleString('id-ID')+' · Status publikasi lain: '+counts.other.toLocaleString('id-ID')+' · Verified: '+counts.verified.toLocaleString('id-ID')+' · Perlu review: '+counts.needsReview.toLocaleString('id-ID')+' · Belum diverifikasi: '+counts.unverified.toLocaleString('id-ID')+' · Ditolak: '+counts.rejected.toLocaleString('id-ID')+'.\nPoster: '+counts.posterApproved.toLocaleString('id-ID')+' disetujui · '+counts.posterPending.toLocaleString('id-ID')+' menunggu persetujuan · '+counts.posterRejected.toLocaleString('id-ID')+' ditolak · '+counts.posterMissing.toLocaleString('id-ID')+' belum ada.\nWebsite hanya menampilkan film Verified + Published yang tidak diarsipkan; poster tampil setelah aset Approved. URL poster baru masuk antrean persetujuan. Judul yang sudah ada di katalog lama diperbarui, bukan dibuat duplikat.';
+  statusSummary='\nRingkasan halaman ini: '+counts.publicReady+' layak tampil publik (Verified + Published) · '+counts.publishedAwaitingVerification+' terbit belum Verified · '+counts.draft+' draft · '+counts.archived+' arsip · '+counts.needsReview+' perlu review.\nPoster halaman ini: '+counts.posterApproved+' disetujui · '+counts.posterPending+' menunggu · '+counts.posterRejected+' ditolak · '+counts.posterMissing+' belum ada.';
  }
- $('listSummary').textContent=pageSummary+statusSummary;
- if(!total){$('rows').innerHTML='<div class="empty">'+(rows.length?'Tidak ada hasil pencarian.':'Belum ada data. Tekan “Tambah data” untuk membuat entri.')+'</div>';renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);return;}
- $('rows').innerHTML=visible.map((row,i)=>{const image=displayImage(row);const pubState=!!row.archived_at||row.publication_status==='archived'?'archived':(['published','draft'].includes(row.publication_status)?row.publication_status:'unknown');const verState=['verified','needs_review','unverified','rejected'].includes(row.verification_status)?row.verification_status:'unknown';const pubLabels={published:'Terbit aktif',draft:'Draft',archived:'Arsip / nonaktif',unknown:'Publikasi belum diatur'};const verLabels={verified:'Terverifikasi',needs_review:'Perlu ditinjau',unverified:'Belum diverifikasi',rejected:'Ditolak',unknown:'Verifikasi belum diatur'};const posterState=row.poster_approval_status==='approved'?'verified':row.poster_approval_status==='pending'?'needs_review':row.poster_approval_status==='rejected'?'rejected':'unverified';const posterLabel=!image?'Belum ada':row.poster_approval_status==='approved'?'Disetujui':row.poster_approval_status==='pending'?'Menunggu persetujuan':row.poster_approval_status==='rejected'?'Ditolak':'Status belum diketahui';const statusMarkup=kind==='films'?'<div class="film-status-row"><span class="film-status-chip pub-'+pubState+'">Publikasi: '+pubLabels[pubState]+'</span><span class="film-status-chip verify-'+verState+'">Data: '+verLabels[verState]+'</span><span class="film-status-chip verify-'+posterState+'">Poster: '+posterLabel+'</span></div>':'';return `<article class="item"><div class="item-info">${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.film_title||row.provider||row.average_rating||row.documentation_type||row.video_role||row.status||'')}</div>${statusMarkup}${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions"><button class="btn secondary" data-edit="${i}">Edit</button><button class="btn danger" data-archive="${i}">Arsipkan</button></div></article>`}).join('');
+ $('listSummary').textContent=pageSummary+statusSummary+(staleListData?'\nMenampilkan cache lama untuk tab dan pencarian ini. Data hanya-baca sampai tersambung kembali.':'');
+ if(!total){
+  $('rows').innerHTML='<div class="empty">'+(adminSearchTerm?'Tidak ada hasil pencarian.':(rows.length?'Tidak ada data yang cocok.':'Belum ada data. Tekan “Tambah data” untuk membuat entri.'))+'</div>';
+  renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);return;
+ }
+ const readonly=staleListData?' disabled title="Data cache lama hanya dapat dilihat"':'';
+ $('rows').innerHTML=visible.map((row,i)=>{const image=displayImage(row);const pubState=!!row.archived_at||row.publication_status==='archived'?'archived':(['published','draft'].includes(row.publication_status)?row.publication_status:'unknown');const verState=['verified','needs_review','unverified','rejected'].includes(row.verification_status)?row.verification_status:'unknown';const pubLabels={published:'Terbit aktif',draft:'Draft',archived:'Arsip / nonaktif',unknown:'Publikasi belum diatur'};const verLabels={verified:'Terverifikasi',needs_review:'Perlu ditinjau',unverified:'Belum diverifikasi',rejected:'Ditolak',unknown:'Verifikasi belum diatur'};const posterState=row.poster_approval_status==='approved'?'verified':row.poster_approval_status==='pending'?'needs_review':row.poster_approval_status==='rejected'?'rejected':'unverified';const posterLabel=!image?'Belum ada':row.poster_approval_status==='approved'?'Disetujui':row.poster_approval_status==='pending'?'Menunggu persetujuan':row.poster_approval_status==='rejected'?'Ditolak':'Status belum diketahui';const statusMarkup=kind==='films'?'<div class="film-status-row"><span class="film-status-chip pub-'+pubState+'">Publikasi: '+pubLabels[pubState]+'</span><span class="film-status-chip verify-'+verState+'">Data: '+verLabels[verState]+'</span><span class="film-status-chip verify-'+posterState+'">Poster: '+posterLabel+'</span></div>':'';return `<article class="item"><div class="item-info">${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.film_title||row.provider||row.average_rating||row.documentation_type||row.video_role||row.status||'')}</div>${statusMarkup}${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions"><button class="btn secondary" data-edit="${i}"${readonly}>Edit</button><button class="btn danger" data-archive="${i}"${readonly}>Arsipkan</button></div></article>`}).join('');
  $('rows').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(visible[Number(b.dataset.edit)]));
  $('rows').querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>archiveRow(visible[Number(b.dataset.archive)]));
  renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);
@@ -417,53 +415,40 @@ function openEditor(row=null){
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
  $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));
 }
-async function loadRows(){
-  const requestedKind=kind,requestVersion=++loadRowsSequence;
-  const cfg=configs[requestedKind],previousRows=rows;
-  const cachedFilmRows=requestedKind==='films'?readAdminFilmCache():null;
-  $('listTitle').textContent=cfg.title;
-  $('listHint').textContent='Kelola '+cfg.singular+'; cari data di seluruh daftar dan gunakan 20 data per halaman.';
-  if(requestedKind==='films'&&!previousRows.length&&cachedFilmRows&&cachedFilmRows.age<=ADMIN_FILM_CACHE_FRESH_MS){
-   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
-   rows=cachedFilmRows.rows;adminPage=1;renderRows();
-   $('listSummary').textContent+='\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
-   return;
-  }
-  $('rows').innerHTML='<div class="empty">Memuat data…</div>';
-  try{
-   const data=await request('/api/v1/admin/'+requestedKind);
-   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
-   rows=unwrap(data);adminPage=1;renderRows();
-   if(requestedKind==='films')saveAdminFilmCache(rows);
-  }catch(e){
-   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
-   rows=previousRows.length?previousRows:(requestedKind==='films'&&cachedFilmRows?cachedFilmRows.rows:[]);
-   if(rows.length){
-    renderRows();
-    if(requestedKind==='films'&&cachedFilmRows){
-     const savedLabel=new Date(cachedFilmRows.savedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
-     $('listSummary').textContent+='\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
-    }
-   }else{
-    $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
-    $('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
-    $('rows').innerHTML='';
-   }
-   const errorCard=document.createElement('div');
-   errorCard.className='empty';
-   errorCard.setAttribute('role','alert');
-   const message=document.createElement('div');
-   const quotaError=/exceeded D1's free tier daily row read limit|d1_daily_row_read_limit|kuota baca harian d1/i.test(String(e?.message||e));
-   message.textContent=quotaError
-    ?'Kuota baca harian D1 telah habis. Data tidak terhapus. Kuota Free direset pukul 00.00 UTC (07.00 WIB); setelah itu muat ulang daftar.'
-    :'Gagal memuat daftar: '+String(e?.message||e);
-   const retry=document.createElement('button');
-   retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';
-   retry.style.marginTop='10px';retry.onclick=()=>loadRows();
-   errorCard.append(message,retry);
-   $('rows').prepend(errorCard);
-  }
+async function loadRows(targetPage=adminPage){
+ const requestedKind=kind,requestedQuery=adminSearchTerm.trim(),pageNumber=Math.max(1,Number(targetPage)||1),requestVersion=++loadRowsSequence;
+ const cfg=configs[requestedKind],cacheKey=requestedKind+'|'+pageNumber+'|'+requestedQuery,cached=adminPageCache.get(cacheKey)||null;
+ adminPage=pageNumber;
+ $('listTitle').textContent=cfg.title;
+ $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan 20 data per halaman.';
+ if(cached&&Date.now()-cached.savedAt<=30_000){
+  if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
+  rows=cached.rows;adminTotal=cached.total;staleListData=false;renderRows();
+  $('listSummary').textContent+='\nMemakai cache halaman terbaru untuk mengurangi pembacaan D1.';
+  return;
  }
+ rows=[];adminTotal=0;staleListData=false;
+ $('rows').innerHTML='<div class="empty">Memuat data…</div>';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
+ try{
+  const params=new URLSearchParams({page:String(pageNumber),limit:String(ADMIN_PAGE_SIZE)});
+  if(requestedQuery)params.set('q',requestedQuery);
+  const data=await request('/api/v1/admin/'+requestedKind+'?'+params.toString());
+  if(requestVersion!==loadRowsSequence||requestedKind!==kind||requestedQuery!==adminSearchTerm.trim())return;
+  rows=unwrap(data);adminTotal=Number(data.total??data.count??rows.length);staleListData=false;
+  adminPageCache.set(cacheKey,{rows,total:adminTotal,savedAt:Date.now()});
+  renderRows();
+ }catch(e){
+  if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
+  if(cached){rows=cached.rows;adminTotal=cached.total;staleListData=true;renderRows();}
+  else{rows=[];adminTotal=0;staleListData=false;$('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='';}
+  const errorCard=document.createElement('div');errorCard.className='empty';errorCard.setAttribute('role','alert');
+  const message=document.createElement('div');
+  const quotaError=/exceeded D1's free tier daily row read limit|d1_daily_row_read_limit|kuota baca harian d1/i.test(String(e?.message||e));
+  message.textContent=quotaError?'Kuota baca harian D1 telah habis. Data tidak terhapus. Kuota Free direset pukul 00.00 UTC (07.00 WIB); setelah itu muat ulang daftar.':'Gagal memuat daftar: '+String(e?.message||e);
+  const retry=document.createElement('button');retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';retry.style.marginTop='10px';retry.onclick=()=>loadRows(pageNumber);
+  errorCard.append(message,retry);$('rows').prepend(errorCard);
+ }
+}
 async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
  box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
