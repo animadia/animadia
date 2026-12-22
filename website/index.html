@@ -934,7 +934,7 @@ html[data-theme="light"] .mobile-bottom-nav{
   --asipar-cursor-y:-120px;
   --asipar-cursor-angle:0deg;
   position:fixed;left:0;top:0;width:48px;height:48px;
-  z-index:999998;pointer-events:none;opacity:0;visibility:hidden;
+  z-index:2147483002;pointer-events:none;opacity:0;visibility:hidden;
   transform:translate3d(var(--asipar-cursor-x),var(--asipar-cursor-y),0);
   will-change:transform;
   transition:opacity .16s ease,visibility .16s ease;
@@ -946,9 +946,9 @@ html[data-theme="light"] .mobile-bottom-nav{
   transform-origin:28px 4px;
   transition:filter .18s ease;
 }
-.asipar-keyframe-body{display:none;transform:rotate(var(--asipar-cursor-angle));transform-origin:28px 4px}
-body[data-asipar-cursor="keyframe"] .asipar-pendulum-body{display:none}
-body[data-asipar-cursor="keyframe"] .asipar-keyframe-body{display:block}
+.asipar-keyframe-body{display:none;transform:none;transform-origin:28px 28px}
+body[data-asipar-cursor="keyframe"] .asipar-pendulum-body{display:none!important;visibility:hidden!important}
+body[data-asipar-cursor="keyframe"] .asipar-keyframe-body{display:block!important;visibility:visible!important}
 .asipar-keyframe-diamond{fill:var(--asipar-cursor-bead);stroke:var(--asipar-cursor-cord);stroke-width:2;stroke-linejoin:round;filter:drop-shadow(0 2px 2px #27111a25)}
 .asipar-keyframe-core{fill:var(--asipar-cursor-cord)}
 .asipar-pendulum-cord{
@@ -987,9 +987,9 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   --ctx-bg:var(--panel,#f7f1ec);--ctx-bg2:var(--panel2,#eae0da);
   --ctx-ink:var(--ink,#2b1d21);--ctx-muted:var(--muted,#66565a);
   --ctx-red:var(--red,#76283d);--ctx-line:var(--line,#d5c6c0);
-  position:fixed;z-index:2147483000;display:none;width:286px;max-width:calc(100vw - 16px);
+  position:fixed;z-index:2147483000;display:none;width:196px;max-width:calc(100vw - 16px);
   max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain;
-  padding:9px;border:1px solid var(--ctx-line);border-radius:14px;
+  padding:8px;border:1px solid var(--ctx-line);border-radius:13px;
   color:var(--ctx-ink);background:linear-gradient(145deg,var(--ctx-bg),var(--ctx-bg2));
   box-shadow:0 14px 36px #2410162b,0 2px 8px #24101612;
   font:13px/1.35 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -1000,17 +1000,16 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .asipar-context-head{display:flex;justify-content:space-between;align-items:center;padding:3px 7px 8px;color:var(--ctx-muted);font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
 .asipar-context-brand{color:var(--ctx-red);font-weight:900}
 .asipar-context-caption{padding:5px 7px 6px;color:var(--ctx-muted);font-size:11px;font-weight:750}
-.asipar-context-types{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.asipar-context-types{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 .asipar-context-type{
-  display:flex;align-items:center;gap:7px;min-width:0;padding:8px 7px;
-  border:1px solid var(--ctx-line);border-radius:10px;background:#ffffff40;
-  color:var(--ctx-ink);font:inherit;text-align:left;cursor:pointer;
+  display:grid;place-items:center;width:100%;height:42px;min-width:0;padding:6px;
+  border:1px solid var(--ctx-line);border-radius:9px;background:#ffffff40;
+  color:var(--ctx-ink);cursor:pointer;
   transition:background .16s ease,border-color .16s ease,transform .16s ease;
 }
 .asipar-context-type:hover{background:var(--ctx-bg2);border-color:var(--ctx-red);transform:translateY(-1px)}
-.asipar-context-type[aria-pressed="true"]{background:color-mix(in srgb,var(--ctx-red) 11%,var(--ctx-bg));border-color:var(--ctx-red);color:var(--ctx-red)}
-.asipar-context-type svg{width:25px;height:25px;flex:none;overflow:visible}
-.asipar-context-type span{min-width:0;font-size:12px;font-weight:750}
+.asipar-context-type[aria-pressed="true"]{background:color-mix(in srgb,var(--ctx-red) 11%,var(--ctx-bg));border-color:var(--ctx-red);color:var(--ctx-red);box-shadow:inset 0 0 0 1px var(--ctx-red)}
+.asipar-context-type svg{display:block;width:27px;height:27px;overflow:visible}
 .asipar-context-separator{height:1px;margin:8px 2px;background:var(--ctx-line);opacity:.9}
 .asipar-context-item{
   display:flex;width:100%;align-items:center;gap:10px;min-height:34px;
@@ -1081,6 +1080,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     const type=normalizeCursorType(value);
     document.body.dataset.asiparCursor=type;
     if(persist){try{localStorage.setItem(cursorStorageKey,type);}catch{}}
+    window.AnimaSiparRefreshCursorAnchor?.();
     return type;
   };
   let savedCursorType='pendulum';
@@ -1094,7 +1094,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   const cursor=document.createElement('div');
   cursor.className='asipar-cursor';
   cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<svg viewBox="0 0 56 56" focusable="false"><g class="asipar-pendulum-body"><circle class="asipar-pendulum-pivot" cx="28" cy="4" r="1.5"/><line class="asipar-pendulum-cord" x1="28" y1="4" x2="28" y2="43"/><circle class="asipar-pendulum-bead" cx="28" cy="43" r="5"/></g><g class="asipar-keyframe-body"><path class="asipar-keyframe-diamond" d="M28 6 48 26 28 46 8 26Z"/><path class="asipar-keyframe-core" d="M28 17 37 26 28 35 19 26Z"/><circle class="asipar-keyframe-core" cx="28" cy="26" r="2"/></g></svg>';
+  cursor.innerHTML='<svg viewBox="0 0 56 56" focusable="false"><g class="asipar-pendulum-body"><circle class="asipar-pendulum-pivot" cx="28" cy="4" r="1.5"/><line class="asipar-pendulum-cord" x1="28" y1="4" x2="28" y2="43"/><circle class="asipar-pendulum-bead" cx="28" cy="43" r="5"/></g><g class="asipar-keyframe-body"><path class="asipar-keyframe-diamond" d="M28 8 48 28 28 48 8 28Z"/><path class="asipar-keyframe-core" d="M28 19 37 28 28 37 19 28Z"/><circle class="asipar-keyframe-core" cx="28" cy="28" r="2"/></g></svg>';
   document.body.appendChild(cursor);
 
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -1111,6 +1111,13 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   const schedule=()=>{
     if(!raf)raf=requestAnimationFrame(draw);
   };
+  const refreshCursorAnchor=()=>{
+    if(!active)return;
+    const keyframeMode=document.body.dataset.asiparCursor==='keyframe';
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-(keyframeMode?28:4))+'px');
+    schedule();
+  };
+  window.AnimaSiparRefreshCursorAnchor=refreshCursorAnchor;
   const draw=timestamp=>{
     raf=0;
     if(!active||overEditable)return;
@@ -1126,8 +1133,9 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     angularVelocity=(angularVelocity+gravity*frameScale)*Math.pow(.988,frameScale);
     angle=angle+angularVelocity*frameScale;
 
+    const keyframeMode=document.body.dataset.asiparCursor==='keyframe';
     cursor.style.setProperty('--asipar-cursor-x',(renderX-28)+'px');
-    cursor.style.setProperty('--asipar-cursor-y',(renderY-4)+'px');
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-(keyframeMode?28:4))+'px');
     cursor.style.setProperty('--asipar-cursor-angle',(angle*180/Math.PI)+'deg');
 
     const positionMoving=Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12;
@@ -1196,13 +1204,11 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   menu.setAttribute('role','menu');
   menu.setAttribute('aria-label','Menu AnimaSipar');
   menu.innerHTML=
-    '<div class="asipar-context-head"><span class="asipar-context-brand">ANIMASIPAR</span><span>MENU KONTEKS</span></div>'+
-    '<div class="asipar-context-caption">Pilih Jenis Icon</div>'+
     '<div class="asipar-context-types">'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="pendulum" aria-pressed="true">'+
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="3" r="1.7" fill="#76283d"/><path d="M15 4.5v17" stroke="#76283d" stroke-width="2.2" stroke-linecap="round"/><circle cx="15" cy="23" r="3.5" fill="#e7cbd0" stroke="#76283d" stroke-width="1.2"/></svg><span>Pendulum</span></button>'+
-      '<button type="button" class="asipar-context-type" data-cursor-type="keyframe" aria-pressed="false">'+
-        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 28 15 15 28 2 15Z" fill="#f0e2dc" stroke="#76283d" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 9 21 15 15 21 9 15Z" fill="#c77a88"/></svg><span>Keyframe</span></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="pendulum" aria-label="Pilih kursor pendulum" title="Pendulum" aria-pressed="true">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="3" r="1.7" fill="#76283d"/><path d="M15 4.5v17" stroke="#76283d" stroke-width="2.2" stroke-linecap="round"/><circle cx="15" cy="23" r="3.5" fill="#e7cbd0" stroke="#76283d" stroke-width="1.2"/></svg></button>'+
+      '<button type="button" class="asipar-context-type" data-cursor-type="keyframe" aria-label="Pilih kursor keyframe" title="Keyframe" aria-pressed="false">'+
+        '<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2 28 15 15 28 2 15Z" fill="#f0e2dc" stroke="#76283d" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 9 21 15 15 21 9 15Z" fill="#c77a88"/><circle cx="15" cy="15" r="1.7" fill="#76283d"/></svg></button>'+
     '</div>'+
     '<div class="asipar-context-separator"></div>'+
     '<button type="button" class="asipar-context-item" data-action="reload"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.6 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.4-3"/></svg><span>Muat ulang</span></button>'+
