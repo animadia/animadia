@@ -2141,11 +2141,10 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/comment-reactions"&&method==="GET"){
     const filmId=v8CleanText(url.searchParams.get("film_id"),120);
     if(!filmId) return json({error:"film_id wajib diisi."},400,origin);
-    if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
     const vh=await visitorHash(env,url.searchParams.get("vid")||"");
     const auth=await v8Session(request,db,false);
     const actorKey=auth?"account:"+auth.session.account_id:(vh?"visitor:"+vh:"");
-    const rows=await db.prepare("SELECT r.comment_id, COALESCE(SUM(CASE WHEN r.reaction_type='like' THEN 1 ELSE 0 END),0) AS like_count, COALESCE(SUM(CASE WHEN r.reaction_type='dislike' THEN 1 ELSE 0 END),0) AS dislike_count, MAX(CASE WHEN r.actor_key=? THEN r.reaction_type END) AS my_reaction FROM v8_comment_reactions r JOIN v8_comments c ON c.comment_id=r.comment_id WHERE c.film_id=? AND c.moderation_status='published' GROUP BY r.comment_id").bind(actorKey,filmId).all();
+    const rows=await db.prepare("SELECT r.comment_id, COALESCE(SUM(CASE WHEN r.reaction_type='like' THEN 1 ELSE 0 END),0) AS like_count, COALESCE(SUM(CASE WHEN r.reaction_type='dislike' THEN 1 ELSE 0 END),0) AS dislike_count, MAX(CASE WHEN r.actor_key=? THEN r.reaction_type END) AS my_reaction FROM v8_comment_reactions r JOIN v8_comments c ON c.comment_id=r.comment_id JOIN films f ON f.film_id=c.film_id WHERE c.film_id=? AND c.moderation_status='published' AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified' GROUP BY r.comment_id").bind(actorKey,filmId).all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
   if(p==="/api/v1/comment-reactions"&&method==="POST"){
@@ -2172,8 +2171,7 @@ async function handleV8(request,env,db,url,origin) {
   if(p==="/api/v1/comments"&&method==="GET"){
     const filmId=v8CleanText(url.searchParams.get("film_id"),120);
     if(!filmId) return json({error:"film_id wajib diisi."},400,origin);
-    if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
-    const rows=await db.prepare("SELECT c.comment_id,c.film_id,c.parent_id,c.display_name,c.body,c.created_at,c.account_id,a.username,a.verification_status FROM v8_comments c LEFT JOIN v8_accounts a ON a.account_id=c.account_id WHERE c.film_id=? AND c.moderation_status='published' ORDER BY c.created_at ASC LIMIT 250")
+    const rows=await db.prepare("SELECT c.comment_id,c.film_id,c.parent_id,c.display_name,c.body,c.created_at,c.account_id,a.username,a.verification_status FROM v8_comments c JOIN films f ON f.film_id=c.film_id LEFT JOIN v8_accounts a ON a.account_id=c.account_id WHERE c.film_id=? AND c.moderation_status='published' AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified' ORDER BY c.created_at ASC LIMIT 250")
       .bind(filmId).all();
     return json({ok:true,results:rows.results||[]},200,origin);
   }
@@ -2201,7 +2199,7 @@ async function handleV8(request,env,db,url,origin) {
   if(publicCreditsMatch&&method==="GET"){
     await ensureFilmCreditSchema(db);
     const filmId=decodeURIComponent(publicCreditsMatch[1]);
-    const film=await getPublicFilmRecord(db,filmId);
+    const film=await db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published' AND verification_status='verified'").bind(filmId).first();
     if(!film) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
     const rows=await db.prepare("SELECT r.credit_request_id,r.role_key,r.role_label,r.contributor_note,r.source_url,r.created_at,a.username,a.display_name,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url FROM v8_film_credit_requests r JOIN v8_accounts a ON a.account_id=r.account_id LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE r.film_id=? AND r.request_status='approved' AND a.account_status='active' ORDER BY r.created_at ASC LIMIT 100").bind(filmId).all();
     return json({ok:true,results:rows.results||[]},200,origin);
@@ -2573,11 +2571,11 @@ export default {
       if (mediaMatch) {
         const blocked = await requireV6(db, origin); if (blocked) return blocked;
         const filmId = decodeURIComponent(mediaMatch[1]);
-        if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
         const rows = await db.prepare(`SELECT a.assignment_id,a.media_role,a.placement_slot,a.title_override,
           COALESCE(a.alt_text_override,m.alt_text) AS alt_text,a.is_primary,a.display_order,a.starts_at,a.ends_at,
           a.rights_status,m.public_url,m.mime_type,m.file_size_bytes,m.width_px,m.height_px
           FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+          JOIN films f ON f.film_id=a.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'
           WHERE a.film_id=? AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL
           ORDER BY a.media_role,a.display_order,a.is_primary DESC`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
@@ -2586,23 +2584,21 @@ export default {
       if (videoMatch) {
         const blocked = await requireV6(db, origin); if (blocked) return blocked;
         const filmId = decodeURIComponent(videoMatch[1]);
-        if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
         const rows = await db.prepare(`SELECT video_id,provider,video_role,source_url,embed_url,external_video_id,
           thumbnail_url,title,description,language,duration_seconds,rights_status,is_primary,display_order,source_id
-          FROM film_video_embeds WHERE film_id=? AND is_active=1 AND archived_at IS NULL
-          AND verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY is_primary DESC,display_order,created_at DESC`).bind(filmId).all();
+          FROM film_video_embeds v JOIN films f ON f.film_id=v.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified' WHERE v.film_id=? AND v.is_active=1 AND v.archived_at IS NULL
+          AND v.verification_status='verified' AND rights_status IN ('permission_granted','licensed','public_domain') ORDER BY is_primary DESC,display_order,created_at DESC`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
       }
       const extRatingMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/external-ratings$/);
       if (extRatingMatch) {
         const blocked = await requireV6(db, origin); if (blocked) return blocked;
         const filmId = decodeURIComponent(extRatingMatch[1]);
-        if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
         const rows = await db.prepare(`SELECT r.source_rating_id,r.provider,r.external_title_id,r.external_url,
           r.average_rating,r.rating_scale_max,r.normalized_rating_5,r.vote_count,r.access_permission_status,
           r.collected_at,r.refresh_interval_hours,r.next_refresh_at,r.refresh_status,
           (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at
-          FROM external_film_ratings r WHERE r.film_id=? ORDER BY r.provider`).bind(filmId).all();
+          FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified' WHERE r.film_id=? ORDER BY r.provider`).bind(filmId).all();
         const enriched=[];
         for(const row of (rows.results||[])){
           const history=await db.prepare("SELECT snapshot_id,average_rating,rating_scale_max,normalized_rating_5,vote_count,captured_at,collection_note FROM external_film_rating_snapshots WHERE source_rating_id=? ORDER BY captured_at DESC LIMIT 5").bind(row.source_rating_id).all();
@@ -2616,12 +2612,12 @@ export default {
         try { await ensureDocumentationMetadata(db); }
         catch (error) { return json({error:"Fitur dokumentasi belum siap. "+error.message,code:"documentation_schema_not_ready"},503,origin); }
         const filmId = decodeURIComponent(docsMatch[1]);
-        if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
         const rows = await db.prepare(`SELECT documentation_id,title,summary,body_markdown,documentation_type,
           source_url,source_title,author_credit,rights_status,license_name,permission_note,verification_status,published_at,created_at
           FROM documentation_entries
           WHERE film_id=? AND publication_status='published' AND verification_status='verified'
           AND rights_status IN ('permission_granted','licensed','public_domain')
+          AND EXISTS (SELECT 1 FROM films f WHERE f.film_id=documentation_entries.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified')
           ORDER BY published_at DESC,created_at DESC LIMIT 100`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
       }
