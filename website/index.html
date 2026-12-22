@@ -975,7 +975,7 @@ body.asipar-custom-cursor *,body.asipar-custom-cursor *:before,body.asipar-custo
 .asipar-cursor-satellite{
   position:absolute;width:5px;height:5px;left:31px;top:4px;border-radius:50%;
   background:var(--red3);box-shadow:0 0 0 3px #b9657520;
-  transform:translate3d(calc(var(--asipar-cursor-trail-x)*.55),calc(var(--asipar-cursor-trail-y)*.55),0);
+  transform:translate3d(var(--asipar-cursor-satellite-x,0px),var(--asipar-cursor-satellite-y,0px),0);
 }
 .asipar-cursor-head{
   position:absolute;left:0;top:0;width:38px;height:43px;
@@ -1080,7 +1080,6 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   cursor.setAttribute('aria-hidden','true');
   cursor.innerHTML='<span class="asipar-cursor-orbit"></span><span class="asipar-cursor-satellite"></span><span class="asipar-cursor-head"><svg viewBox="0 0 40 46" focusable="false"><path class="asipar-cursor-arrow" d="M4 3.5 4.5 36.5 13.2 27.8 19.1 41.6 24.2 39.4 18.4 25.8 31.8 25.2Z"/><path class="asipar-cursor-arrow-inner" d="m7.2 9 1 22.1 5.8-6 4.2 9.5 2.1-.9-4.3-9.7 9.2-.4Z"/><path class="asipar-cursor-glint" d="m8 9 1 17 3-3.1Z"/></svg></span><span class="asipar-cursor-text-mark"></span>';
   document.body.appendChild(cursor);
-  document.body.classList.add('asipar-custom-cursor');
   const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
   let targetX=-80,targetY=-80,x=-80,y=-80,trailX=-80,trailY=-80;
   let lastTargetX=-80,lastTargetY=-80,swing=0,swingTarget=0,raf=0,inside=false;
@@ -1095,6 +1094,8 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
     cursor.style.setProperty('--asipar-cursor-y',(y-4)+'px');
     cursor.style.setProperty('--asipar-cursor-trail-x',clamp(trailX-x,-17,17)+'px');
     cursor.style.setProperty('--asipar-cursor-trail-y',clamp(trailY-y,-17,17)+'px');
+    cursor.style.setProperty('--asipar-cursor-satellite-x',clamp((trailX-x)*.55,-9,9)+'px');
+    cursor.style.setProperty('--asipar-cursor-satellite-y',clamp((trailY-y)*.55,-9,9)+'px');
     cursor.style.setProperty('--asipar-cursor-swing',clamp(swing,-22,22)+'deg');
     if(Math.abs(dx)>.15||Math.abs(dy)>.15||Math.abs(swing)>.12||Math.abs(swingTarget)>.12){
       raf=requestAnimationFrame(write);
@@ -1107,6 +1108,7 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
     const vx=targetX-lastTargetX,vy=targetY-lastTargetY;
     swingTarget=clamp(vx*.72,-20,20);
     if(Math.abs(vx)+Math.abs(vy)>1)cursor.classList.add('is-active');
+    document.body.classList.add('asipar-custom-cursor');
     lastTargetX=targetX;lastTargetY=targetY;inside=true;schedule();
   },{passive:true});
   document.addEventListener('pointerover',event=>{
@@ -1122,7 +1124,8 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   },true);
   document.addEventListener('pointerdown',()=>cursor.classList.add('is-pressed'),true);
   window.addEventListener('pointerup',()=>cursor.classList.remove('is-pressed'),true);
-  window.addEventListener('blur',()=>{inside=false;cursor.classList.remove('is-active','is-pressed','is-interactive','is-text');});
+  window.addEventListener('blur',()=>{inside=false;cursor.classList.remove('is-active','is-pressed','is-interactive','is-text');document.body.classList.remove('asipar-custom-cursor');});
+  document.documentElement.addEventListener('pointerleave',()=>{inside=false;cursor.classList.remove('is-active','is-pressed','is-interactive','is-text');document.body.classList.remove('asipar-custom-cursor');});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cursor.classList.remove('is-active');});
   const onMediaChange=event=>{
     if(event.matches){document.body.classList.add('asipar-custom-cursor');}
