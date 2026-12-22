@@ -2549,7 +2549,7 @@ export default {
         const results=[...(r.results||[])];
         if(group==="studio"&&q){
           const studioLike="%"+q.replace(/[%_]/g,"")+"%";
-          const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();
+          const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();
           const normalizedName=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
           const seen=new Set(results.map(row=>normalizedName(row.organization_name)));
           for(const row of filmStudios.results||[]){
