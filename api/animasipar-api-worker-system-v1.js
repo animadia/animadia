@@ -561,6 +561,7 @@ async function uploadProfileMedia(request,env,db,origin){
 
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+  if (request.method !== "GET") adminListCountCache.clear();
 
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
