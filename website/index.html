@@ -943,81 +943,63 @@ html[data-theme="light"] .mobile-bottom-nav{
   50%{opacity:1;scale:1.08}
 }
 
-/* Pure-code custom pointer. No image files, external fonts, or cursor libraries. */
+/* One custom cursor: a single pendulum cord and weighted bead. */
+:root:not([data-theme="dark"]){
+  --asipar-cursor-cord:#76283d;
+  --asipar-cursor-bead:#f0e2dc;
+  --asipar-cursor-bead-stroke:#76283d;
+}
+[data-theme="dark"]{
+  --asipar-cursor-cord:#dfabb6;
+  --asipar-cursor-bead:#302127;
+  --asipar-cursor-bead-stroke:#dfabb6;
+}
 .asipar-cursor{
-  --asipar-cursor-x:-100px;
-  --asipar-cursor-y:-100px;
-  --asipar-cursor-trail-x:0px;
-  --asipar-cursor-trail-y:0px;
-  --asipar-cursor-swing:0deg;
-  position:fixed;left:0;top:0;z-index:999998;width:50px;height:50px;
-  pointer-events:none;opacity:0;visibility:hidden;
+  --asipar-cursor-x:-120px;
+  --asipar-cursor-y:-120px;
+  --asipar-cursor-angle:0deg;
+  position:fixed;left:0;top:0;width:88px;height:88px;
+  z-index:999998;pointer-events:none;opacity:0;visibility:hidden;
   transform:translate3d(var(--asipar-cursor-x),var(--asipar-cursor-y),0);
-  will-change:transform;transition:opacity .18s ease,visibility .18s ease;
+  will-change:transform;
+  transition:opacity .16s ease,visibility .16s ease;
 }
-body.asipar-custom-cursor{cursor:none!important}
-body.asipar-custom-cursor *,body.asipar-custom-cursor *:before,body.asipar-custom-cursor *:after{cursor:none!important}
 .asipar-cursor.is-active{opacity:1;visibility:visible}
-.asipar-cursor-orbit{
-  position:absolute;left:4px;top:4px;width:31px;height:31px;border-radius:50%;
-  border:1.5px solid var(--red2);
-  background:#f2dfe033;
-  transform:translate3d(var(--asipar-cursor-trail-x),var(--asipar-cursor-trail-y),0) scale(.82);
-  box-shadow:0 2px 9px #27111a24,inset 0 0 0 1px #fff4;
-  transition:width .22s cubic-bezier(.2,.8,.25,1.25),height .22s cubic-bezier(.2,.8,.25,1.25),border-color .2s ease,background .2s ease;
+.asipar-cursor svg{display:block;width:88px;height:88px;overflow:visible}
+.asipar-pendulum-body{
+  transform:rotate(var(--asipar-cursor-angle));
+  transform-origin:44px 6px;
+  transition:filter .18s ease;
 }
-.asipar-cursor-orbit:after{
-  content:"";position:absolute;width:7px;height:7px;left:50%;top:50%;
-  border:1px solid #fff;border-radius:50%;
-  background:transparent;mix-blend-mode:difference;
-  transform:translate(-50%,-50%);
+.asipar-pendulum-cord{
+  stroke:var(--asipar-cursor-cord);
+  stroke-width:4;
+  stroke-linecap:round;
+  fill:none;
 }
-.asipar-cursor-satellite{
-  position:absolute;width:5px;height:5px;left:31px;top:4px;border-radius:50%;
-  background:var(--red3);box-shadow:0 0 0 3px #b9657520;
-  transform:translate3d(var(--asipar-cursor-satellite-x,0px),var(--asipar-cursor-satellite-y,0px),0);
+.asipar-pendulum-bead{
+  fill:var(--asipar-cursor-bead);
+  stroke:var(--asipar-cursor-bead-stroke);
+  stroke-width:1.8;
+  transform-box:fill-box;
+  transform-origin:center;
+  transition:transform .18s cubic-bezier(.2,.85,.25,1.25),fill .18s ease;
+  filter:drop-shadow(0 2px 2px #27111a35);
 }
-.asipar-cursor-head{
-  position:absolute;left:0;top:0;width:38px;height:43px;
-  transform:rotate(var(--asipar-cursor-swing));
-  transform-origin:5px 5px;
-  filter:drop-shadow(0 3px 3px #2b152033);
-}
-.asipar-cursor-head svg{display:block;width:100%;height:100%;overflow:visible}
-.asipar-cursor-arrow{
-  fill:#f4e7e1;stroke:#76283d;stroke-width:1.7;stroke-linejoin:round;
-}
-.asipar-cursor-arrow-inner{fill:#c77a88;opacity:.82}
-.asipar-cursor-glint{fill:#fff8f4;opacity:.9}
-.asipar-cursor-text-mark{
-  position:absolute;left:16px;top:10px;width:2px;height:23px;border-radius:3px;
-  background:var(--red);opacity:0;transform:scaleY(.55);
-  box-shadow:0 0 0 3px #c77a881c;
-}
-.asipar-cursor.is-interactive .asipar-cursor-orbit{
-  width:43px;height:43px;border-color:var(--red);background:#c77a8830;
-  transform:translate3d(var(--asipar-cursor-trail-x),var(--asipar-cursor-trail-y),0) scale(1);
-}
-.asipar-cursor.is-interactive .asipar-cursor-orbit:after{
-  content:"+";width:13px;height:13px;border:0;color:var(--red);
-  font:700 12px/13px ui-sans-serif,system-ui;text-align:center;
-  background:#f1e4dfd9;mix-blend-mode:normal;
-}
-.asipar-cursor.is-interactive .asipar-cursor-head{transform:rotate(var(--asipar-cursor-swing)) scale(.92)}
-.asipar-cursor.is-text .asipar-cursor-head{opacity:0}
-.asipar-cursor.is-text .asipar-cursor-text-mark{opacity:1;transform:scaleY(1)}
-.asipar-cursor.is-pressed .asipar-cursor-head{transform:rotate(var(--asipar-cursor-swing)) scale(.76,.88)}
-.asipar-cursor.is-pressed .asipar-cursor-orbit{transform:translate3d(var(--asipar-cursor-trail-x),var(--asipar-cursor-trail-y),0) scale(.78)}
+.asipar-cursor.is-interactive .asipar-pendulum-bead{transform:scale(1.18)}
+.asipar-cursor.is-pressed .asipar-pendulum-bead{transform:scale(.78)}
+body.asipar-custom-cursor,
+body.asipar-custom-cursor *,
+body.asipar-custom-cursor *:before,
+body.asipar-custom-cursor *:after{cursor:none!important}
 body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden!important}
 @media(hover:none),(pointer:coarse),(max-width:720px){
   .asipar-cursor{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){
-  .asipar-loading-screen:before{animation:none!important}
-  .asipar-loading-hexes polygon,.asipar-loading-dots circle{animation:none!important;opacity:.9}
-  .asipar-cursor-orbit,.asipar-cursor-head,.asipar-cursor-satellite{transition:none!important}
-}
-</style></head><body><div id="root"></div><script>
+  .asipar-cursor{transition:none!important}
+  .asipar-pendulum-bead{transition:none!important}
+}</style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
   screen.className='asipar-loading-screen';
@@ -1078,58 +1060,95 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   const cursor=document.createElement('div');
   cursor.className='asipar-cursor';
   cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<span class="asipar-cursor-orbit"></span><span class="asipar-cursor-satellite"></span><span class="asipar-cursor-head"><svg viewBox="0 0 40 46" focusable="false"><path class="asipar-cursor-arrow" d="M4 3.5 4.5 36.5 13.2 27.8 19.1 41.6 24.2 39.4 18.4 25.8 31.8 25.2Z"/><path class="asipar-cursor-arrow-inner" d="m7.2 9 1 22.1 5.8-6 4.2 9.5 2.1-.9-4.3-9.7 9.2-.4Z"/><path class="asipar-cursor-glint" d="m8 9 1 17 3-3.1Z"/></svg></span><span class="asipar-cursor-text-mark"></span>';
+  cursor.innerHTML='<svg viewBox="0 0 88 88" focusable="false"><g class="asipar-pendulum-body"><line class="asipar-pendulum-cord" x1="44" y1="6" x2="44" y2="62"/><circle class="asipar-pendulum-bead" cx="44" cy="66" r="4"/></g></svg>';
   document.body.appendChild(cursor);
-  const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
-  let targetX=-80,targetY=-80,x=-80,y=-80,trailX=-80,trailY=-80;
-  let lastTargetX=-80,lastTargetY=-80,swing=0,swingTarget=0,raf=0,inside=false;
-  const write=()=>{
-    raf=0;
-    const dx=targetX-x,dy=targetY-y;
-    x+=dx*.38;y+=dy*.38;
-    trailX+=(targetX-trailX)*.19;trailY+=(targetY-trailY)*.19;
-    swing+=(swingTarget-swing)*.22;
-    swingTarget*=.82;
-    cursor.style.setProperty('--asipar-cursor-x',(x-4)+'px');
-    cursor.style.setProperty('--asipar-cursor-y',(y-4)+'px');
-    cursor.style.setProperty('--asipar-cursor-trail-x',clamp(trailX-x,-17,17)+'px');
-    cursor.style.setProperty('--asipar-cursor-trail-y',clamp(trailY-y,-17,17)+'px');
-    cursor.style.setProperty('--asipar-cursor-satellite-x',clamp((trailX-x)*.55,-9,9)+'px');
-    cursor.style.setProperty('--asipar-cursor-satellite-y',clamp((trailY-y)*.55,-9,9)+'px');
-    cursor.style.setProperty('--asipar-cursor-swing',clamp(swing,-22,22)+'deg');
-    if(Math.abs(dx)>.15||Math.abs(dy)>.15||Math.abs(swing)>.12||Math.abs(swingTarget)>.12){
-      raf=requestAnimationFrame(write);
-    }
+
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+  const editable='input,textarea,select,[contenteditable="true"]';
+  let pointerX=-120,pointerY=-120,renderX=-120,renderY=-120;
+  let previousPointerX=null,angle=0,angularVelocity=0,lastFrame=0,raf=0;
+  let active=false,overEditable=false;
+
+  const stopCursor=()=>{
+    active=false;
+    cursor.classList.remove('is-active','is-interactive','is-pressed');
+    document.body.classList.remove('asipar-custom-cursor');
   };
-  const schedule=()=>{if(!raf)raf=requestAnimationFrame(write);};
+  const schedule=()=>{
+    if(!raf)raf=requestAnimationFrame(draw);
+  };
+  const draw=timestamp=>{
+    raf=0;
+    if(!active||overEditable)return;
+    const frameScale=lastFrame?clamp((timestamp-lastFrame)/16.667,.25,2):1;
+    lastFrame=timestamp;
+
+    renderX+=(pointerX-renderX)*Math.min(.72,.48*frameScale);
+    renderY+=(pointerY-renderY)*Math.min(.72,.48*frameScale);
+
+    // A horizontal hand movement gives the bob an impulse. Gravity and damping
+    // then carry it through a natural, progressively smaller pendulum swing.
+    const gravity=-.022*Math.sin(angle);
+    angularVelocity=(angularVelocity+gravity*frameScale)*Math.pow(.988,frameScale);
+    angle=clamp(angle+angularVelocity*frameScale,-.72,.72);
+
+    cursor.style.setProperty('--asipar-cursor-x',(renderX-44)+'px');
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-6)+'px');
+    cursor.style.setProperty('--asipar-cursor-angle',(angle*180/Math.PI)+'deg');
+
+    const positionMoving=Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12;
+    const pendulumMoving=Math.abs(angle)>.0015||Math.abs(angularVelocity)>.001;
+    if(positionMoving||pendulumMoving)schedule();
+    else lastFrame=0;
+  };
+
   window.addEventListener('pointermove',event=>{
     if(event.pointerType==='touch')return;
-    targetX=event.clientX;targetY=event.clientY;
-    const vx=targetX-lastTargetX,vy=targetY-lastTargetY;
-    swingTarget=clamp(vx*.72,-20,20);
-    if(Math.abs(vx)+Math.abs(vy)>1)cursor.classList.add('is-active');
-    document.body.classList.add('asipar-custom-cursor');
-    lastTargetX=targetX;lastTargetY=targetY;inside=true;schedule();
-  },{passive:true});
-  document.addEventListener('pointerover',event=>{
-    if(!inside)return;
-    const target=event.target;
-    if(target.closest('input,textarea,[contenteditable="true"],select')){
-      cursor.classList.add('is-text');cursor.classList.remove('is-interactive');
-    }else if(target.closest('a,button,[role="button"],.poster,.festival-card,.directory-item,.creator,.film-video-choice,.home-era-option')){
-      cursor.classList.add('is-interactive');cursor.classList.remove('is-text');
-    }else{
-      cursor.classList.remove('is-interactive','is-text');
+    if(event.target?.closest?.(editable)){
+      overEditable=true;
+      stopCursor();
+      return;
     }
+    overEditable=false;
+    const nextX=event.clientX,nextY=event.clientY;
+    if(previousPointerX!==null){
+      const movementX=nextX-previousPointerX;
+      angularVelocity=clamp(angularVelocity+movementX*.0045,-.22,.22);
+    }else{
+      renderX=nextX;renderY=nextY;
+    }
+    previousPointerX=nextX;
+    pointerX=nextX;pointerY=nextY;
+    active=true;
+    cursor.classList.add('is-active');
+    document.body.classList.add('asipar-custom-cursor');
+    schedule();
+  },{passive:true});
+
+  document.addEventListener('pointerover',event=>{
+    if(!active)return;
+    if(event.target?.closest?.(editable)){
+      overEditable=true;
+      stopCursor();
+      return;
+    }
+    overEditable=false;
+    const interactive=event.target?.closest?.('a,button,[role="button"],.poster,.festival-card,.directory-item,.creator,.film-video-choice,.home-era-option');
+    cursor.classList.toggle('is-interactive',!!interactive);
   },true);
   document.addEventListener('pointerdown',()=>cursor.classList.add('is-pressed'),true);
   window.addEventListener('pointerup',()=>cursor.classList.remove('is-pressed'),true);
-  window.addEventListener('blur',()=>{inside=false;cursor.classList.remove('is-active','is-pressed','is-interactive','is-text');document.body.classList.remove('asipar-custom-cursor');});
-  document.documentElement.addEventListener('pointerleave',()=>{inside=false;cursor.classList.remove('is-active','is-pressed','is-interactive','is-text');document.body.classList.remove('asipar-custom-cursor');});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)cursor.classList.remove('is-active');});
+  window.addEventListener('blur',()=>{
+    previousPointerX=null;lastFrame=0;stopCursor();
+  });
+  document.documentElement.addEventListener('pointerleave',()=>{
+    previousPointerX=null;lastFrame=0;stopCursor();
+  });
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){lastFrame=0;stopCursor();}
+  });
   const onMediaChange=event=>{
-    if(event.matches){document.body.classList.add('asipar-custom-cursor');}
-    else{document.body.classList.remove('asipar-custom-cursor');cursor.classList.remove('is-active');}
+    if(!event.matches)stopCursor();
   };
   if(media.addEventListener)media.addEventListener('change',onMediaChange);
   else media.addListener(onMediaChange);
