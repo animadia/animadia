@@ -625,6 +625,203 @@ body.asipar-loading-visible{overflow:hidden!important}
 @keyframes asipar-dot-pulse{0%,100%{opacity:.18;transform:scale(.72)}50%{opacity:.78;transform:scale(1.16)}}
 @media(hover:none),(pointer:coarse),(max-width:720px){.asipar-loading-mark{left:50vw!important;top:50vh!important;top:50dvh!important}}
 @media(prefers-reduced-motion:reduce){.asipar-loading-screen{transition:none}.asipar-loading-hexes polygon,.asipar-loading-dots circle{animation:none!important;opacity:.85}}
+
+/* AnimaSipar motion language: playful, editorial, restrained */
+:root:not([data-theme="dark"]){
+  --bg:#eee8e3;
+  --panel:#f7f1ec;
+  --panel2:#eae0da;
+  --ink:#2b1d21;
+  --muted:#66565a;
+  --red:#76283d;
+  --red2:#984055;
+  --red3:#ba6875;
+  --soft:#eadadb;
+  --line:#d5c6c0;
+  --shadow:0 9px 24px #39232a12;
+  --shadow-hover:0 19px 38px #39232a22;
+}
+:root:not([data-theme="dark"]) body{
+  background:
+    radial-gradient(ellipse at 12% 4%,#fbf5ef 0%,#fbf5ef00 38%),
+    radial-gradient(ellipse at 88% 34%,#e8dcd6a8 0%,#e8dcd600 42%),
+    linear-gradient(145deg,#eee7e1 0%,#f3ede8 48%,#e9dfd9 100%);
+  background-attachment:fixed;
+}
+:root:not([data-theme="dark"]) .app{background:transparent}
+:root:not([data-theme="dark"]) .site-header{
+  background:linear-gradient(110deg,#f5eee9e8,#eee5dfe8);
+  border-bottom-color:#d7c8c2;
+  box-shadow:0 5px 20px #3420270b;
+}
+:root:not([data-theme="dark"]) .filter-panel,
+:root:not([data-theme="dark"]) .directory-item,
+:root:not([data-theme="dark"]) .film-video-feature,
+:root:not([data-theme="dark"]) .film-video-choice,
+:root:not([data-theme="dark"]) .detail,
+:root:not([data-theme="dark"]) .profile-modal,
+:root:not([data-theme="dark"]) .empty-state{
+  background:linear-gradient(145deg,var(--panel),var(--panel2));
+}
+:root:not([data-theme="dark"]) .detailbody{background:linear-gradient(155deg,#f7f1ec,#f0e8e2)}
+:root:not([data-theme="dark"]) .primary{
+  background:#f6eee8;
+  border-color:#eadbd3;
+  color:#642337;
+}
+:root:not([data-theme="dark"]) .primary:hover{background:#fff7f0}
+:root:not([data-theme="dark"]) .search input,
+:root:not([data-theme="dark"]) .field,
+:root:not([data-theme="dark"]) select,
+:root:not([data-theme="dark"]) textarea{
+  background-color:#f7f1ec;
+  border-color:#d7c8c2;
+  color:var(--ink);
+}
+:root:not([data-theme="dark"]) .home-era-option,
+:root:not([data-theme="dark"]) .section-empty,
+:root:not([data-theme="dark"]) .calendar-popover{
+  background:linear-gradient(145deg,#f8f2ed,#eee5df);
+}
+
+/* Anticipation and squash/stretch: controls respond before and during a click. */
+.primary,.ghost,.action,.linkbtn,.iconbtn,.userbtn,.chip,.mobile-nav-item,
+.close,.sidebtn,.topnav button,.home-era-option,.festival-tabs button,
+.filter-bottom button,.quick-categories button{
+  transition:
+    transform .24s cubic-bezier(.2,.85,.25,1.18),
+    box-shadow .28s ease,
+    background-color .22s ease,
+    border-color .22s ease,
+    color .22s ease;
+  transform-origin:center;
+}
+.primary:active,.ghost:active,.action:active,.linkbtn:active,.iconbtn:active,
+.userbtn:active,.chip:active,.mobile-nav-item:active,.close:active,
+.sidebtn:active,.topnav button:active,.home-era-option:active,
+.festival-tabs button:active,.filter-bottom button:active,
+.quick-categories button:active{
+  transform:scale(.965,.935);
+}
+.primary:hover,.action:hover,.sidebtn:hover{transform:translateY(-2px)}
+.ghost:hover,.iconbtn:hover,.userbtn:hover{transform:translateY(-1px)}
+.chip:hover,.quick-categories button:hover,.festival-tabs button:hover{transform:translateY(-2px) scale(1.015)}
+.topnav button{position:relative}
+.topnav button:after{
+  content:"";position:absolute;left:0;right:0;bottom:1px;height:2px;
+  background:var(--red);transform:scaleX(0);transform-origin:left;
+  transition:transform .28s cubic-bezier(.2,.85,.25,1.2);
+}
+.topnav button.active:after,.topnav button:hover:after{transform:scaleX(1)}
+
+/* The archive cards borrow the timing and follow-through of character animation. */
+.art-photo{
+  transition:transform .72s cubic-bezier(.2,.82,.22,1);
+  transform-origin:50% 55%;
+}
+.art-shape{
+  transition:
+    transform .58s cubic-bezier(.2,.9,.25,1.28),
+    border-radius .58s ease,
+    opacity .4s ease;
+}
+.shape-one{transform-origin:65% 40%}
+.shape-two{transform-origin:45% 55%}
+.postername{transition:transform .34s cubic-bezier(.2,.85,.25,1.15),color .2s ease}
+.creator .avatar{
+  transition:transform .42s cubic-bezier(.2,.9,.25,1.3),box-shadow .34s ease;
+}
+.directory-logo{
+  transition:transform .42s cubic-bezier(.2,.9,.25,1.3),box-shadow .34s ease;
+}
+.fest-artline{
+  transition:transform .8s cubic-bezier(.2,.85,.2,1),border-radius .8s ease;
+  transform-origin:center;
+}
+.fest-year{transition:transform .35s cubic-bezier(.2,.9,.25,1.2)}
+.feature-orbit{transition:transform .8s cubic-bezier(.2,.85,.2,1)}
+.hero-feature,.feature-art{
+  transition:transform .48s cubic-bezier(.2,.9,.22,1.16),box-shadow .42s ease;
+}
+.home-era-option span{transition:transform .32s cubic-bezier(.2,.85,.25,1.2)}
+.sectionhead h2:before{
+  transition:width .38s cubic-bezier(.2,.9,.2,1);
+}
+.section:hover .sectionhead h2:before{width:25px}
+
+/* Staging and a soft settle on record panels, never on status labels/badges. */
+@keyframes asipar-record-arrive{
+  0%{opacity:0;transform:translateY(13px) scale(.975,.985)}
+  68%{opacity:1;transform:translateY(-2px) scale(1.004,1.002)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes asipar-backdrop-arrive{
+  from{opacity:0}
+  to{opacity:1}
+}
+@keyframes asipar-panel-arrive{
+  0%{opacity:0;transform:translateY(16px) scale(.975,.985)}
+  72%{opacity:1;transform:translateY(-2px) scale(1.004,1.002)}
+  100%{opacity:1;transform:translateY(0) scale(1)}
+}
+.overlay{animation:asipar-backdrop-arrive .24s ease both}
+.overlay .detail,.overlay .profile-modal{
+  animation:asipar-panel-arrive .48s cubic-bezier(.2,.85,.22,1) both;
+}
+
+@media(hover:hover) and (pointer:fine){
+  .poster:hover .art,.poster:focus-visible .art{
+    transform:translateY(-7px) scale(1.018,1.025);
+    box-shadow:0 21px 38px #2810182b,0 0 0 1px #ffffffa8;
+  }
+  .poster:hover .art-photo,.poster:focus-visible .art-photo{transform:scale(1.06)}
+  .poster:hover .shape-one,.poster:focus-visible .shape-one{
+    transform:translate(5px,-4px) rotate(13deg) scale(1.12,1.06);
+    border-radius:42% 58% 54% 46%;
+  }
+  .poster:hover .shape-two,.poster:focus-visible .shape-two{
+    transform:translate(-4px,5px) rotate(-11deg) scale(.92,1.12);
+    border-radius:22px 12px 20px 14px;
+  }
+  .poster:hover .postername,.poster:focus-visible .postername{
+    transform:translateY(-2px);color:var(--red);
+  }
+  .hero-feature:hover{
+    transform:translateY(-5px) rotate(-.35deg);
+    box-shadow:0 22px 40px #1b0b1038;
+  }
+  .hero-feature:hover .feature-art{transform:scale(1.012)}
+  .hero-feature:hover .feature-orbit{transform:rotate(24deg) scale(1.08)}
+  .creator:hover .avatar,.creator:focus-visible .avatar{
+    transform:translateY(-4px) rotate(2deg) scale(1.065);
+    box-shadow:0 0 0 2px var(--panel),0 9px 20px #2d151a25;
+  }
+  .directory-item:hover .directory-logo{
+    transform:rotate(-4deg) scale(1.08);
+  }
+  .festival-card:hover .festival-poster{
+    transform:translateY(-6px) rotate(-.65deg) scale(1.018);
+  }
+  .festival-card:hover .fest-artline{transform:rotate(25deg) scale(1.1)}
+  .festival-card:hover .fest-year{transform:translateY(-2px)}
+  .home-era-option:hover{transform:translateY(-3px) scale(1.012)}
+  .home-era-option:hover span{transform:translateX(3px)}
+}
+
+/* Touch devices get a clear press response without sticky hover animations. */
+@media(hover:none),(pointer:coarse){
+  .poster:active .art,.festival-card:active .festival-poster{transform:scale(.985,.975)}
+}
+@media(prefers-reduced-motion:reduce){
+  .primary,.ghost,.action,.linkbtn,.iconbtn,.userbtn,.chip,.mobile-nav-item,
+  .close,.sidebtn,.topnav button,.home-era-option,.festival-tabs button,
+  .filter-bottom button,.quick-categories button,.art-photo,.art-shape,
+  .postername,.creator .avatar,.directory-logo,.fest-artline,.fest-year,
+  .feature-orbit,.hero-feature,.feature-art,.home-era-option span,
+  .sectionhead h2:before,.overlay,.overlay .detail,.overlay .profile-modal{
+    transition:none!important;animation:none!important;transform:none!important;
+  }
+}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
