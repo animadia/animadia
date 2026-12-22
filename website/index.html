@@ -1116,7 +1116,7 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
     const nextX=event.clientX,nextY=event.clientY;
     if(previousPointerX!==null){
       const movementX=nextX-previousPointerX;
-      angularVelocity=clamp(angularVelocity+movementX*.0018,-.345,.345);
+      angularVelocity=clamp(angularVelocity+movementX*.00048,-.092,.092);
     }else{
       renderX=nextX;renderY=nextY;
     }
