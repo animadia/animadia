@@ -107,7 +107,9 @@ const DOC_RIGHTS = new Set(["unknown","permission_granted","licensed","public_do
 const DOC_PUBLIC_RIGHTS = ["permission_granted","licensed","public_domain"];
 const DOC_TYPES = new Set(["article","production_note","making_of","interview","research","archive_note","other"]);
 const VIDEO_ROLES = new Set(["teaser","trailer","full_film","clip","behind_the_scenes","interview","making_of","documentation","other"]);
+const documentationMetadataReady = new WeakSet();
 async function ensureDocumentationMetadata(db){
+  if(documentationMetadataReady.has(db)) return;
   const requirements={
     documentation_entries:["source_url","source_title","author_credit","rights_status","license_name","permission_note"],
     documentation_media:["media_type","alt_text","creator_credit","rights_status","license_name","permission_note"],
@@ -120,6 +122,7 @@ async function ensureDocumentationMetadata(db){
     for(const column of required) if(!present.has(column)) missing.push(table+"."+column);
   }
   if(missing.length) throw new Error("Migrasi 0010 belum diterapkan. Kolom belum tersedia: "+missing.join(", "));
+  documentationMetadataReady.add(db);
 }
 
 async function saveDocumentationAttachment(db,documentationId,body){
@@ -636,14 +639,17 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=documentMatch[1]?decodeURIComponent(documentMatch[1]):null,archive=!!documentMatch[2];
     if(request.method==="GET"&&!id){
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["d.documentation_id","d.film_id","d.title","d.documentation_type","d.publication_status","d.verification_status","d.source_title","d.author_credit"]);
+      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM documentation_entries d"+search.sql).bind(...search.binds).first();
       const rows=await db.prepare(`SELECT d.*,
         (SELECT COUNT(*) FROM documentation_media m WHERE m.documentation_id=d.documentation_id) AS attachment_count,
         (SELECT m.source_url FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_url,
         (SELECT m.media_type FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_type,
         (SELECT m.alt_text FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_alt_text,
         (SELECT m.caption FROM documentation_media m WHERE m.documentation_id=d.documentation_id ORDER BY m.display_order DESC,m.created_at DESC LIMIT 1) AS media_caption
-        FROM documentation_entries d ORDER BY d.updated_at DESC LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+        FROM documentation_entries d${search.sql} ORDER BY d.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
       const body=await request.json().catch(()=>null);
@@ -698,8 +704,12 @@ async function handleAdmin(request, env, db, url, origin) {
     try{await ensureDocumentationMetadata(db);}catch(error){return json({error:error.message,code:"documentation_schema_not_ready"},503,origin);}
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
     if(request.method==="GET"&&!id){
-      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE v.archived_at IS NULL ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["v.video_id","v.film_id","f.title","v.title","v.provider","v.video_role","v.verification_status","v.source_title"]);
+      const baseWhere="v.archived_at IS NULL"+(search.sql?" AND ("+search.sql.slice(7,-1)+")":"");
+      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE "+baseWhere).bind(...search.binds).first();
+      const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE ${baseWhere} ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
       const body=await request.json().catch(()=>null);
@@ -754,13 +764,16 @@ async function handleAdmin(request, env, db, url, origin) {
     const id=externalAdminMatch[1]?decodeURIComponent(externalAdminMatch[1]):null;
     const archive=!!externalAdminMatch[2];
     if(request.method==="GET"&&!id){
+      const page=adminListWindow(url),search=adminSearchFilter(page.q,["r.source_rating_id","r.film_id","f.title","r.provider","r.external_title_id","r.external_url","r.access_permission_status","r.refresh_status"]);
+      const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id"+search.sql).bind(...search.binds).first();
       const rows=await db.prepare(`SELECT r.*,f.title AS film_title,
         (SELECT s.captured_at FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS latest_snapshot_at,
         (SELECT s.collection_note FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id ORDER BY s.captured_at DESC LIMIT 1) AS collection_note,
         (SELECT COUNT(*) FROM external_film_rating_snapshots s WHERE s.source_rating_id=r.source_rating_id) AS snapshot_count
-        FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id
-        ORDER BY f.title,r.provider LIMIT 3000`).all();
-      return json({ok:true,results:rows.results||[]},200,origin);
+        FROM external_film_ratings r JOIN films f ON f.film_id=r.film_id${search.sql}
+        ORDER BY f.title,r.provider LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if((request.method==="POST"&&!id)||(request.method==="PATCH"&&id&&!archive)){
       const body=await request.json().catch(()=>null);
