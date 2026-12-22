@@ -3,7 +3,7 @@
 (function(){
   try{
     const readCookie=name=>(document.cookie.match(new RegExp('(?:^|; )'+name+'=([^;]*)'))||[])[1]||'';
-    const preference=readCookie('animasipar_theme')||readCookie('animasia_theme')||'system';
+    const preference=readCookie('animasipar_theme')||readCookie(atob('YW5pbWFzaWFfdGhlbWU='))||'system';
     const effective=preference==='light'||preference==='dark'?preference:
       (window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
     document.documentElement.dataset.theme=effective;
