@@ -1035,13 +1035,13 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .poster.asipar-proximity-item .art,
 .festival-card.asipar-proximity-item .festival-poster{
   filter:brightness(calc(1 + var(--asipar-proximity,0)*.16)) saturate(calc(1 + var(--asipar-proximity,0)*.12));
-  box-shadow:0 8px 18px #35151e25,0 0 calc(var(--asipar-proximity,0)*24px) color-mix(in srgb,var(--red3) calc(var(--asipar-proximity,0)*34%),transparent);
+  box-shadow:0 8px 18px #35151e25,0 0 var(--asipar-proximity-glow,0px) color-mix(in srgb,var(--red3) var(--asipar-proximity-alpha,0%),transparent);
   transition:filter .28s ease,box-shadow .3s ease,transform .32s cubic-bezier(.2,.8,.2,1);
 }
 .directory-item.asipar-proximity-item{
   filter:brightness(calc(1 + var(--asipar-proximity,0)*.1));
-  border-color:color-mix(in srgb,var(--red3) calc(var(--asipar-proximity,0)*70%),var(--line));
-  box-shadow:0 4px calc(var(--asipar-proximity,0)*22px) color-mix(in srgb,var(--red3) calc(var(--asipar-proximity,0)*30%),transparent);
+  border-color:color-mix(in srgb,var(--red3) var(--asipar-proximity-alpha,0%),var(--line));
+  box-shadow:0 4px var(--asipar-proximity-glow,0px) color-mix(in srgb,var(--red3) var(--asipar-proximity-alpha,0%),transparent);
 }
 .creator.asipar-proximity-item .avatar{
   filter:brightness(calc(1 + var(--asipar-proximity,0)*.12));
@@ -1050,7 +1050,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 }
 .home-era-option.asipar-proximity-item{
   border-color:color-mix(in srgb,var(--red3) calc(var(--asipar-proximity,0)*68%),var(--line));
-  box-shadow:0 4px calc(var(--asipar-proximity,0)*22px) color-mix(in srgb,var(--red3) calc(var(--asipar-proximity,0)*25%),transparent);
+  box-shadow:0 4px var(--asipar-proximity-glow,0px) color-mix(in srgb,var(--red3) var(--asipar-proximity-alpha,0%),transparent);
 }
 @media(hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
   .asipar-proximity-item,.poster.asipar-proximity-item .art,.festival-card.asipar-proximity-item .festival-poster,
@@ -1499,11 +1499,15 @@ body.asipar-custom-cursor *:after{cursor:none!important}
     if(next>0){
       element.classList.add('asipar-proximity-item');
       element.style.setProperty('--asipar-proximity',next.toFixed(3));
+      element.style.setProperty('--asipar-proximity-alpha',(next*34).toFixed(1)+'%');
+      element.style.setProperty('--asipar-proximity-glow',(next*24).toFixed(1)+'px');
     }else{
       element.style.setProperty('--asipar-proximity','0');
       const timer=setTimeout(()=>{
         element.classList.remove('asipar-proximity-item');
         element.style.removeProperty('--asipar-proximity');
+        element.style.removeProperty('--asipar-proximity-alpha');
+        element.style.removeProperty('--asipar-proximity-glow');
         timers.delete(element);
       },320);
       timers.set(element,timer);
