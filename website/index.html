@@ -958,22 +958,22 @@ html[data-theme="light"] .mobile-bottom-nav{
   --asipar-cursor-x:-120px;
   --asipar-cursor-y:-120px;
   --asipar-cursor-angle:0deg;
-  position:fixed;left:0;top:0;width:88px;height:88px;
+  position:fixed;left:0;top:0;width:48px;height:48px;
   z-index:999998;pointer-events:none;opacity:0;visibility:hidden;
   transform:translate3d(var(--asipar-cursor-x),var(--asipar-cursor-y),0);
   will-change:transform;
   transition:opacity .16s ease,visibility .16s ease;
 }
 .asipar-cursor.is-active{opacity:1;visibility:visible}
-.asipar-cursor svg{display:block;width:88px;height:88px;overflow:visible}
+.asipar-cursor svg{display:block;width:48px;height:48px;overflow:visible}
 .asipar-pendulum-body{
   transform:rotate(var(--asipar-cursor-angle));
-  transform-origin:44px 6px;
+  transform-origin:24px 3px;
   transition:filter .18s ease;
 }
 .asipar-pendulum-cord{
   stroke:var(--asipar-cursor-cord);
-  stroke-width:4;
+  stroke-width:3;
   stroke-linecap:round;
   fill:none;
 }
@@ -1060,7 +1060,7 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
   const cursor=document.createElement('div');
   cursor.className='asipar-cursor';
   cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<svg viewBox="0 0 88 88" focusable="false"><g class="asipar-pendulum-body"><line class="asipar-pendulum-cord" x1="44" y1="6" x2="44" y2="62"/><circle class="asipar-pendulum-bead" cx="44" cy="66" r="4"/></g></svg>';
+  cursor.innerHTML='<svg viewBox="0 0 48 48" focusable="false"><g class="asipar-pendulum-body"><line class="asipar-pendulum-cord" x1="24" y1="3" x2="24" y2="30"/><circle class="asipar-pendulum-bead" cx="24" cy="33" r="1.5"/></g></svg>';
   document.body.appendChild(cursor);
 
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
@@ -1092,8 +1092,8 @@ body.asipar-loading-visible .asipar-cursor{opacity:0!important;visibility:hidden
     angularVelocity=(angularVelocity+gravity*frameScale)*Math.pow(.988,frameScale);
     angle=clamp(angle+angularVelocity*frameScale,-.72,.72);
 
-    cursor.style.setProperty('--asipar-cursor-x',(renderX-44)+'px');
-    cursor.style.setProperty('--asipar-cursor-y',(renderY-6)+'px');
+    cursor.style.setProperty('--asipar-cursor-x',(renderX-24)+'px');
+    cursor.style.setProperty('--asipar-cursor-y',(renderY-3)+'px');
     cursor.style.setProperty('--asipar-cursor-angle',(angle*180/Math.PI)+'deg');
 
     const positionMoving=Math.abs(pointerX-renderX)>.12||Math.abs(pointerY-renderY)>.12;
