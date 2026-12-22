@@ -705,7 +705,7 @@ async function handleAdmin(request, env, db, url, origin) {
     const id=videoMatch[1]?decodeURIComponent(videoMatch[1]):null,archive=!!videoMatch[2];
     if(request.method==="GET"&&!id){
       const page=adminListWindow(url),search=adminSearchFilter(page.q,["v.video_id","v.film_id","f.title","v.title","v.provider","v.video_role","v.verification_status","v.source_title"]);
-      const baseWhere="v.archived_at IS NULL"+(search.sql?" AND ("+search.sql.slice(7,-1)+")":"");
+      const baseWhere="v.archived_at IS NULL"+(search.sql?" AND "+search.sql.slice(7):"");
       const count=page.all?null:await db.prepare("SELECT COUNT(*) AS total FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE "+baseWhere).bind(...search.binds).first();
       const rows=await db.prepare(`SELECT v.*,f.title AS film_title FROM film_video_embeds v LEFT JOIN films f ON f.film_id=v.film_id WHERE ${baseWhere} ORDER BY v.film_id,v.display_order,v.created_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
       const results=rows.results||[],total=page.all?results.length:Number(count?.total||0);
