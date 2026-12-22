@@ -103,7 +103,7 @@ if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,12
     raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
 if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
     raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
-public_gate = re.search(r"async function getPublicFilmRecord\\(db, filmId\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
+public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
 if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
 if worker.count("getPublicFilmRecord(db,filmId)") != 9:
