@@ -58,7 +58,7 @@ const priorAdminKey=atob('YW5pbWFzaWFfYWRtaW5fa2V5');
 if(!sessionStorage.getItem(ADMIN_SESSION_KEY)&&sessionStorage.getItem(priorAdminKey))sessionStorage.setItem(ADMIN_SESSION_KEY,sessionStorage.getItem(priorAdminKey));
 sessionStorage.removeItem(priorAdminKey);
 const $=id=>document.getElementById(id);
-let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSearchTerm='';
+let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSearchTerm='',loadRowsSequence=0;
 let reviewIsOpen=false,reviewLoadInFlight=false;
 const ADMIN_PAGE_SIZE=20;
 const configs={
@@ -418,48 +418,52 @@ function openEditor(row=null){
  $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));
 }
 async function loadRows(){
- const cfg=configs[kind],previousRows=rows;
- const cachedFilmRows=kind==='films'?readAdminFilmCache():null;
- $('listTitle').textContent=cfg.title;
- $('listHint').textContent=`Kelola ${cfg.singular}; cari data di seluruh daftar dan gunakan 20 data per halaman.`;
- if(kind==='films'&&!previousRows.length&&cachedFilmRows&&cachedFilmRows.age<=ADMIN_FILM_CACHE_FRESH_MS){
-  rows=cachedFilmRows.rows;adminPage=1;renderRows();
-  $('listSummary').textContent+='\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
-  return;
- }
- $('rows').innerHTML='<div class="empty">Memuat data…</div>';
- try{
-  const data=await request('/api/v1/admin/'+kind);
-  rows=unwrap(data);adminPage=1;renderRows();
-  if(kind==='films')saveAdminFilmCache(rows);
- }catch(e){
-  rows=previousRows.length?previousRows:(kind==='films'&&cachedFilmRows?cachedFilmRows.rows:[]);
-  if(rows.length){
-   renderRows();
-   if(kind==='films'&&cachedFilmRows){
-    const savedLabel=new Date(cachedFilmRows.savedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
-    $('listSummary').textContent+='\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
-   }
-  }else{
-   $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
-   $('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
-   $('rows').innerHTML='';
+  const requestedKind=kind,requestVersion=++loadRowsSequence;
+  const cfg=configs[requestedKind],previousRows=rows;
+  const cachedFilmRows=requestedKind==='films'?readAdminFilmCache():null;
+  $('listTitle').textContent=cfg.title;
+  $('listHint').textContent='Kelola '+cfg.singular+'; cari data di seluruh daftar dan gunakan 20 data per halaman.';
+  if(requestedKind==='films'&&!previousRows.length&&cachedFilmRows&&cachedFilmRows.age<=ADMIN_FILM_CACHE_FRESH_MS){
+   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
+   rows=cachedFilmRows.rows;adminPage=1;renderRows();
+   $('listSummary').textContent+='\nMemakai cache sesi terbaru untuk mengurangi pembacaan D1.';
+   return;
   }
-  const errorCard=document.createElement('div');
-  errorCard.className='empty';
-  errorCard.setAttribute('role','alert');
-  const message=document.createElement('div');
-  const quotaError=/exceeded D1's free tier daily row read limit/i.test(String(e?.message||e));
-  message.textContent=quotaError
-   ?'Kuota baca harian D1 telah habis. Data tidak terhapus. Kuota Free direset pukul 00.00 UTC (07.00 WIB); setelah itu muat ulang daftar.'
-   :'Gagal memuat daftar: '+String(e?.message||e);
-  const retry=document.createElement('button');
-  retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';
-  retry.style.marginTop='10px';retry.onclick=()=>loadRows();
-  errorCard.append(message,retry);
-  $('rows').prepend(errorCard);
+  $('rows').innerHTML='<div class="empty">Memuat data…</div>';
+  try{
+   const data=await request('/api/v1/admin/'+requestedKind);
+   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
+   rows=unwrap(data);adminPage=1;renderRows();
+   if(requestedKind==='films')saveAdminFilmCache(rows);
+  }catch(e){
+   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
+   rows=previousRows.length?previousRows:(requestedKind==='films'&&cachedFilmRows?cachedFilmRows.rows:[]);
+   if(rows.length){
+    renderRows();
+    if(requestedKind==='films'&&cachedFilmRows){
+     const savedLabel=new Date(cachedFilmRows.savedAt).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'});
+     $('listSummary').textContent+='\nData cache sesi terakhir ('+savedLabel+'). Perubahan terbaru mungkin belum tercermin.';
+    }
+   }else{
+    $('listSummary').textContent='Daftar belum berhasil dimuat. Data belum dinyatakan kosong.';
+    $('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';
+    $('rows').innerHTML='';
+   }
+   const errorCard=document.createElement('div');
+   errorCard.className='empty';
+   errorCard.setAttribute('role','alert');
+   const message=document.createElement('div');
+   const quotaError=/exceeded D1's free tier daily row read limit|d1_daily_row_read_limit|kuota baca harian d1/i.test(String(e?.message||e));
+   message.textContent=quotaError
+    ?'Kuota baca harian D1 telah habis. Data tidak terhapus. Kuota Free direset pukul 00.00 UTC (07.00 WIB); setelah itu muat ulang daftar.'
+    :'Gagal memuat daftar: '+String(e?.message||e);
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='btn secondary';retry.textContent='Coba lagi';
+   retry.style.marginTop='10px';retry.onclick=()=>loadRows();
+   errorCard.append(message,retry);
+   $('rows').prepend(errorCard);
+  }
  }
-}
 async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
  box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
@@ -728,8 +732,8 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
   $('listSummary').classList.toggle('hidden',review);
   $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
- if(review){kind='films';await loadReview();await refreshReviewBadge(false);}
- else {kind=b.dataset.kind;await loadRows();}
+ if(review){loadRowsSequence++;kind='films';rows=[];adminPage=1;$('rows').innerHTML='';await loadReview();await refreshReviewBadge(false);}
+ else {loadRowsSequence++;kind=b.dataset.kind;rows=[];adminPage=1;adminSearchTerm='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
 const exportSheets=[

@@ -277,7 +277,11 @@ async function addSource(db, kind, entityId, sourceUrl, sourceTitle) {
 }
 
 
+const archiveFilmMetadataReady = new WeakSet();
+const archiveOrganizationMetadataReady = new WeakSet();
+
 async function ensureArchiveFilmMetadata(db) {
+  if (archiveFilmMetadataReady.has(db)) return;
   await db.prepare(`CREATE TABLE IF NOT EXISTS film_archive_metadata (
     film_id TEXT PRIMARY KEY,
     studio_social_handle TEXT,
@@ -294,6 +298,7 @@ async function ensureArchiveFilmMetadata(db) {
   for(const [name,type] of [["creator_profile_username","TEXT"],["creator_person_id","TEXT"],["studio_organization_id","TEXT"],["studio_profile_slug","TEXT"]]){
     if(!columns.has(name)) await db.prepare("ALTER TABLE film_archive_metadata ADD COLUMN "+name+" "+type).run();
   }
+  archiveFilmMetadataReady.add(db);
 }
 
 async function saveArchiveFilmMetadata(db, filmId, body) {
@@ -345,11 +350,13 @@ async function saveArchiveFilmMetadata(db, filmId, body) {
 }
 
 async function ensureArchiveOrganizationMetadata(db) {
+  if (archiveOrganizationMetadataReady.has(db)) return;
   await db.prepare(`CREATE TABLE IF NOT EXISTS organization_archive_metadata (
     organization_id TEXT PRIMARY KEY,
     social_account_text TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  archiveOrganizationMetadataReady.add(db);
 }
 
 async function saveArchiveOrganizationMetadata(db, organizationId, body) {
@@ -1097,7 +1104,12 @@ const V8_REQUIRED_TABLES = [
   "v8_organization_profile_links","v8_organization_profile_posts","v8_organization_memberships","v8_content_edit_permissions"
 ];
 
+const systemStatusCache = new WeakMap();
+const SYSTEM_STATUS_CACHE_TTL_MS = 60_000;
+
 async function getSystemStatus(db) {
+  const cached=systemStatusCache.get(db);
+  if(cached&&cached.expiresAt>Date.now()) return cached.value;
   const rows = await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
   const presentSet = new Set((rows.results || []).map(x => x.name));
   const present = V6_TABLES.filter(name => presentSet.has(name));
@@ -1141,7 +1153,7 @@ async function getSystemStatus(db) {
   const documentationRequired=Object.values(documentationColumns).reduce((total,columns)=>total+columns.length,0);
   const documentationPresent=documentationRequired-documentationMissing.length;
   const documentationStatus=documentationMissing.length===0?"ready":(documentationPresent===0?"pending":"partial");
-  return {
+  const statusPayload = {
     system: "AnimaSipar - Sistem v1",
     api_version: "system-v1.0.0",
     database: "connected",
@@ -1150,6 +1162,8 @@ async function getSystemStatus(db) {
     migration_v8: { status: accountStatus, present: accountPresent.length, required: V8_REQUIRED_TABLES.length, missing: accountMissing, tables: accountPresent },
     migration_v10: { status: documentationStatus, present: documentationPresent, required: documentationRequired, missing: documentationMissing }
   };
+  systemStatusCache.set(db,{expiresAt:Date.now()+SYSTEM_STATUS_CACHE_TTL_MS,value:statusPayload});
+  return statusPayload;
 }
 
 async function requireV6(db, origin) {
@@ -2647,10 +2661,13 @@ export default {
       return json({error:"Endpoint not found"},404,origin);
     } catch (error) {
       console.error("AnimaSipar API error",error);
+      const errorMessage=String(error?.message||error);
+      const dailyReadLimit=/Your account has exceeded D1's free tier daily row read limit/i.test(errorMessage);
       const authenticatedAdminRequest=url.pathname.startsWith("/api/v1/admin/")&&authorized(request,env);
-      const payload={error:"Internal server error"};
-      if(authenticatedAdminRequest) payload.detail=String(error?.message||error).slice(0,500);
-      return json(payload,500,origin);
+      const payload={error:dailyReadLimit?"Kuota baca harian D1 paket gratis telah habis. Data tidak terhapus; pembacaan kembali tersedia setelah reset harian pukul 00.00 UTC (07.00 WIB).":"Internal server error"};
+      if(dailyReadLimit) payload.code="d1_daily_row_read_limit";
+      else if(authenticatedAdminRequest) payload.detail=errorMessage.slice(0,500);
+      return json(payload,dailyReadLimit?503:500,origin);
     }
   }
 };
