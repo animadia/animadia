@@ -69,7 +69,7 @@ jobs:
           ANIMASIPAR_API_BASE: https://animasipar-api.augies270.workers.dev
         run: |
           set +e
-          timeout 25s npx wrangler tail animasipar-api --format json --search "AnimaSipar API error" --sampling-rate 1 > "$RUNNER_TEMP/animasipar-api-errors.jsonl" 2>&1 &
+          timeout 25s npx wrangler tail animasipar-api --format json --search "AnimaSipar API error" > "$RUNNER_TEMP/animasipar-api-errors.jsonl" 2>&1 &
           TAIL_PID=$!
           sleep 3
           node --input-type=module <<'NODE'
