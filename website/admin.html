@@ -386,6 +386,7 @@ function renderRows(){
  const filtered=rows,total=adminTotal,totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
  adminPage=Math.min(Math.max(1,adminPage),totalPages);
  const start=(adminPage-1)*ADMIN_PAGE_SIZE,visible=filtered;
+ if(kind==='films')visible.forEach(row=>{const id=String(idOf(row)||'');if(id&&selectedFilms.has(id))selectedFilms.set(id,row);});
  const pageSummary=total?'Menampilkan '+(start+1)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' data · halaman '+adminPage+' dari '+totalPages:'Tidak ada data yang cocok dengan pencarian.';
  let statusSummary='';
  if(kind==='films'&&rows.length){
@@ -410,16 +411,19 @@ function renderRows(){
  $('listSummary').textContent=pageSummary+statusSummary+(staleListData?'\nMenampilkan cache lama untuk tab dan pencarian ini. Data hanya-baca sampai tersambung kembali.':'');
  if(!total){
   $('rows').innerHTML='<div class="empty">'+(adminSearchTerm?'Tidak ada hasil pencarian.':(rows.length?'Tidak ada data yang cocok.':'Belum ada data. Tekan “Tambah data” untuk membuat entri.'))+'</div>';
-  renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);return;
+  renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);syncBulkFilmToolbar();return;
  }
  const readonly=staleListData?' disabled title="Data cache lama hanya dapat dilihat"':'';
- $('rows').innerHTML=visible.map((row,i)=>{const image=displayImage(row);const pubState=!!row.archived_at||row.publication_status==='archived'?'archived':(['published','draft'].includes(row.publication_status)?row.publication_status:'unknown');const verState=['verified','needs_review','unverified','rejected'].includes(row.verification_status)?row.verification_status:'unknown';const pubLabels={published:'Terbit aktif',draft:'Draft',archived:'Arsip / nonaktif',unknown:'Publikasi belum diatur'};const verLabels={verified:'Terverifikasi',needs_review:'Perlu ditinjau',unverified:'Belum diverifikasi',rejected:'Ditolak',unknown:'Verifikasi belum diatur'};const posterState=row.poster_approval_status==='approved'?'verified':row.poster_approval_status==='pending'?'needs_review':row.poster_approval_status==='rejected'?'rejected':'unverified';const posterLabel=!image?'Belum ada':row.poster_approval_status==='approved'?'Disetujui':row.poster_approval_status==='pending'?'Menunggu persetujuan':row.poster_approval_status==='rejected'?'Ditolak':'Status belum diketahui';const statusMarkup=kind==='films'?'<div class="film-status-row"><span class="film-status-chip pub-'+pubState+'">Publikasi: '+pubLabels[pubState]+'</span><span class="film-status-chip verify-'+posterState+'">Poster: '+posterLabel+'</span><span class="film-status-chip verify-'+verState+'">Data: '+verLabels[verState]+'</span></div>':'';const visibility=kind==='films'?filmVisibilityReason(row,image):null;const visibilityMarkup=visibility?'<div class="film-visibility-note '+visibility.state+'">'+escapeHtml(visibility.text)+'</div>':'';const archivedFilm=!!row.archived_at||row.publication_status==='archived';const verifiedFilm=row.verification_status==='verified';const publishedFilm=row.publication_status==='published';const quickActions=kind==='films'?'<button type="button" class="btn quick-status-btn verify" data-film-status="verify" data-film-index="'+i+'" title="Tandai sudah diperiksa: sumber, judul, tahun, dan kredit"'+(readonly||archivedFilm||verifiedFilm?' disabled':'')+'>'+(verifiedFilm?'Terverifikasi':'Verifikasi')+'</button><button type="button" class="btn quick-status-btn publish" data-film-status="publish" data-film-index="'+i+'" title="'+(archivedFilm?'Film sudah diarsipkan':publishedFilm?'Film sudah diterbitkan':!verifiedFilm?'Verifikasi data terlebih dahulu':'Terbitkan film ke katalog publik')+'"'+(readonly||archivedFilm||publishedFilm||!verifiedFilm?' disabled':'')+'>'+(archivedFilm?'Diarsipkan':publishedFilm?'Sudah terbit':'Terbitkan')+'</button>':'';const rowKey=String(idOf(row)||'');const selected=!!rowKey&&selectedFilms.has(rowKey);const selectionDisabled=!!readonly||!!archivedFilm||(verifiedFilm&&publishedFilm);const selectMarkup=kind==='films'?'<label class="film-row-select" title="Pilih film ini"><input type="checkbox" data-film-select="'+escapeHtml(rowKey)+'" aria-label="Pilih '+escapeHtml(titleOf(row))+'" '+(selected?'checked ':'')+(selectionDisabled?'disabled':'')+'></label>':'';return `<article class="item"><div class="item-info">${selectMarkup}${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.film_title||row.provider||row.average_rating||row.documentation_type||row.video_role||row.status||'')}</div>${statusMarkup}${visibilityMarkup}${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions">${quickActions}<button class="btn secondary" data-edit="${i}"${readonly}>Edit</button><button class="btn danger" data-archive="${i}"${readonly}>Arsipkan</button></div></article>`}).join('');
+ $('rows').innerHTML=visible.map((row,i)=>{const image=displayImage(row);const pubState=!!row.archived_at||row.publication_status==='archived'?'archived':(['published','draft'].includes(row.publication_status)?row.publication_status:'unknown');const verState=['verified','needs_review','unverified','rejected'].includes(row.verification_status)?row.verification_status:'unknown';const pubLabels={published:'Terbit aktif',draft:'Draft',archived:'Arsip / nonaktif',unknown:'Publikasi belum diatur'};const verLabels={verified:'Terverifikasi',needs_review:'Perlu ditinjau',unverified:'Belum diverifikasi',rejected:'Ditolak',unknown:'Verifikasi belum diatur'};const posterState=row.poster_approval_status==='approved'?'verified':row.poster_approval_status==='pending'?'needs_review':row.poster_approval_status==='rejected'?'rejected':'unverified';const posterLabel=!image?'Belum ada':row.poster_approval_status==='approved'?'Disetujui':row.poster_approval_status==='pending'?'Menunggu persetujuan':row.poster_approval_status==='rejected'?'Ditolak':'Status belum diketahui';const statusMarkup=kind==='films'?'<div class="film-status-row"><span class="film-status-chip pub-'+pubState+'">Publikasi: '+pubLabels[pubState]+'</span><span class="film-status-chip verify-'+posterState+'">Poster: '+posterLabel+'</span><span class="film-status-chip verify-'+verState+'">Data: '+verLabels[verState]+'</span></div>':'';const visibility=kind==='films'?filmVisibilityReason(row,image):null;const visibilityMarkup=visibility?'<div class="film-visibility-note '+visibility.state+'">'+escapeHtml(visibility.text)+'</div>':'';const archivedFilm=!!row.archived_at||row.publication_status==='archived';const verifiedFilm=row.verification_status==='verified';const publishedFilm=row.publication_status==='published';const quickActions=kind==='films'?'<button type="button" class="btn quick-status-btn verify" data-film-status="verify" data-film-index="'+i+'" title="Tandai sudah diperiksa: sumber, judul, tahun, dan kredit"'+(readonly||archivedFilm||verifiedFilm?' disabled':'')+'>'+(verifiedFilm?'Terverifikasi':'Verifikasi')+'</button><button type="button" class="btn quick-status-btn publish" data-film-status="publish" data-film-index="'+i+'" title="'+(archivedFilm?'Film sudah diarsipkan':publishedFilm?'Film sudah diterbitkan':!verifiedFilm?'Verifikasi data terlebih dahulu':'Terbitkan film ke katalog publik')+'"'+(readonly||archivedFilm||publishedFilm||!verifiedFilm?' disabled':'')+'>'+(archivedFilm?'Diarsipkan':publishedFilm?'Sudah terbit':'Terbitkan')+'</button>':'';const rowKey=String(idOf(row)||'');const selected=!!rowKey&&selectedFilms.has(rowKey);const selectionDisabled=!!readonly||!!archivedFilm||(!selected&&verifiedFilm&&publishedFilm)||bulkFilmActionInFlight;const selectMarkup=kind==='films'?'<label class="film-row-select" title="Pilih film ini"><input type="checkbox" data-film-select="'+escapeHtml(rowKey)+'" aria-label="Pilih '+escapeHtml(titleOf(row))+'" '+(selected?'checked ':'')+(selectionDisabled?'disabled':'')+'></label>':'';return `<article class="item"><div class="item-info">${selectMarkup}${image?`<img class="row-thumb" src="${escapeHtml(image)}" alt="" loading="lazy">`:''}<div><div class="item-title">${escapeHtml(titleOf(row))}</div><div class="item-sub">${escapeHtml(row.release_year||row.city_or_base||row.city_or_region||row.film_title||row.provider||row.average_rating||row.documentation_type||row.video_role||row.status||'')}</div>${statusMarkup}${visibilityMarkup}${row.trailer_url?`<div class="item-sub"><a target="_blank" rel="noreferrer" href="${escapeHtml(row.trailer_url)}">Tautan teaser ↗</a></div>`:''}</div></div><div class="actions">${quickActions}<button class="btn secondary" data-edit="${i}"${readonly}>Edit</button><button class="btn danger" data-archive="${i}"${readonly}>Arsipkan</button></div></article>`}).join('');
  $('rows').querySelectorAll('[data-film-status]').forEach(b=>b.onclick=()=>quickFilmStatus(visible[Number(b.dataset.filmIndex)],b.dataset.filmStatus,b));
  $('rows').querySelectorAll('[data-film-select]').forEach(box=>box.onchange=()=>{
   const id=String(box.dataset.filmSelect||'');
   const row=visible.find(item=>String(idOf(item)??'')===id);
   if(!row)return;
-  if(box.checked)selectedFilms.set(id,row);else selectedFilms.delete(id);
+  if(box.checked){
+   if(selectedFilms.size>=100){box.checked=false;status('Maksimal 100 film per proses. Selesaikan atau batalkan pilihan terlebih dahulu.','bad');return;}
+   selectedFilms.set(id,row);
+  }else selectedFilms.delete(id);
   syncBulkFilmToolbar();
  });
  $('rows').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEditor(visible[Number(b.dataset.edit)]));
@@ -702,10 +706,13 @@ function syncBulkFilmToolbar(){
  $('clearSelectedFilms').disabled=bulkFilmActionInFlight||selected.length===0;
  document.querySelectorAll('[data-film-select]').forEach(box=>{
   const row=rows.find(item=>String(idOf(item)||'')===String(box.dataset.filmSelect||''));
+  const selected=selectedFilms.has(String(box.dataset.filmSelect||''));
+  box.disabled=staleListData||bulkFilmActionInFlight||!selected&&(!row||!filmCanBeSelected(row));
   if(row&&filmIsArchived(row))box.checked=false;
  });
 }
 function clearSelectedFilms(){
+ if(bulkFilmActionInFlight)return;
  selectedFilms.clear();
  if($('filmSelectAllPage')){$('filmSelectAllPage').checked=false;$('filmSelectAllPage').indeterminate=false;}
  document.querySelectorAll('[data-film-select]').forEach(box=>box.checked=false);
@@ -720,33 +727,37 @@ async function bulkFilmStatus(action){
  });
  const skipped=selected.length-actionable.length;
  if(!actionable.length){status(action==='verify'?'Tidak ada film terpilih yang perlu diverifikasi.':'Tidak ada film terpilih yang siap diterbitkan.','bad');return;}
- const verb=action==='verify'?'memverifikasi':'menerbitkan';
- const assurance=action==='verify'?'Dengan melanjutkan, Anda memastikan sudah memeriksa judul, tahun, sumber, dan kredit untuk semua film terpilih.':'Hanya film yang sudah Verified yang akan diterbitkan.';
- const skipNote=skipped?' '+skipped+' film akan dilewati karena sudah berstatus sesuai, belum memenuhi syarat, atau diarsipkan.':'';
- if(!confirm('Anda akan '+verb+' '+actionable.length+' film sekaligus.'+skipNote+'\n\n'+assurance+'\n\nLanjutkan?'))return;
+ const ids=actionable.map(([id])=>id);
+ const assurance=action==='verify'
+  ?'Dengan melanjutkan, Anda memastikan sudah memeriksa judul, tahun, sumber, dan kredit setiap film yang dipilih.'
+  :'Hanya film yang sudah Verified dan belum Published yang akan diterbitkan.';
+ const skipNote=skipped?' '+skipped+' film akan dilewati karena sudah sesuai status atau tidak memenuhi syarat.':'';
+ if(!confirm('Anda akan '+(action==='verify'?'memverifikasi ':'menerbitkan ')+ids.length+' film sekaligus.'+skipNote+'\n\n'+assurance+'\n\nLanjutkan?'))return;
  bulkFilmActionInFlight=true;syncBulkFilmToolbar();
- let success=0;const failures=[];
- for(let index=0;index<actionable.length;index++){
-  const [id,row]=actionable[index];
-  status((action==='verify'?'Memverifikasi ':'Menerbitkan ')+(index+1)+' dari '+actionable.length+' film…');
-  try{
-   const payload=action==='verify'?{verification_status:'verified'}:{publication_status:'published'};
-   await request('/api/v1/admin/films/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify(payload)});
-   success++;
-   const updated={...row,...payload};
-   if(action==='verify')selectedFilms.set(id,updated);
-   else selectedFilms.delete(id);
-  }catch(error){failures.push({title:titleOf(row),message:error.message});}
- }
- adminPageCache.clear();
- bulkFilmActionInFlight=false;
- await loadRows(adminPage);
- syncBulkFilmToolbar();
- if(failures.length){
-  const first=failures.slice(0,3).map(x=>x.title+': '+x.message).join(' · ');
-  status(success+' berhasil; '+failures.length+' gagal. '+first,'bad');
- }else{
-  status(success+' film berhasil '+(action==='verify'?'diverifikasi':'diterbitkan')+'.'+(skipped?' '+skipped+' film dilewati.':''),'ok');
+ const button=action==='verify'?'bulkVerifyFilms':'bulkPublishFilms';
+ const buttonElement=$(button),oldLabel=buttonElement.textContent;
+ buttonElement.textContent='Memproses…';buttonElement.disabled=true;
+ try{
+  status((action==='verify'?'Memverifikasi ':'Menerbitkan ')+ids.length+' film sekaligus…');
+  const result=await request('/api/v1/admin/films/bulk-status',{method:'POST',body:JSON.stringify({action,film_ids:ids})});
+  const updatedIds=Array.isArray(result.updated_ids)?result.updated_ids:[];
+  if(action==='verify'){
+   for(const id of updatedIds){const old=selectedFilms.get(id);if(old)selectedFilms.set(id,{...old,verification_status:'verified'});}
+  }else{
+   for(const id of updatedIds)selectedFilms.delete(id);
+  }
+  adminPageCache.clear();
+  await loadRows(adminPage);
+  const updated=Number(result.updated_count||0),serverSkipped=Number(result.skipped_count||0);
+  syncBulkFilmToolbar();
+  const totalSkipped=skipped+serverSkipped;
+  status(updated+' film berhasil '+(action==='verify'?'diverifikasi':'diterbitkan')+'.'+(totalSkipped?' '+totalSkipped+' film dilewati.':''),'ok');
+ }catch(error){
+  status('Aksi massal gagal: '+error.message,'bad');
+ }finally{
+  bulkFilmActionInFlight=false;
+  buttonElement.textContent=oldLabel;
+  syncBulkFilmToolbar();
  }
 }
 $('filmSelectAllPage')?.addEventListener('change',event=>{
@@ -1002,6 +1013,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  if(kind==='films'&&b.dataset.kind!=='films')clearSelectedFilms();
  const review=b.dataset.kind==='review';
  reviewIsOpen=review;
+ syncBulkFilmToolbar();
  $('reviewPanel').classList.toggle('hidden',!review);
  $('rows').classList.toggle('hidden',review);
   $('listTools').classList.toggle('hidden',review);
@@ -1009,7 +1021,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
   $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';await loadReview();await refreshReviewBadge(false);}
- else {loadRowsSequence++;kind=b.dataset.kind;rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
+ else {loadRowsSequence++;kind=b.dataset.kind;syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
 const exportSheets=[
