@@ -1069,6 +1069,45 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({ error: "Method not allowed" }, 405, origin);
   }
 
+  if (url.pathname === "/api/v1/admin/films/bulk-status" && request.method === "POST") {
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") return json({ error: "JSON body tidak valid." }, 400, origin);
+    const action = String(body.action || "");
+    if (!["verify","publish"].includes(action)) return json({ error: "Aksi massal harus verify atau publish." }, 400, origin);
+    if (!Array.isArray(body.film_ids) || body.film_ids.length < 1 || body.film_ids.length > 100) {
+      return json({ error: "Pilih antara 1 sampai 100 film per proses." }, 400, origin);
+    }
+    const ids = body.film_ids;
+    if (ids.some(id => typeof id !== "string" || !safeId(id))) return json({ error: "Daftar ID film tidak valid." }, 400, origin);
+    if (new Set(ids).size !== ids.length) return json({ error: "Daftar ID film mengandung duplikat." }, 400, origin);
+    const placeholders = ids.map(() => "?").join(",");
+    const sql = action === "verify"
+      ? `UPDATE films SET verification_status='verified',updated_at=CURRENT_TIMESTAMP
+         WHERE film_id IN (${placeholders}) AND archived_at IS NULL
+         AND COALESCE(publication_status,'') <> 'archived'
+         AND verification_status <> 'verified'
+         RETURNING film_id`
+      : `UPDATE films SET publication_status='published',updated_at=CURRENT_TIMESTAMP
+         WHERE film_id IN (${placeholders}) AND archived_at IS NULL
+         AND COALESCE(publication_status,'') NOT IN ('published','archived')
+         AND verification_status='verified'
+         RETURNING film_id`;
+    const result = await db.prepare(sql).bind(...ids).all();
+    const updatedIds = (result.results || []).map(row => String(row.film_id));
+    const updatedSet = new Set(updatedIds);
+    const skippedIds = ids.filter(id => !updatedSet.has(id));
+    return json({
+      ok: true,
+      action,
+      requested_count: ids.length,
+      updated_count: updatedIds.length,
+      skipped_count: skippedIds.length,
+      updated_ids: updatedIds,
+      skipped_ids: skippedIds,
+      message: action === "verify" ? "Verifikasi massal selesai." : "Publikasi massal selesai."
+    }, 200, origin);
+  }
+
   const m = url.pathname.match(/^\/api\/v1\/admin\/(films|organizations|events)(?:\/([^/]+)(\/archive)?)?$/);
   if (!m) return json({ error: "Endpoint admin tidak ditemukan." }, 404, origin);
   const kind = m[1], id = m[2] ? decodeURIComponent(m[2]) : null, archive = !!m[3], cfg = TABLES[kind];
