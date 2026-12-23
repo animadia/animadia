@@ -762,16 +762,26 @@ async function bulkFilmStatus(action){
 }
 $('filmSelectAllPage')?.addEventListener('change',event=>{
  if(kind!=='films'||staleListData||bulkFilmActionInFlight)return;
- for(const row of rows){
-  if(!filmCanBeSelected(row))continue;
-  const id=String(idOf(row)||'');if(!id)continue;
-  if(event.target.checked)selectedFilms.set(id,row);else selectedFilms.delete(id);
+ let limitReached=false;
+ if(event.target.checked){
+  for(const row of rows){
+   if(!filmCanBeSelected(row))continue;
+   const id=String(idOf(row)||'');if(!id||selectedFilms.has(id))continue;
+   if(selectedFilms.size>=100){limitReached=true;break;}
+   selectedFilms.set(id,row);
+  }
+ }else{
+  for(const row of rows){
+   if(!filmCanBeSelected(row))continue;
+   selectedFilms.delete(String(idOf(row)||''));
+  }
  }
  document.querySelectorAll('[data-film-select]').forEach(box=>{
   const row=rows.find(item=>String(idOf(item)||'')===String(box.dataset.filmSelect||''));
-  if(row&&filmCanBeSelected(row))box.checked=event.target.checked;
+  if(row&&filmCanBeSelected(row))box.checked=selectedFilms.has(String(idOf(row)||''));
  });
  syncBulkFilmToolbar();
+ if(limitReached)status('Batas 100 film per proses tercapai. Selesaikan batch ini, lalu pilih film berikutnya.','bad');
 });
 $('bulkVerifyFilms')?.addEventListener('click',()=>bulkFilmStatus('verify'));
 $('bulkPublishFilms')?.addEventListener('click',()=>bulkFilmStatus('publish'));
