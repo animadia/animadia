@@ -787,7 +787,7 @@ $('bulkVerifyFilms')?.addEventListener('click',()=>bulkFilmStatus('verify'));
 $('bulkPublishFilms')?.addEventListener('click',()=>bulkFilmStatus('publish'));
 $('clearSelectedFilms')?.addEventListener('click',clearSelectedFilms);
 
-function quickFilmStatus(row,action,button){
+async function quickFilmStatus(row,action,button){
  if(kind!=='films'||staleListData||!row||!['verify','publish'].includes(action))return;
  const id=idOf(row);
  if(!id){status('ID film tidak ditemukan.','bad');return;}
