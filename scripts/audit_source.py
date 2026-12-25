@@ -118,6 +118,18 @@ if "filmData?.complete === true" not in html:
     raise SystemExit("FAIL: public catalogue must prune seed-only titles only after a complete API snapshot")
 if "data-clear-admin-search" not in admin_html or "filmBulkNote" not in admin_html:
     raise SystemExit("FAIL: Admin must explain selection blockers and provide a clear-search action")
+media_audit_start = worker.find('if (url.pathname === "/api/v1/admin/media-audit" && request.method === "GET")')
+media_audit_end = worker.find('if (url.pathname === "/api/v1/admin/media" && request.method === "POST")', media_audit_start)
+media_audit_route = worker[media_audit_start:media_audit_end] if media_audit_start >= 0 and media_audit_end > media_audit_start else ""
+if not media_audit_route or "await requireV6(db, origin)" not in media_audit_route:
+    raise SystemExit("FAIL: Admin media audit route must be protected by the live v6 schema gate")
+if re.search(r"\.(?:run|batch|exec)\s*\(", media_audit_route, re.I) or re.search(r"\b(?:INSERT|UPDATE|DELETE)\b", media_audit_route, re.I):
+    raise SystemExit("FAIL: Admin media audit must be read-only")
+for required in ("legacy_ref_count","active_assignment_count","broken_legacy_pointers","public_films_missing_approved_poster","direct_image_candidate"):
+    if required not in media_audit_route:
+        raise SystemExit("FAIL: Admin media audit is missing a required relationship/status check: " + required)
+if 'id="runMediaAudit"' not in admin_html or "async function runMediaAudit()" not in admin_html or "media-audit" not in admin_html:
+    raise SystemExit("FAIL: Admin must expose the authenticated read-only media audit control")
 public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
 if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
@@ -139,6 +151,65 @@ if "WHERE archived_at IS NULL AND publication_status='published' AND verificatio
 print("PASS: detail endpoints and related film references use the shared public-film gate")
 
 print("PASS: public film visibility, poster approval, and Admin sync status contracts")
+
+
+# Execute the exact Admin media-audit SQL against a small SQLite fixture. This
+# verifies query syntax and relationship/status counters without reading or
+# changing production D1.
+audit_ctes_match = re.search(r"const auditCtes = " + chr(96) + r"(.*?)" + chr(96) + r";", worker, re.S)
+audit_summary_match = re.search(r"const summary = await db\.prepare\(auditCtes\+" + chr(96) + r"(.*?)" + chr(96) + r"\)\.first\(\);", worker, re.S)
+audit_samples_match = re.search(r"const sampleResult = await db\.prepare\(auditCtes\+" + chr(96) + r"(.*?)" + chr(96) + r"\)\.all\(\);", worker, re.S)
+if not (audit_ctes_match and audit_summary_match and audit_samples_match):
+    raise SystemExit("FAIL: Admin media-audit SQL blocks could not be extracted for local validation")
+audit_sql_ctes = audit_ctes_match.group(1)
+audit_summary_sql = audit_sql_ctes + "\n" + audit_summary_match.group(1)
+audit_samples_sql = audit_sql_ctes + "\n" + audit_samples_match.group(1)
+with sqlite3.connect(":memory:") as audit_db:
+    audit_db.executescript("""
+        CREATE TABLE films(film_id TEXT PRIMARY KEY,title TEXT,poster_asset_id TEXT,archived_at TEXT,publication_status TEXT,verification_status TEXT);
+        CREATE TABLE organizations(organization_id TEXT PRIMARY KEY,organization_name TEXT,logo_asset_id TEXT);
+        CREATE TABLE festival_events(event_id TEXT PRIMARY KEY,event_name TEXT,poster_asset_id TEXT);
+        CREATE TABLE media_assets(asset_id TEXT PRIMARY KEY,entity_type TEXT,entity_id TEXT,asset_role TEXT,public_url TEXT,source_url TEXT,alt_text TEXT,mime_type TEXT,file_size_bytes INTEGER,license_status TEXT,approval_status TEXT,created_at TEXT,archived_at TEXT);
+        CREATE TABLE film_media_assignments(assignment_id TEXT PRIMARY KEY,film_id TEXT,asset_id TEXT,media_role TEXT,is_primary INTEGER,is_active INTEGER,archived_at TEXT);
+        CREATE TABLE sources(entity_type TEXT,entity_id TEXT,source_url TEXT,created_at TEXT);
+        INSERT INTO films VALUES
+          ('f1','Film Satu','asset-good',NULL,'published','verified'),
+          ('f2','Film Dua',NULL,NULL,'published','verified'),
+          ('f3','Film Tiga','asset-social',NULL,'published','verified'),
+          ('f4','Film Empat','asset-old',NULL,'published','verified'),
+          ('f5','Film Draft',NULL,NULL,'draft','needs_review');
+        INSERT INTO organizations VALUES('o1','Studio Contoh','asset-logo');
+        INSERT INTO festival_events VALUES('e1','Festival Contoh',NULL);
+        INSERT INTO media_assets VALUES
+          ('asset-good','film','f1','poster','https://cdn.example/good.jpg',NULL,'Poster satu','image/jpeg',1000,'unknown','approved','2026-12-20',NULL),
+          ('asset-pending','film','f2','poster','https://www.instagram.com/p/example/',NULL,'Poster dua',NULL,NULL,'unknown','pending','2026-12-21',NULL),
+          ('asset-social','film','f3','poster','https://www.instagram.com/p/another/',NULL,'Poster tiga',NULL,NULL,'unknown','approved','2026-12-21',NULL),
+          ('asset-unlinked','film','missing-film','poster','https://cdn.example/unlinked.webp',NULL,'Poster yatim','image/webp',500,'unknown','pending','2026-12-22',NULL),
+          ('asset-logo','organization','o1','logo','https://cdn.example/logo.png',NULL,'Logo studio','image/png',800,'licensed','approved','2026-12-22',NULL),
+          ('asset-old','film','f4','poster','https://cdn.example/old.jpg',NULL,'Poster lama','image/jpeg',700,'unknown','approved','2026-12-18','2026-12-23');
+        INSERT INTO film_media_assignments VALUES
+          ('a1','f1','asset-good','poster',1,1,NULL),
+          ('a2','f1','asset-pending','poster',1,1,NULL),
+          ('a3','f2','asset-pending','poster',1,1,NULL),
+          ('a4','missing-film','asset-missing','poster',1,1,NULL);
+    """)
+    summary_cursor = audit_db.execute(audit_summary_sql)
+    audit_summary = dict(zip([column[0] for column in summary_cursor.description], summary_cursor.fetchone()))
+    sample_rows = audit_db.execute(audit_samples_sql).fetchall()
+    audit_expectations = {
+        "active_assets": 5, "archived_assets": 1, "approved_assets": 3, "pending_assets": 2,
+        "active_poster_assets": 4, "active_logo_assets": 1, "non_direct_reference_urls": 2,
+        "unlinked_active_assets": 1, "unknown_license_assets": 4, "flagged_poster_logo_assets": 4,
+        "active_assignments": 4, "poster_assignments_not_approved": 2, "orphan_active_assignments": 1,
+        "duplicate_primary_poster_films": 1, "broken_legacy_pointers": 1,
+        "public_films_missing_approved_poster": 2, "public_films_with_non_direct_approved_poster": 1
+    }
+    for name, expected in audit_expectations.items():
+        if audit_summary.get(name) != expected:
+            raise SystemExit(f"FAIL: media audit {name} expected {expected}, found {audit_summary.get(name)}")
+    if len(sample_rows) != 4:
+        raise SystemExit(f"FAIL: media audit sample list expected 4 flagged assets, found {len(sample_rows)}")
+print("PASS: Admin media audit SQL, relationship counts, approval checks, and flagged-asset samples")
 
 m = re.search(r"window\.ANIMASIPAR_DATA\s*=\s*(\{.*?\})\s*;\s*</script>", html, re.S)
 if not m:
