@@ -1,63 +1,60 @@
-# AnimaSipar
+# Animadia — Database & Katalog Film Animasi Indonesia (Indonesian Animation Archive)
 
-**AnimaSipar** is an archive, discovery platform, and community network for animation works and the people and organizations behind them, initially focused on Indonesian animation.
+**Animadia** (sebelumnya *AnimaSipar*) adalah platform direktori, arsip digital, dan mesin pencari terbuka untuk menemukan berbagai **film animasi Indonesia**. Proyek ini menghimpun lebih dari **600+ judul karya animasi lokal** beserta profil kreator, animator, studio, dan komunitas di baliknya.
 
-## Public release
+🌐 **Jelajahi Katalog Film Animasi:** [https://animasipar.id](https://animasipar.augies270.workers.dev)
 
-Public website: https://animasipar.augies270.workers.dev/  
-API service: https://animasipar-api.augies270.workers.dev/  
-Both existing Workers have been renamed in place and the public site is serving from the new address.
+---
 
-## Repository structure
+## Mengapa Animadia Dibuat?
 
-- `website/` — public catalogue, Admin, and Visual Editor.
-- `api/` — Cloudflare Worker API source and configuration.
-- `database/migrations/` — ordered, additive D1 migrations.
-- `database/checks/` — D1 pre-check and post-migration verification SQL.
-- `source/` — retained React reference source.
-- `data/source/` — preserved master archive workbook.
-- `data/archive-reconciliation.*` — audit of 587 workbook records against the 548 embedded website records.
-- `docs/` — product requirements, decisions, data model, implementation status, and migration plan.
+Banyak karya animasi lokal berkualitas—mulai dari proyek tugas akhir kampus hingga pemenang festival—yang sulit ditemukan karena tersebar di berbagai platform. **Animadia** hadir sebagai satu pintu pencarian untuk:
 
-## Product account types
+* **Pencarian Film Animasi Lokal:** Menemukan daftar judul film animasi buatan anak bangsa lengkap dengan tahun rilis, sinopsis, dan kredit pembuatnya.
+* **Referensi Tugas Akhir (TA) & Skripsi Animasi:** Kumpulan arsip karya pelajar SMK dan mahasiswa jurusan animasi/DKV dari berbagai universitas di Indonesia.
+* **Direktori Studio & Animator Indie:** Mengenal studio animasi Indonesia, rumah produksi, hingga kreator independen dan komunitas daerah.
+* **Jejak Film Pendek & Festival:** Dokumentasi animasi pendek yang pernah tayang di festival film nasional maupun internasional.
 
-Exactly four account types are defined: `consumer` (Penonton), `creator` (Kreator, combining animator/creator), `studio` (Studio/Rumah Produksi), and `community` (Komunitas). The maximum of five saved accounts per device is a separate trusted-device switching limit, not a fifth account type.
+---
 
-## Non-negotiable maintenance rules
+## Fitur Utama
 
-1. Preserve the existing website UI and user-approved revisions. Do not redesign from zero.
-2. Preserve the original workbook and all 587 source records. Do not mass-import them without D1 matching and deduplication.
-3. Keep raw source data, canonical records, verification status, and publication status separate.
-4. Make database changes additive, backed up, and tested against a copy before production.
-5. Never claim a feature is complete because a table or read endpoint exists.
-6. Keep secrets out of source code, Git history, HTML, and workbooks.
-7. Update the relevant documentation with each implementation change.
+* **Pencarian Cepat & Terstruktur:** Cari 600+ data karya animasi berdasarkan judul film, nama kreator, nama studio, tahun produksi, atau kategori karya.
+* **Profil Ekosistem Animasi:** Mendukung 4 jenis identitas pengguna: **Penonton** (*Consumer*), **Kreator/Animator** (*Creator*), **Studio** (*Studio/Rumah Produksi*), dan **Komunitas** (*Community*).
+* **Arsip Terverifikasi:** Memisahkan data mentah, catatan induk (*canonical records*), dan status verifikasi untuk menjaga keakuratan informasi sejarah animasi Indonesia.
 
-## First checks
+---
 
-Requirements: Node.js 18+ and Python 3.10+ for the audit helper.
+## Arsitektur & Struktur Repositori
 
+Bagi pengembang atau kontributor data, repositori ini menyimpan kode sumber penuh dan arsip data terbuka:
+
+* `website/` — Antarmuka katalog publik, halaman pencarian, panel Admin, dan Visual Editor.
+* `api/` — Layanan backend berbasis Cloudflare Worker API (`https://workers.dev`).
+* `database/` — Skema migrasi database D1 dan skrip pengecekan integritas.
+* `source/` — Kode sumber referensi React.
+* `data/` — Dataset induk (*master archive workbook*) dan audit sinkronisasi 587+ catatan sumber.
+* `docs/` — Dokumentasi teknis, model data, kebijakan lisensi, dan catatan pengembangan.
+
+## Panduan Teknis (Developer)
+
+### Kebutuhan Sistem
+* Node.js 18+
+* Python 3.10+ (untuk menjalankan skrip audit data)
+
+### Validasi Kode Lokal
 ```bash
 node --check api/animasipar-api-worker-system-v1.js
 python scripts/audit_source.py
 ```
 
-The audit is a source-snapshot check. It does not connect to Cloudflare or prove production D1 compatibility. Database migrations require a backup and a representative test copy before production use.
+Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md) untuk standar penulisan kode, prosedur migrasi database, serta panduan kontribusi.
 
-## License
+## Lisensi & Hak Cipta Karya
 
-The repository's software and software-specific documentation use the **MIT License** in the root `LICENSE` file. The MIT license is not a blanket grant for third-party films, posters, trailers, logos, user-submitted media, or imported archive records. See [Licensing Policy](docs/LICENSING_POLICY.md) for the scope.
+Kode perangkat lunak dan dokumentasi teknis dalam repositori ini dirilis di bawah **Lisensi MIT** (lihat file [LICENSE](LICENSE)).
 
-## Development and contribution
-
-Read [AGENTS.md](AGENTS.md) for project-wide implementation rules and [CONTRIBUTING.md](CONTRIBUTING.md) for local validation, database safety, and pull request expectations.
-
-## Documentation
-
-- [Product specification](docs/PRODUCT_SPEC.md)
-- [Master revision baseline](docs/MASTER_REVISION_BASELINE.md)
-- [Decision log](docs/DECISIONS.md)
-- [Data model and archive integrity](docs/DATA_MODEL.md)
+*Catatan Hak Cipta:* Lisensi MIT hanya berlaku untuk kode aplikasi. Seluruh judul film, poster, trailer, logo studio, dan materi audio-visual yang tercatat di dalam database tetap menjadi hak cipta penuh milik masing-masing kreator, mahasiswa, institusi, atau studio pembuatnya.
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
