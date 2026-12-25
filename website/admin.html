@@ -160,7 +160,7 @@ body{background:var(--bg);color:var(--ink);color-scheme:inherit}
     <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
-    <section class="review-card"><h3>Media film / logo</h3><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip AnimaSipar. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa AnimaSipar memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
+    <section class="review-card"><h3>Media film / logo</h3><div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn secondary" id="runMediaAudit">Audit seluruh aset</button><span class="note">Baca-saja. Tidak mengubah relasi atau persetujuan media.</span></div><div id="mediaAuditSummary" class="review-empty" aria-live="polite">Klik “Audit seluruh aset” untuk menghitung aset, poster/logo yang belum tertaut, URL yang bukan file gambar langsung, dan status persetujuan dari D1.</div><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip AnimaSipar. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa AnimaSipar memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
     <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
@@ -856,6 +856,65 @@ function reviewMediaCard(item){
  const note=direct?'Pratinjau gambar langsung tersedia. Pastikan gambar cocok dengan entri dan sumbernya dapat ditelusuri.':'URL ini bukan gambar langsung yang dapat dipratinjau. Perbaiki URL poster/logo pada entri terkait.';
  return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tautan sumber belum tersedia.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions">${actions}</div></article>`;
 }
+async function runMediaAudit(){
+ const button=$('runMediaAudit'),box=$('mediaAuditSummary');
+ if(!button||!box)return;
+ const previous=button.textContent;
+ button.disabled=true;button.textContent='Memeriksa…';
+ box.innerHTML='<div class="review-empty">Membaca ringkasan aset dan relasinya dari D1…</div>';
+ try{
+  const response=await request('/api/v1/admin/media-audit');
+  const summary=response.summary||{};
+  const metrics=[
+   ['Aset aktif',summary.active_assets],
+   ['Aset terarsip',summary.archived_assets],
+   ['Poster aktif',summary.active_poster_assets],
+   ['Logo aktif',summary.active_logo_assets],
+   ['Disetujui',summary.approved_assets],
+   ['Menunggu persetujuan',summary.pending_assets],
+   ['Ditolak',summary.rejected_assets],
+   ['Belum tertaut',summary.unlinked_active_assets],
+   ['URL bukan file gambar langsung',summary.non_direct_reference_urls],
+   ['URL gambar kosong',summary.missing_public_url_assets],
+   ['Hak/lisensi belum diketahui',summary.unknown_license_assets],
+   ['Assignment poster belum approved',summary.poster_assignments_not_approved],
+   ['Assignment tidak punya film/aset aktif',summary.orphan_active_assignments],
+   ['Film dengan poster utama ganda',summary.duplicate_primary_poster_films],
+   ['Film publik tanpa poster approved',summary.public_films_missing_approved_poster],
+   ['Film publik dengan URL poster non-langsung',summary.public_films_with_non_direct_approved_poster],
+   ['Pointer media lama rusak',summary.broken_legacy_pointers],
+   ['Aset poster/logo perlu perhatian',summary.flagged_poster_logo_assets]
+  ];
+  const metricHtml=metrics.map(([label,value])=>'<div style="background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-width:0"><div style="font-size:10px;line-height:1.35;color:var(--muted)">'+escapeHtml(label)+'</div><b style="display:block;font-size:20px;line-height:1.25;margin-top:4px">'+Number(value||0).toLocaleString('id-ID')+'</b></div>').join('');
+  const samples=Array.isArray(response.samples)?response.samples:[];
+  const sampleHtml=samples.length?samples.map(item=>{
+   const title=item.entity_name||item.entity_id||item.asset_id;
+   const links=(validHttps(item.public_url)?'<a href="'+escapeHtml(item.public_url)+'" target="_blank" rel="noopener noreferrer">Buka URL media ↗</a>':'')+
+    (validHttps(item.source_url)?'<a href="'+escapeHtml(item.source_url)+'" target="_blank" rel="noopener noreferrer">Buka sumber aset ↗</a>':'')+
+    (validHttps(item.reference_source_url)?'<a href="'+escapeHtml(item.reference_source_url)+'" target="_blank" rel="noopener noreferrer">Buka sumber entri ↗</a>':'');
+   const details=[
+    item.asset_role||'peran tidak diketahui',
+    item.entity_type||'jenis entitas tidak diketahui',
+    'status: '+(item.approval_status||'tidak diketahui'),
+    'lisensi: '+(item.license_status||'unknown'),
+    'relasi lama: '+Number(item.legacy_ref_count||0),
+    'assignment aktif: '+Number(item.active_assignment_count||0),
+    item.mime_type||'MIME belum diketahui'
+   ].join(' · ');
+   return '<article class="review-item"><b>'+escapeHtml(title)+'</b><div class="review-meta">'+escapeHtml(details)+'</div><div class="review-meta">Asset ID: '+escapeHtml(item.asset_id)+'</div><p>'+escapeHtml((item.issues||[]).join(' · '))+'</p><div class="review-media-links">'+(links||'<span class="review-media-meta">Tidak ada tautan yang bisa dibuka.</span>')+'</div></article>';
+  }).join(''):'<div class="review-empty">Tidak ada sampel poster/logo yang ditandai perlu perhatian.</div>';
+  box.innerHTML=
+   '<div class="review-meta">Diperiksa: '+escapeHtml(response.checked_at||'waktu tidak tersedia')+' · Angka ringkasan menghitung seluruh aset aktif; daftar di bawah hanya contoh maksimal '+Number(response.sample_limit||40)+' aset.</div>'+
+   '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:10px 0">'+metricHtml+'</div>'+
+   '<h4 style="margin:14px 0 7px">Contoh aset yang perlu diperiksa</h4>'+sampleHtml+
+   (response.samples_truncated?'<p class="note">Daftar contoh dibatasi; ada lebih banyak aset bertanda perhatian daripada yang ditampilkan di sini.</p>':'')+
+   '<p class="note">Audit ini hanya membaca D1. Tidak ada gambar yang disetujui, ditolak, dihapus, atau dipindahkan.</p>';
+ }catch(error){
+  box.innerHTML='<div class="review-empty">Audit gagal: '+escapeHtml(error?.message||String(error))+'</div>';
+ }finally{
+  button.disabled=false;button.textContent=previous;
+ }
+}
 function reviewButton(label,attrs,secondary=false){
  return '<button type="button" class="btn '+(secondary?'secondary':'')+'" '+attrs+'>'+escapeHtml(label)+'</button>';
 }
@@ -1031,6 +1090,7 @@ async function refreshReviewBadge(refreshOpenList=false){
  }
 }
 $('refreshReview').onclick=async()=>{await loadReview();await refreshReviewBadge(false);};
+$('runMediaAudit').onclick=runMediaAudit;
 $('reviewMediaStatus').onchange=()=>loadReview();
 window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
