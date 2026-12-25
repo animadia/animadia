@@ -1292,6 +1292,7 @@ async function getPublicFilmRecord(db, filmId) {
   return db.prepare("SELECT film_id FROM films WHERE film_id=? AND archived_at IS NULL AND publication_status='published' AND verification_status='verified'").bind(id).first();
 }
 
+// Resolve the public poster from the legacy film pointer or the active, approved poster assignment.
 async function listPublicFilms(db, url) {
   await ensureArchiveFilmMetadata(db);
   const q = (url.searchParams.get("q") || "").trim().slice(0,100);
