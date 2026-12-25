@@ -88,9 +88,9 @@ for candidate in ROOT.rglob("*"):
             legacy_brand = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97])
             # Exactly five references are required to read legacy password hashes and derive CSRF tokens.
             # Any additional reference is flagged instead of being silently ignored.
-            if candidate_text.count(legacy_brand) != 5:
+            if candidate_text.casefold().count(legacy_brand.casefold()) != 5:
                 raise SystemExit("FAIL: unexpected former-brand text in the API Worker; review credential compatibility markers")
-            candidate_text = candidate_text.replace(legacy_brand, "<preserved-internal-credential-namespace>")
+            candidate_text = re.sub(re.escape(legacy_brand), "<preserved-internal-credential-namespace>", candidate_text, flags=re.I)
         if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
             identity_findings.append(relative)
 if identity_findings:
