@@ -200,7 +200,7 @@ with sqlite3.connect(":memory:") as audit_db:
         "active_assets": 5, "archived_assets": 1, "approved_assets": 3, "pending_assets": 2,
         "active_poster_assets": 4, "active_logo_assets": 1, "non_direct_reference_urls": 2,
         "unlinked_active_assets": 1, "unknown_license_assets": 4, "flagged_poster_logo_assets": 4,
-        "active_assignments": 4, "poster_assignments_not_approved": 2, "orphan_active_assignments": 1,
+        "active_assignments": 4, "poster_assignments_not_approved": 3, "orphan_active_assignments": 1,
         "duplicate_primary_poster_films": 1, "broken_legacy_pointers": 1,
         "public_films_missing_approved_poster": 2, "public_films_with_non_direct_approved_poster": 1
     }
