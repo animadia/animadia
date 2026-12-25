@@ -404,9 +404,28 @@ async function listAdminRows(db, kind, url) {
     }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
-      (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
-      (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
-      (SELECT approval_status FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_approval_status,
+      COALESCE(
+        (SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1),
+        (SELECT m.public_url FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+          WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL
+          ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+      ) AS poster_url,
+      COALESCE(
+        (SELECT m.alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1),
+        (SELECT COALESCE(a.alt_text_override,m.alt_text) FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+          WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL
+          ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+      ) AS poster_alt_text,
+      COALESCE(
+        (SELECT m.approval_status FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1),
+        (SELECT m.approval_status FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+          WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL
+          ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+      ) AS poster_approval_status,
+      (SELECT a.asset_id FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+        WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.is_primary=1
+          AND a.archived_at IS NULL AND m.archived_at IS NULL
+        ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
       FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id${search.sql}
@@ -1288,10 +1307,22 @@ async function listPublicFilms(db, url) {
   if (Number.isInteger(to) && to>0) { where.push("f.release_year<=?"); binds.push(to); }
   const clause=where.join(" AND ");
   const count=await db.prepare(`SELECT COUNT(*) AS total FROM films f WHERE ${clause}`).bind(...binds).first();
-  const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category,f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.trailer_url,f.official_watch_url,f.poster_asset_id,f.verification_status,
+  const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category,f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.trailer_url,f.official_watch_url,f.poster_asset_id,f.verification_status,f.synopsis,f.source_label,
     am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
-    (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
-    (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
+        COALESCE(
+      (SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1),
+      (SELECT m.public_url FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+        WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL
+          AND m.archived_at IS NULL AND m.approval_status='approved'
+        ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+    ) AS poster_url,
+        COALESCE(
+      (SELECT m.alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1),
+      (SELECT COALESCE(a.alt_text_override,m.alt_text) FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+        WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL
+          AND m.archived_at IS NULL AND m.approval_status='approved'
+        ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+    ) AS poster_alt_text,
     (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
     (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title,
     am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug
@@ -1844,7 +1875,7 @@ async function v8ArchivePlaceholder(db,username) {
     if(studio){
       const related=await db.prepare("SELECT film_id,title,release_year,production_category FROM films WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND lower(trim(legacy_studio_text))=lower(trim(?)) ORDER BY COALESCE(release_year,9999),title LIMIT 100").bind(studio.entity_name).all();
       return {
-        profile:{username:key,full_name:String(studio.entity_name),display_name:String(studio.entity_name),account_type:"studio",category_label:"Studio / Rumah Produksi",organization_type:"Studio",verification_status:"unclaimed",biography:"Studio ini tercatat melalui kredit produksi pada film-film dalam arsip Animadia.",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true,is_archive_studio:true},
+        profile:{username:key,full_name:String(studio.entity_name),display_name:String(studio.entity_name),account_type:"studio",category_label:"Studio / Rumah Produksi",organization_type:"Studio",verification_status:"unclaimed",biography:"Studio ini tercatat melalui kredit produksi pada film-film dalam arsip AnimaSipar.",location:"",website:"",avatar_url:null,cover_url:null,is_placeholder:true,is_archive_studio:true},
         links:[],posts:[],related_films:related.results||[]
       };
     }
@@ -2625,8 +2656,20 @@ export default {
         await ensureArchiveFilmMetadata(db);
         let film=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
           am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
-          (SELECT public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_alt_text,
+              COALESCE(
+      (SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1),
+      (SELECT m.public_url FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+        WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL
+          AND m.archived_at IS NULL AND m.approval_status='approved'
+        ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+    ) AS poster_url,
+              COALESCE(
+      (SELECT m.alt_text FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1),
+      (SELECT COALESCE(a.alt_text_override,m.alt_text) FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
+        WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.archived_at IS NULL
+          AND m.archived_at IS NULL AND m.approval_status='approved'
+        ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
+    ) AS poster_alt_text,
           (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
           (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title
           FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
@@ -2680,7 +2723,7 @@ export default {
           a.rights_status,m.public_url,m.mime_type,m.file_size_bytes,m.width_px,m.height_px
           FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
           JOIN films f ON f.film_id=a.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'
-          WHERE a.film_id=? AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL
+          WHERE a.film_id=? AND a.is_active=1 AND a.archived_at IS NULL AND m.archived_at IS NULL AND m.approval_status='approved'
           ORDER BY a.media_role,a.display_order,a.is_primary DESC`).bind(filmId).all();
         return json({ok:true,film_id:filmId,count:rows.results.length,results:rows.results},200,origin);
       }
