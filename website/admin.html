@@ -446,7 +446,7 @@ main.wrap>section.panel:first-of-type>#checkV6Btn{
           <h4 style="margin:0 0 4px">Arsip poster ke GitHub</h4>
           <p class="note" style="margin:0">Memindahkan file poster yang sudah disetujui untuk film publik. File dipersiapkan di branch sementara terlebih dahulu, lalu satu kali publikasi akan memperbarui D1 dan website.</p>
         </div>
-        <span class="note">PNG · JPG · WebP · maks. 2 MB/file</span>
+        <span class="note">PNG · JPG · WebP · maks. 1 MB/file</span>
       </div>
       <label style="display:flex;align-items:flex-start;gap:9px;margin:12px 0;font-size:13px;line-height:1.45">
         <input id="posterMigrationRights" type="checkbox" style="margin-top:3px;flex:0 0 auto">
@@ -755,7 +755,13 @@ function imageUrlPageReason(value){
   return '';
  }catch{return 'URL tidak valid';}
 }
-function directImageExtension(value){try{return /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(new URL(value).pathname);}catch{return false;}}
+function directImageExtension(value){
+ try{
+  const raw=String(value||'');
+  const u=raw.startsWith('/')?new URL(raw,location.origin):new URL(raw);
+  return /\.(?:avif|bmp|gif|jpe?g|png|webp)$/i.test(u.pathname);
+ }catch{return false;}
+}
 function isGithubPosterPath(value){
  const raw=String(value||'').split(/[?#]/,1)[0];
  const pattern=/^\/assets\/posters\/(?:undated|(?:18|19|20|21|22)\d{2})\/[a-z0-9][a-z0-9._-]{0,100}\.(?:png|jpg|webp)$/i;

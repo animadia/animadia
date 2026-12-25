@@ -577,7 +577,7 @@ async function downloadPosterImage(sourceUrl) {
   if (finalProblem) throw new Error("Pengalihan sumber ditolak: " + finalProblem);
   const contentLength = Number(response.headers.get("content-length") || 0);
   if (contentLength > POSTER_MIGRATION_MAX_BYTES) {
-    throw new Error("File poster lebih dari 2 MB. Kompres gambar ke PNG/JPG/WebP yang lebih ringan.");
+    throw new Error("File poster lebih dari 1 MB. Kompres gambar ke PNG/JPG/WebP yang lebih ringan.");
   }
   if (!response.body) throw new Error("Sumber tidak mengirim file gambar.");
   const reader = response.body.getReader();
@@ -589,7 +589,7 @@ async function downloadPosterImage(sourceUrl) {
     total += part.value.byteLength;
     if (total > POSTER_MIGRATION_MAX_BYTES) {
       try { await reader.cancel(); } catch {}
-      throw new Error("File poster lebih dari 2 MB. Kompres gambar ke PNG/JPG/WebP yang lebih ringan.");
+      throw new Error("File poster lebih dari 1 MB. Kompres gambar ke PNG/JPG/WebP yang lebih ringan.");
     }
     chunks.push(part.value);
   }
