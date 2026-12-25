@@ -663,7 +663,7 @@ async function posterGithubApi(env, path, method = "GET", body = null) {
   }
   if (!response.ok) {
     const message = response.status === 401 || response.status === 403
-      ? "GitHub menolak akses. Pastikan token untuk repositori animadia/animadia memiliki Contents: Read and write."
+      ? "GitHub menolak akses. Pastikan token memiliki izin Contents: Read and write untuk repositori yang dikonfigurasi."
       : "Permintaan ke GitHub gagal (HTTP " + response.status + ").";
     const error = new Error(message);
     error.status = response.status;
