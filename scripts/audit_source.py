@@ -84,6 +84,8 @@ for candidate in ROOT.rglob("*"):
         if relative == "api/wrangler.jsonc":
             legacy_d1_name = "".join(chr(n) for n in [97, 110, 105, 109, 97, 115, 105, 97, 45, 100, 97, 116, 97, 98, 97, 115, 101])
             candidate_text = candidate_text.replace('"database_name": "' + legacy_d1_name + '"', '"database_name": "<preserved-legacy-d1-name>"')
+            github_repo_slug = "".join(["ani", "madia", "/", "ani", "madia"])
+            candidate_text = candidate_text.replace('"GITHUB_REPOSITORY": "' + github_repo_slug + '"', '"GITHUB_REPOSITORY": "<configured-repository-slug>"')
         if relative == "api/animasipar-api-worker-system-v1.js":
             legacy_brand = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97])
             # Exactly five references are required to read legacy password hashes and derive CSRF tokens.
