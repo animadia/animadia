@@ -477,7 +477,13 @@ async function saveMetadata(db, kind, id, body) {
 }
 
 
-const POSTER_GITHUB_REPO = "animadia/animadia";
+function posterGithubRepository(env) {
+  const repository = String(env.GITHUB_REPOSITORY || "").trim();
+  if (!/^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(repository)) {
+    throw new Error("Konfigurasi repositori GitHub belum tersedia pada Worker AnimaSipar.");
+  }
+  return repository;
+}
 const POSTER_GITHUB_STAGING_BRANCH = "animasipar-poster-staging";
 const POSTER_GITHUB_MANIFEST_PATH = "website/assets/posters/.animasipar-staging.json";
 const POSTER_MIGRATION_MAX_BYTES = 1 * 1024 * 1024;
@@ -670,7 +676,7 @@ async function posterGithubGetRef(env, branch) {
   try {
     return await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/" + encodeURIComponent(branch)
+      "/repos/" + posterGithubRepository(env) + "/git/ref/heads/" + encodeURIComponent(branch)
     );
   } catch (error) {
     if (error.status === 404) return null;
@@ -681,9 +687,9 @@ async function posterGithubGetRef(env, branch) {
 async function posterEnsureStagingBranch(env) {
   let ref = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
   if (ref) return ref;
-  const mainRef = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
+  const mainRef = await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/git/ref/heads/main");
   try {
-    await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/refs", "POST", {
+    await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/git/refs", "POST", {
       ref: "refs/heads/" + POSTER_GITHUB_STAGING_BRANCH,
       sha: mainRef.object.sha
     });
@@ -709,7 +715,7 @@ async function posterReadStagingManifest(env) {
   try {
     file = await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/contents/" + POSTER_GITHUB_MANIFEST_PATH +
+      "/repos/" + posterGithubRepository(env) + "/contents/" + POSTER_GITHUB_MANIFEST_PATH +
       "?ref=" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH)
     );
   } catch (error) {
@@ -731,7 +737,7 @@ async function posterReadStagingManifest(env) {
 async function posterCreateGitBlob(env, content, encoding) {
   return posterGithubApi(
     env,
-    "/repos/" + POSTER_GITHUB_REPO + "/git/blobs",
+    "/repos/" + posterGithubRepository(env) + "/git/blobs",
     "POST",
     { content, encoding }
   );
@@ -745,23 +751,23 @@ async function posterCommitTreeToBranch(env, branch, expectedHead, elements, mes
   }
   const parent = await posterGithubApi(
     env,
-    "/repos/" + POSTER_GITHUB_REPO + "/git/commits/" + ref.object.sha
+    "/repos/" + posterGithubRepository(env) + "/git/commits/" + ref.object.sha
   );
   const tree = await posterGithubApi(
     env,
-    "/repos/" + POSTER_GITHUB_REPO + "/git/trees",
+    "/repos/" + posterGithubRepository(env) + "/git/trees",
     "POST",
     { base_tree: parent.tree.sha, tree: elements }
   );
   const commit = await posterGithubApi(
     env,
-    "/repos/" + POSTER_GITHUB_REPO + "/git/commits",
+    "/repos/" + posterGithubRepository(env) + "/git/commits",
     "POST",
     { message, tree: tree.sha, parents: [ref.object.sha] }
   );
   await posterGithubApi(
     env,
-    "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(branch),
+    "/repos/" + posterGithubRepository(env) + "/git/refs/heads/" + encodeURIComponent(branch),
     "PATCH",
     { sha: commit.sha, force: false }
   );
@@ -1003,10 +1009,10 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
       let stagingReset = false;
       let remaining = staging.manifest.items.length;
       if (latestStage?.object?.sha === staging.ref?.object?.sha) {
-        const mainRef = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
+        const mainRef = await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/git/ref/heads/main");
         await posterGithubApi(
           env,
-          "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
+          "/repos/" + posterGithubRepository(env) + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
           "PATCH",
           { sha: mainRef.object.sha, force: true }
         );
@@ -1024,10 +1030,10 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
         message: "Tidak ada file baru yang perlu dipublikasikan. Item yang sudah berubah atau tak lagi memenuhi syarat dikeluarkan dari antrean."
       }, 200, origin);
     }
-    const mainRef = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
+    const mainRef = await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/git/ref/heads/main");
     const mainCommit = await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/git/commits/" + mainRef.object.sha
+      "/repos/" + posterGithubRepository(env) + "/git/commits/" + mainRef.object.sha
     );
     const elements = ready.map(({ item }) => ({
       path: item.repo_path,
@@ -1037,13 +1043,13 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
     }));
     const tree = await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/git/trees",
+      "/repos/" + posterGithubRepository(env) + "/git/trees",
       "POST",
       { base_tree: mainCommit.tree.sha, tree: elements }
     );
     const commit = await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/git/commits",
+      "/repos/" + posterGithubRepository(env) + "/git/commits",
       "POST",
       {
         message: "Archive " + ready.length + " AnimaSipar poster files",
@@ -1053,7 +1059,7 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
     );
     await posterGithubApi(
       env,
-      "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/main",
+      "/repos/" + posterGithubRepository(env) + "/git/refs/heads/main",
       "PATCH",
       { sha: commit.sha, force: false }
     );
@@ -1093,10 +1099,10 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
     const latestStage = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
     if (latestStage?.object?.sha === staging.ref?.object?.sha) {
       if (retryItems.length === 0) {
-        const latestMain = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
+        const latestMain = await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/git/ref/heads/main");
         await posterGithubApi(
           env,
-          "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
+          "/repos/" + posterGithubRepository(env) + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
           "PATCH",
           { sha: latestMain.object.sha, force: true }
         );
