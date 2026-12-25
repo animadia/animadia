@@ -11,6 +11,7 @@ on:
       - "website/editor.html"
       - "website/asipar-favicon.svg"
       - "website/date-picker.js"
+      - "website/assets/**"
       - "wrangler.jsonc"
 
 permissions:
