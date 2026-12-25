@@ -86,14 +86,11 @@ for candidate in ROOT.rglob("*"):
             candidate_text = candidate_text.replace('"database_name": "' + legacy_d1_name + '"', '"database_name": "<preserved-legacy-d1-name>"')
         if relative == "api/animasipar-api-worker-system-v1.js":
             legacy_brand = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97])
-            legacy_tokens = [
-                "$" + legacy_brand + "-argon2id-hmac-sha256$",
-                legacy_brand + "/account-password/v1" + chr(92) * 2 + "0",
-                legacy_brand + "/account-password/v2" + chr(92) * 2 + "0",
-                legacy_brand + "/session-csrf/v1" + chr(92) * 2 + "0",
-            ]
-            for token in legacy_tokens:
-                candidate_text = candidate_text.replace(token, "<preserved-internal-credential-namespace>")
+            # Exactly five references are required to read legacy password hashes and derive CSRF tokens.
+            # Any additional reference is flagged instead of being silently ignored.
+            if candidate_text.count(legacy_brand) != 5:
+                raise SystemExit("FAIL: unexpected former-brand text in the API Worker; review credential compatibility markers")
+            candidate_text = candidate_text.replace(legacy_brand, "<preserved-internal-credential-namespace>")
         if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
             identity_findings.append(relative)
 if identity_findings:
