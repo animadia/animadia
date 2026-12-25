@@ -58,8 +58,9 @@ def check_inline_scripts(path: Path):
 # Public repository identity audit: block obsolete brand strings in paths and text files.
 # The blocked markers are assembled from character codes so they are not repeated in this file.
 blocked_markers = [
-    # Only the former project identity is obsolete; the current name is permitted.
+    # Former public identities are obsolete; the current name is permitted.
     "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
+    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
 ]
 text_suffixes = {
     ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
@@ -78,11 +79,18 @@ for candidate in ROOT.rglob("*"):
             candidate_text = candidate.read_text(encoding="utf-8", errors="replace")
         except OSError as error:
             raise SystemExit(f"FAIL: cannot inspect {relative}: {error}")
-        # This D1 database was created under the former product identity.
-        # Keep its exact Cloudflare database_name so the Worker binding remains intact.
+        # Preserve the existing D1 resource and credential-derivation namespaces;
+        # changing either would disconnect storage or lock out existing accounts.
         if relative == "api/wrangler.jsonc":
             legacy_d1_name = "".join(chr(n) for n in [97, 110, 105, 109, 97, 115, 105, 97, 45, 100, 97, 116, 97, 98, 97, 115, 101])
             candidate_text = candidate_text.replace('"database_name": "' + legacy_d1_name + '"', '"database_name": "<preserved-legacy-d1-name>"')
+        if relative == "api/animasipar-api-worker-system-v1.js":
+            legacy_brand = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97])
+            # Exactly five references are required to read legacy password hashes and derive CSRF tokens.
+            # Any additional reference is flagged instead of being silently ignored.
+            if candidate_text.casefold().count(legacy_brand.casefold()) != 5:
+                raise SystemExit("FAIL: unexpected former-brand text in the API Worker; review credential compatibility markers")
+            candidate_text = re.sub(re.escape(legacy_brand), "<preserved-internal-credential-namespace>", candidate_text, flags=re.I)
         if any(marker.casefold() in candidate_text.casefold() for marker in blocked_markers):
             identity_findings.append(relative)
 if identity_findings:
@@ -103,6 +111,13 @@ if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,12
     raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
 if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
     raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
+for required in ("a.media_role='poster'", "a.is_active=1", "m.approval_status='approved'"):
+    if required not in public_list.group(1):
+        raise SystemExit("FAIL: public catalogue must resolve approved assigned posters: " + required)
+if "filmData?.complete === true" not in html:
+    raise SystemExit("FAIL: public catalogue must prune seed-only titles only after a complete API snapshot")
+if "data-clear-admin-search" not in admin_html or "filmBulkNote" not in admin_html:
+    raise SystemExit("FAIL: Admin must explain selection blockers and provide a clear-search action")
 public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
 if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
@@ -386,7 +401,8 @@ if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
 if "v8PasswordVerifier" not in worker_text or "crypto.subtle.sign" not in worker_text:
     raise SystemExit("FAIL: account password verifier must use the server-side HMAC pepper")
 
-if "async function v8CsrfToken(sessionToken)" not in worker_text or 'return v8Hash("Animadia/session-csrf/v1\\\\0"+sessionToken);' not in worker_text:
+legacy_csrf_namespace = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]) + "/session-csrf/v1" + chr(92) * 2 + "0"
+if "async function v8CsrfToken(sessionToken)" not in worker_text or ('return v8Hash("' + legacy_csrf_namespace + '"+sessionToken);') not in worker_text:
     raise SystemExit("FAIL: account CSRF tokens must be stable and bound to the HttpOnly session secret")
 if "const token=v8Random(), csrf=await v8CsrfToken(token);" not in worker_text:
     raise SystemExit("FAIL: newly issued sessions must store the stable session-bound CSRF token")

@@ -38,6 +38,7 @@
 .bulk-select-all{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:var(--ink);cursor:pointer}
 .bulk-select-all input,.film-row-select input{width:17px;height:17px;min-height:17px;margin:0;accent-color:var(--red);cursor:pointer}
 .film-bulk-count{font-size:12px;color:var(--muted);font-weight:650}
+.film-bulk-note{flex:1 1 100%;font-size:11px;line-height:1.45;color:var(--muted)}
 .film-bulk-actions{display:flex;gap:7px;flex-wrap:wrap}
 .film-bulk-actions .btn{font-size:12px;padding:8px 11px}
 .film-bulk-actions .btn:disabled{opacity:.42;cursor:not-allowed}
@@ -151,6 +152,7 @@ body{background:var(--bg);color:var(--ink);color-scheme:inherit}
     <button type="button" class="btn" id="bulkPublishFilms" disabled>Terbitkan terpilih</button>
     <button type="button" class="btn secondary" id="clearSelectedFilms" disabled>Batal pilih</button>
   </div>
+  <div class="film-bulk-note" id="filmBulkNote" aria-live="polite"></div>
 </div><div class="list-summary" id="listSummary"></div><div class="rows" id="rows"><div class="empty">Memuat data…</div></div><div id="paginationBottom" class="pagination pagination-bottom"></div>
 <div id="reviewPanel" class="hidden">
   <div class="review-heading"><h2>Moderasi & verifikasi</h2><button class="btn secondary" id="refreshReview" type="button">Muat ulang</button></div>
@@ -158,7 +160,7 @@ body{background:var(--bg);color:var(--ink);color-scheme:inherit}
     <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
-    <section class="review-card"><h3>Media film / logo</h3><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip Animadia. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa Animadia memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
+    <section class="review-card"><h3>Media film / logo</h3><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip AnimaSipar. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa AnimaSipar memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
     <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
@@ -410,7 +412,17 @@ function renderRows(){
  }
  $('listSummary').textContent=pageSummary+statusSummary+(staleListData?'\nMenampilkan cache lama untuk tab dan pencarian ini. Data hanya-baca sampai tersambung kembali.':'');
  if(!total){
-  $('rows').innerHTML='<div class="empty">'+(adminSearchTerm?'Tidak ada hasil pencarian.':(rows.length?'Tidak ada data yang cocok.':'Belum ada data. Tekan “Tambah data” untuk membuat entri.'))+'</div>';
+  const clearSearch=kind==='films'&&adminSearchTerm
+   ?'<div class="note" style="margin-top:8px">Kata kunci: '+escapeHtml(adminSearchTerm)+'</div><button type="button" class="btn secondary" data-clear-admin-search style="margin-top:10px">Hapus pencarian dan tampilkan semua film</button>'
+   :'';
+  $('rows').innerHTML='<div class="empty">'+(adminSearchTerm?'Tidak ada hasil pencarian.':(rows.length?'Tidak ada data yang cocok.':'Belum ada data. Tekan “Tambah data” untuk membuat entri.'))+clearSearch+'</div>';
+  $('rows').querySelectorAll('[data-clear-admin-search]').forEach(button=>button.onclick=()=>{
+   adminSearchTerm='';
+   $('adminSearch').value='';
+   adminPage=1;
+   adminPageCache.clear();
+   loadRows(1);
+  });
   renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);syncBulkFilmToolbar();return;
  }
  const readonly=staleListData?' disabled title="Data cache lama hanya dapat dilihat"':'';
@@ -695,6 +707,14 @@ function syncBulkFilmToolbar(){
   selectAll.disabled=staleListData||bulkFilmActionInFlight||eligibleCurrent.length===0;
   selectAll.checked=eligibleCurrent.length>0&&selectedCurrent===eligibleCurrent.length;
   selectAll.indeterminate=selectedCurrent>0&&selectedCurrent<eligibleCurrent.length;
+ }
+ const note=$('filmBulkNote');
+ if(note){
+  note.textContent=staleListData
+   ?'Pilihan dinonaktifkan karena data yang tampil berasal dari cache lama. Muat ulang setelah koneksi database pulih.'
+   :(!rows.length&&adminSearchTerm)
+    ?'Tidak ada film yang cocok dengan pencarian saat ini. Hapus pencarian untuk melihat daftar film.'
+    :(!rows.length?'Tidak ada film pada halaman ini.':'Centang film yang ingin diproses. Pilihan dapat dikumpulkan dari beberapa halaman.');
  }
  $('filmBulkCount').textContent=selected.length
   ?selected.length+' film dipilih · '+verifyCount+' siap diverifikasi · '+publishCount+' siap diterbitkan'

@@ -1635,18 +1635,22 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     const first = await get('/api/v1/films?limit=' + pageSize + '&offset=0');
     if (!first || !Array.isArray(first.results)) return first;
     const total = Math.max(Number(first.total) || first.results.length, first.results.length);
-    const pageCount = Math.min(Math.ceil(total / pageSize), 50);
-    if (pageCount <= 1) return first;
+    const expectedPages = Math.ceil(total / pageSize);
+    const pageCount = Math.min(expectedPages, 50);
+    if (pageCount <= 1) {
+      return { ...first, total, loaded_pages: 1, complete: total <= pageSize && first.results.length >= total };
+    }
     const offsets = Array.from({ length: pageCount - 1 }, (_, i) => (i + 1) * pageSize);
     const pages = await Promise.all(offsets.map(offset => get('/api/v1/films?limit=' + pageSize + '&offset=' + offset)));
     const results = [...first.results];
     let incomplete = false;
-    pages.forEach((page, index) => {
+    pages.forEach(page => {
       if (page && Array.isArray(page.results)) results.push(...page.results);
       else incomplete = true;
     });
-    if (incomplete) console.warn('AnimaSipar: sebagian halaman film belum dapat dimuat; poster pada entri yang sudah dipublikasikan mungkin belum lengkap.');
-    return { ...first, results, loaded_pages: 1 + pages.filter(Boolean).length, total };
+    const complete = expectedPages <= 50 && !incomplete && results.length >= total;
+    if (!complete) console.warn('AnimaSipar: snapshot katalog belum lengkap; daftar lama dipertahankan sebagai fallback agar hasil parsial tidak menghilangkan judul.');
+    return { ...first, results, loaded_pages: 1 + pages.filter(page => page && Array.isArray(page.results)).length, total, complete };
   }
   try {
     const [filmData, orgData, eventData] = await Promise.all([
@@ -1659,7 +1663,8 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     const films = Array.isArray(filmData?.results) ? filmData.results : [];
     for (const row of films) {
       if (!row.title) continue;
-      const existing = db.films.find(item => norm(item.title) === norm(row.title));
+      const existing = db.films.find(item => String(item.serverFilmId || '') === String(row.film_id || '')) ||
+        db.films.find(item => !item.serverFilmId && norm(item.title) === norm(row.title));
       const mapped = {
         creator: clean(row.legacy_creator_text),
         creatorProfileUsername: clean(row.creator_profile_username),
@@ -1702,6 +1707,10 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           posterReferenceNotes: mapped.posterReferenceNotes, trailerReferenceNotes: mapped.trailerReferenceNotes,
           source: mapped.source, serverFilmId: row.film_id });
       }
+    }
+    if (filmData?.complete === true) {
+      const publicFilmIds = new Set(films.map(row => String(row.film_id || '')).filter(Boolean));
+      db.films = db.films.filter(item => publicFilmIds.has(String(item.serverFilmId || '')));
     }
     const orgs = Array.isArray(orgData?.results) ? orgData.results : [];
     for (const row of orgs) {
@@ -2755,7 +2764,7 @@ function App() {
             own && React.createElement("button", { className: "action", onClick: () => setProfileEditMode(!profileEditMode) }, profileEditMode ? "Tutup editor" : "Edit Profile")),
           profile.is_placeholder && React.createElement("div", { className: "placeholder-notice" },
             React.createElement("b", null, profile.is_archive_studio ? "Profil studio dari kredit arsip" : "Profil arsip belum diklaim"),
-            React.createElement("p", null, profile.is_archive_studio ? "Halaman ini dibuat otomatis karena nama studio tercatat pada kredit film di arsip Animadia. Profil ini bersifat informatif dan dapat dilengkapi ketika data resmi tersedia." : "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
+            React.createElement("p", null, profile.is_archive_studio ? "Halaman ini dibuat otomatis karena nama studio tercatat pada kredit film di arsip AnimaSipar. Profil ini bersifat informatif dan dapat dilengkapi ketika data resmi tersedia." : "Nama ini sudah tercatat sebagai identitas arsip. Pemilik dapat membuat akun dan meminta izin admin untuk mengelola profil ini. Profil ini belum memiliki password atau kredensial login."),
             !profile.is_archive_studio && React.createElement("button", { className: "action", onClick: () => { setAuthMode('signup'); setAuthNameMatch(true); setModal('account'); } }, "Klaim profil / Buat Akun")),
           own && profileEditMode && React.createElement("form", { className: "profile-edit-form", onSubmit: saveProfile },
             React.createElement("h2", null, "Edit Profile"),
@@ -3402,7 +3411,7 @@ function App() {
                                 React.createElement("span", { className: "pill" }, selectedFilm.source || 'Sumber belum tercatat')),
                             selectedFilm.posterSourceUrl && React.createElement("div", { className: "review-media-links" },
                                 React.createElement("a", { href: selectedFilm.posterSourceUrl, target: "_blank", rel: "noopener noreferrer" }, (selectedFilm.posterSourceTitle || 'Sumber poster') + ' ↗'),
-                                React.createElement("small", { className: "muted" }, "Media merupakan milik pemegang hak masing-masing. Animadia mencatat sumber untuk keperluan arsip dan tidak mengklaim kepemilikan.")),
+                                React.createElement("small", { className: "muted" }, "Media merupakan milik pemegang hak masing-masing. AnimaSipar mencatat sumber untuk keperluan arsip dan tidak mengklaim kepemilikan.")),
                             React.createElement("div", { className: "credit-section-heading" },
                                 React.createElement("h3", null, "Kreator & kredit yang tercatat"),
                                 authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
