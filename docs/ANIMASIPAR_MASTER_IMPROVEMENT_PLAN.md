@@ -577,3 +577,123 @@ Every implementation item must have:
 A task is complete only when its UI, API, data contract, authorization, validation, error handling, tests, and documentation are complete. Report each completion level separately.
 
 **Final principle:** AnimaSipar must become more complete without becoming less trustworthy. Preserve first, reconcile second, improve third, and deploy only after proof.
+
+
+---
+
+## 14. Integrasi riset dan dokumentasi BRIN
+
+### 14.1 Tujuan dan posisi
+
+AnimaSipar dapat menghubungkan arsip film animasi dengan publikasi ilmiah, dataset, dokumentasi audiovisual, laporan riset, dan sumber pengetahuan yang dikelola BRIN. Integrasi ini memperkaya konteks sejarah, kebudayaan, teknologi, pendidikan, dan industri animasi Indonesia.
+
+- AnimaSipar tetap menjadi katalog dan arsip animasi yang dikembangkan oleh Animadia.
+- BRIN tetap menjadi penerbit/pengelola sumber riset dan repositori yang berada dalam kewenangannya.
+- AnimaSipar menyimpan metadata referensi, relasi, ringkasan editorial yang ditulis sendiri, serta tautan ke sumber asli.
+- File riset, dataset, video, gambar, dan dokumen BRIN tidak disalin ke server AnimaSipar kecuali ada izin, lisensi, atau mekanisme distribusi resmi yang membolehkan.
+- Jangan menggunakan logo BRIN atau menyebut kemitraan resmi sebelum ada persetujuan tertulis.
+
+### 14.2 Jenis sumber yang relevan
+
+1. **Publikasi ilmiah**: artikel jurnal, prosiding, buku, laporan, working paper, dan DOI.
+2. **Dataset penelitian**: metadata dataset, deskripsi, pencipta, metode, tanggal, versi, DOI/identifier, lisensi, dan tingkat akses.
+3. **Dokumentasi audiovisual**: dokumenter riset, rekaman, foto, video, animasi edukasi, dan dokumentasi proses.
+4. **Riset sejarah dan budaya**: manuskrip, arsip visual, tradisi lisan, artefak, sejarah media, dan kebudayaan daerah.
+5. **Riset teknologi animasi**: computer graphics, 2D/3D, motion capture, computer vision, VR/AR, simulasi, AI, dan preservasi digital.
+6. **Riset industri dan pendidikan**: ekosistem studio, tenaga kerja, pendidikan animasi, kebijakan, ekonomi kreatif, dan distribusi.
+
+Contoh sumber awal yang telah ditemukan untuk kurasi:
+- Artikel BRIN tentang strategi pemulihan dan percepatan industri animasi Indonesia pascapandemi: https://ejournal.brin.go.id/jmi/article/view/8436
+- Artikel BRIN-KITLV mengenai pemanfaatan arsip audiovisual sebagai data primer riset: https://brin.go.id/news/122220/brin-kitlv-dorong-pemanfaatan-arsip-audiovisual-sebagai-data-primer-dalam-riset
+- Informasi BRIN tentang peran RIN dalam pemanfaatan hasil penelitian: https://www.brin.go.id/news/123609/peran-rin-dalam-mendukung-pemanfaatan-hasil-penelitian
+- Portal Repositori Ilmiah Nasional: https://rin.brin.go.id/
+
+Contoh ini adalah kandidat referensi untuk dikurasi, bukan bukti adanya kerja sama resmi dengan BRIN.
+
+### 14.3 Pengalaman pengguna yang disarankan
+
+Tambahkan bagian **Riset & Pengetahuan** di navigasi utama atau di bawah menu Jelajah, dengan halaman:
+
+- Riset Animasi Indonesia
+- Publikasi Ilmiah
+- Dataset dan Arsip Riset
+- Animasi untuk Sains dan Pendidikan
+- Sejarah, Budaya, dan Animasi
+- Teknologi dan Metode Produksi
+- Kebijakan dan Industri Animasi
+- Dokumentasi Audiovisual
+
+Pada halaman detail film, tampilkan panel **Riset dan Referensi Terkait** hanya jika ada hubungan yang memiliki dasar sumber. Relasi dapat berupa topik, lokasi/budaya yang didokumentasikan, teknologi yang digunakan, kreator/peneliti yang disebut, atau film yang menjadi objek studi. Bedakan relasi langsung dari rekomendasi topikal.
+
+Setiap kartu sumber menampilkan jenis publikasi, judul, penulis/lembaga, tahun, DOI/identifier, abstrak atau ringkasan editorial, lisensi/akses, dan tautan sumber asli. Tampilkan badge akses hanya berdasarkan metadata sumber, bukan perkiraan.
+
+### 14.4 Metadata minimum sumber riset
+
+- `research_item_id` (ID internal stabil)
+- `title`, `alternative_title`, `abstract_or_description`
+- `resource_type` (article, book, report, dataset, audiovisual, thesis, proceedings, other)
+- `authors` / creator names, affiliations, contributor roles
+- `publisher_or_repository` (mis. BRIN / RIN / jurnal)
+- `publication_date`, `year`, date precision
+- `doi`, `handle`, `uri`, identifier scheme
+- `language`, `keywords`, subject classification
+- `license`, `rights_holder`, `access_level`, embargo end date if supplied
+- `source_record_uri`, `source_checked_at`, `metadata_provenance`
+- `curation_status`, `verification_status`, `created_at`, `updated_at`
+
+Relasi ke film, orang, studio, komunitas, festival, daerah, dan topik disimpan terpisah sebagai entitas penghubung dengan tipe relasi, sumber bukti, dan status verifikasi. Jangan memasukkan seluruh metadata riset ke kolom deskripsi film.
+
+### 14.5 Kebijakan akses, lisensi, dan salinan
+
+Peraturan BRIN Nomor 12 Tahun 2023 menyatakan metadata dalam sistem wajib serah/simpan dapat diakses publik, sedangkan akses teks lengkap bergantung pada status akses terbuka atau berakhirnya embargo; keputusan akses dan penggunaan kembali berada pada pemilik data dan lisensi harus dicantumkan. Karena itu:
+
+- Metadata publik boleh dirujuk sesuai ketentuan sumber.
+- Tautkan pengguna ke file penuh di repositori resmi jika aksesnya tersedia di sana.
+- Jangan mengunduh dan meng-host ulang PDF, dataset, foto, footage, atau video hanya karena dapat diakses.
+- Jangan menganggap metadata publik berarti file boleh disalin atau diolah ulang.
+- Catat lisensi dan batas penggunaan pada setiap item.
+- Jika lisensi tidak jelas, tampilkan metadata dan tautan sumber saja, dengan status hak penggunaan “belum diketahui”.
+- Untuk dataset terbatas/embargo, jangan menampilkan isi file atau data sensitif. Tampilkan hanya metadata yang memang boleh dipublikasikan.
+- Hormati atribusi, embargo, privasi subjek penelitian, dan ketentuan etik.
+
+### 14.6 Tahapan integrasi teknis
+
+**Tahap A — Curated links (aman untuk awal):**
+- Editor menambahkan item riset secara manual melalui Admin.
+- Validasi DOI/URL, penulis, tahun, lembaga, jenis sumber, lisensi, dan status akses.
+- Simpan metadata minimal dan URL sumber asli.
+- Tidak melakukan scraping massal atau mengunduh berkas.
+
+**Tahap B — Metadata harvesting (setelah izin dan pemeriksaan teknis):**
+- Periksa apakah RIN atau jurnal yang dituju menyediakan API, OAI-PMH, export metadata, atau endpoint resmi.
+- Gunakan hanya endpoint resmi dan ketentuan penggunaan yang disetujui.
+- Sinkronisasi metadata dengan identifier stabil, timestamp, dan provenance.
+- Terapkan cache, rate limit, retry, dan log perubahan.
+- Jangan menimpa metadata kurasi manusia secara otomatis; buat usulan pembaruan untuk review.
+
+**Tahap C — Institutional collaboration (bila disepakati):**
+- Sepakati ruang lingkup, PIC, hak akses, format metadata, lisensi, atribusi, retensi, dan tanggung jawab.
+- Buat perjanjian atau surat persetujuan yang sesuai.
+- Pertimbangkan pertukaran metadata atau tautan permanen, bukan replikasi repositori.
+- Siapkan proses koreksi, takedown, dan penanganan permintaan pemilik data.
+
+### 14.7 Prinsip editorial dan anti-hallucination
+
+- Jangan menyebut penulis sebagai peneliti BRIN kecuali afiliasi pada publikasi mendukung klaim tersebut.
+- Jangan mengubah abstrak menjadi kutipan langsung tanpa pemeriksaan.
+- Ringkasan AnimaSipar harus diberi label “Ringkasan editorial AnimaSipar”.
+- Bedakan sumber primer, publikasi ilmiah, berita lembaga, dan interpretasi editorial.
+- Setiap hubungan riset-film harus memiliki alasan dan sumber.
+- Catat tanggal pemeriksaan tautan dan lakukan pemeriksaan berkala.
+- Berikan mekanisme koreksi dan pelaporan tautan rusak.
+
+### 14.8 Acceptance criteria
+
+- Setiap item riset memiliki identifier atau URL sumber asli dan provenance.
+- Lisensi, akses, embargo, dan hak penggunaan dapat dibedakan dengan jelas.
+- File pihak ketiga tidak di-host ulang tanpa izin.
+- Relasi riset dengan film/orang/organisasi mempunyai tipe relasi dan bukti.
+- Pengelola dapat membuat, memperbarui, meninjau, menyembunyikan, dan mengoreksi metadata.
+- Sinkronisasi tidak menghapus perubahan editorial atau menciptakan duplikat.
+- Halaman publik menyebut sumber dan tidak memberi kesan bahwa BRIN telah menjadi mitra resmi tanpa persetujuan.
+
