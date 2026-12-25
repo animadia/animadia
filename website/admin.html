@@ -282,6 +282,133 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .tab:hover,.btn:not(:disabled):hover,.item:hover{transform:none}
 }
 
+
+/* Integrated Admin shell: one shared desktop grid for brand, access and workspace. */
+.wrap{
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:22px clamp(12px,1.35vw,24px) 64px;
+}
+.top{
+  width:100%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:18px;
+  padding:4px 3px 17px;
+  margin:0 0 16px;
+  border-bottom:1px solid var(--line);
+}
+.top>div:last-child{
+  justify-content:flex-end;
+}
+.brand{
+  flex:0 0 auto;
+}
+main.wrap>section.panel:first-of-type{
+  width:100%;
+  max-width:none;
+  margin:0 0 16px;
+  display:grid;
+  grid-template-columns:minmax(260px,.78fr) minmax(420px,1.22fr);
+  grid-template-areas:
+    "access-title connect"
+    "access-description connect"
+    "connection-status schema-status"
+    "schema-action schema-action";
+  column-gap:clamp(22px,3vw,52px);
+  row-gap:9px;
+  align-items:center;
+  padding:clamp(17px,1.35vw,25px);
+}
+main.wrap>section.panel:first-of-type>h1{
+  grid-area:access-title;
+  align-self:end;
+  margin:0;
+}
+main.wrap>section.panel:first-of-type>p.muted{
+  grid-area:access-description;
+  align-self:start;
+  margin:0;
+  max-width:620px;
+}
+main.wrap>section.panel:first-of-type>.connect{
+  grid-area:connect;
+  width:100%;
+  align-self:center;
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:10px;
+}
+main.wrap>section.panel:first-of-type>#connection{
+  grid-area:connection-status;
+  margin-top:2px;
+  min-width:0;
+  min-height:42px;
+  display:flex;
+  align-items:center;
+}
+main.wrap>section.panel:first-of-type>#v6SchemaStatus{
+  grid-area:schema-status;
+  min-width:0;
+  min-height:42px;
+  display:flex;
+  align-items:center;
+  margin-top:2px!important;
+}
+main.wrap>section.panel:first-of-type>#checkV6Btn{
+  grid-area:schema-action;
+  justify-self:start;
+  margin-top:0!important;
+}
+#workspace{
+  width:100%;
+  max-width:none;
+  margin:0;
+  min-width:0;
+}
+#workspace>.tabs{
+  width:100%;
+}
+@media(max-width:900px){
+  .wrap{padding:16px 14px 48px}
+  main.wrap>section.panel:first-of-type{
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:
+      "access-title"
+      "access-description"
+      "connect"
+      "connection-status"
+      "schema-status"
+      "schema-action";
+    gap:10px;
+  }
+  main.wrap>section.panel:first-of-type>p.muted{max-width:none}
+  main.wrap>section.panel:first-of-type>.connect{align-self:stretch}
+}
+@media(max-width:620px){
+  .top{
+    align-items:flex-start;
+    flex-direction:column;
+    gap:12px;
+    padding-bottom:13px;
+  }
+  .top>div:last-child{
+    width:100%;
+    justify-content:flex-start;
+    gap:8px!important;
+  }
+  main.wrap>section.panel:first-of-type{
+    padding:15px;
+  }
+  main.wrap>section.panel:first-of-type>.connect{
+    grid-template-columns:minmax(0,1fr);
+  }
+  main.wrap>section.panel:first-of-type>.connect>.btn{
+    width:100%;
+  }
+}
+
 </style></head>
 <body><main class="wrap">
 <header class="top"><div class="brand">AnimaSipar<small>Panel pengelolaan arsip</small></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
