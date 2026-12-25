@@ -1,4 +1,4 @@
-# AnimaSipar — Database & Katalog Film Animasi Indonesia (Indonesian Animation Archive)
+# AnimaSipar - Database & Katalog Film Animasi Indonesia (Indonesian Animation Archive)
 
 **AnimaSipar** adalah platform direktori, arsip digital, dan mesin pencari terbuka untuk menemukan berbagai **film animasi Indonesia**. Proyek ini menghimpun lebih dari **600+ judul karya animasi lokal** beserta profil kreator, animator, studio, dan komunitas di baliknya.
 
