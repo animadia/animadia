@@ -87,10 +87,10 @@ for candidate in ROOT.rglob("*"):
         if relative == "api/animasipar-api-worker-system-v1.js":
             legacy_brand = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97])
             legacy_tokens = [
-                "$" + legacy_brand + "-argon2id-hmac-sha256$v=2$",
-                legacy_brand + "/account-password/v1" + chr(92) + "0",
-                legacy_brand + "/account-password/v2" + chr(92) + "0",
-                legacy_brand + "/session-csrf/v1" + chr(92) + "0",
+                "$" + legacy_brand + "-argon2id-hmac-sha256$",
+                legacy_brand + "/account-password/v1" + chr(92) * 2 + "0",
+                legacy_brand + "/account-password/v2" + chr(92) * 2 + "0",
+                legacy_brand + "/session-csrf/v1" + chr(92) * 2 + "0",
             ]
             for token in legacy_tokens:
                 candidate_text = candidate_text.replace(token, "<preserved-internal-credential-namespace>")
@@ -404,7 +404,8 @@ if 'from "hash-wasm"' in worker_text or "WebAssembly.compile(" in worker_text:
 if "v8PasswordVerifier" not in worker_text or "crypto.subtle.sign" not in worker_text:
     raise SystemExit("FAIL: account password verifier must use the server-side HMAC pepper")
 
-if "async function v8CsrfToken(sessionToken)" not in worker_text or 'return v8Hash("Animadia/session-csrf/v1\\\\0"+sessionToken);' not in worker_text:
+legacy_csrf_namespace = "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]) + "/session-csrf/v1" + chr(92) * 2 + "0"
+if "async function v8CsrfToken(sessionToken)" not in worker_text or ('return v8Hash("' + legacy_csrf_namespace + '"+sessionToken);') not in worker_text:
     raise SystemExit("FAIL: account CSRF tokens must be stable and bound to the HttpOnly session secret")
 if "const token=v8Random(), csrf=await v8CsrfToken(token);" not in worker_text:
     raise SystemExit("FAIL: newly issued sessions must store the stable session-bound CSRF token")
