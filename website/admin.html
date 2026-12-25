@@ -438,7 +438,29 @@ main.wrap>section.panel:first-of-type>#checkV6Btn{
     <section class="review-card"><h3>Akun & klaim profil</h3><div id="reviewAccounts" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Usulan / koreksi informasi</h3><div id="reviewContributions" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Komentar</h3><div id="reviewComments" class="review-list">Memuat…</div></section>
-    <section class="review-card"><h3>Media film / logo</h3><div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn secondary" id="runMediaAudit">Audit seluruh aset</button><span class="note">Baca-saja. Tidak mengubah relasi atau persetujuan media.</span></div><div id="mediaAuditSummary" class="review-empty" aria-live="polite">Klik “Audit seluruh aset” untuk menghitung aset, poster/logo yang belum tertaut, URL yang bukan file gambar langsung, dan status persetujuan dari D1.</div><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip AnimaSipar. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa AnimaSipar memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
+    <section class="review-card"><h3>Media film / logo</h3>
+
+    <div id="posterMigrationPanel" style="border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:14px;margin:12px 0 16px">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="min-width:220px;flex:1">
+          <h4 style="margin:0 0 4px">Arsip poster ke GitHub</h4>
+          <p class="note" style="margin:0">Memindahkan file poster yang sudah disetujui untuk film publik. File dipersiapkan di branch sementara terlebih dahulu, lalu satu kali publikasi akan memperbarui D1 dan website.</p>
+        </div>
+        <span class="note">PNG · JPG · WebP · maks. 2 MB/file</span>
+      </div>
+      <label style="display:flex;align-items:flex-start;gap:9px;margin:12px 0;font-size:13px;line-height:1.45">
+        <input id="posterMigrationRights" type="checkbox" style="margin-top:3px;flex:0 0 auto">
+        <span>Saya memastikan poster yang dipindahkan boleh disimpan ulang secara publik di repositori GitHub AnimaSipar. Status lisensi asli tetap dipertahankan dan migrasi tidak memindahkan kepemilikan hak cipta.</span>
+      </label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn secondary" id="scanPosterMigration">Periksa poster</button>
+        <button type="button" class="btn" id="stagePosterMigration" disabled>Siapkan semua di GitHub</button>
+        <button type="button" class="btn" id="publishPosterMigration" disabled>Publikasikan & perbarui D1</button>
+      </div>
+      <div id="posterMigrationSummary" class="review-empty" aria-live="polite" style="margin-top:10px">Belum dipindai. Periksa poster untuk melihat jumlah aset yang siap dipindahkan.</div>
+      <div id="posterMigrationList" style="display:grid;gap:7px;max-height:420px;overflow:auto;margin-top:8px"></div>
+    </div>
+<div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:8px 0"><button type="button" class="btn secondary" id="runMediaAudit">Audit seluruh aset</button><span class="note">Baca-saja. Tidak mengubah relasi atau persetujuan media.</span></div><div id="mediaAuditSummary" class="review-empty" aria-live="polite">Klik “Audit seluruh aset” untuk menghitung aset, poster/logo yang belum tertaut, URL yang bukan file gambar langsung, dan status persetujuan dari D1.</div><label class="field"><span class="note">Tampilkan</span><select id="reviewMediaStatus" aria-label="Filter status media"><option value="pending" selected>Menunggu review</option><option value="approved">Ditampilkan di arsip</option><option value="rejected">Disembunyikan</option><option value="all">Semua media</option></select></label><div id="reviewMedia" class="review-list">Memuat…</div><p class="note">Keputusan ini hanya mengatur apakah gambar ditampilkan di arsip AnimaSipar. Ini bukan klaim kepemilikan, lisensi, atau pernyataan bahwa AnimaSipar memiliki hak atas gambar. Hak tetap pada pemegang aslinya; tautan sumber dicantumkan bila tersedia.</p></section>
     <section class="review-card"><h3>Foto profil / cover</h3><div id="reviewProfileMedia" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan anggota organisasi</h3><div id="reviewMemberships" class="review-list">Memuat…</div></section>
     <section class="review-card"><h3>Permintaan izin edit arsip</h3><div id="reviewPermissions" class="review-list">Memuat…</div></section>
@@ -1134,6 +1156,170 @@ function reviewMediaCard(item){
  const note=direct?'Pratinjau gambar langsung tersedia. Pastikan gambar cocok dengan entri dan sumbernya dapat ditelusuri.':'URL ini bukan gambar langsung yang dapat dipratinjau. Perbaiki URL poster/logo pada entri terkait.';
  return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tautan sumber belum tersedia.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions">${actions}</div></article>`;
 }
+
+let posterMigrationState = null;
+let posterMigrationBusy = false;
+
+function posterMigrationScanUrl(cursor) {
+ const params = new URLSearchParams({limit:"50"});
+ if(cursor?.created_at && cursor?.asset_id){
+  params.set("after_created_at",cursor.created_at);
+  params.set("after_asset_id",cursor.asset_id);
+ }
+ return "/api/v1/admin/poster-migration/scan?"+params.toString();
+}
+function syncPosterMigrationButtons(){
+ const checked=!!$("posterMigrationRights")?.checked;
+ const configured=!!posterMigrationState?.github_configured;
+ const remaining=Number(posterMigrationState?.total_remaining||0);
+ const staged=Number(posterMigrationState?.staged_count||0);
+ if($("stagePosterMigration"))$("stagePosterMigration").disabled=posterMigrationBusy||!checked||!configured||remaining<=0;
+ if($("publishPosterMigration"))$("publishPosterMigration").disabled=posterMigrationBusy||!checked||!configured||staged<=0;
+ if($("scanPosterMigration"))$("scanPosterMigration").disabled=posterMigrationBusy;
+}
+function renderPosterMigration(response,message=""){
+ posterMigrationState=response;
+ const metrics=[
+  ["Siap dipindahkan",response.total_remaining],
+  ["Di branch sementara",response.staged_count],
+  ["Sudah di website",response.already_archived_count],
+  ["Menunggu persetujuan",response.pending_approval_count],
+  ["Status hak belum diketahui",response.unknown_rights_count]
+ ];
+ const metricHtml=metrics.map(([label,value])=>'<div style="background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:8px 10px"><div style="font-size:11px;color:var(--muted)">'+escapeHtml(label)+'</div><b style="font-size:19px">'+Number(value||0).toLocaleString('id-ID')+'</b></div>').join("");
+ const results=Array.isArray(response.results)?response.results:[];
+ const listHtml=results.length?results.map(item=>{
+  const thumb=item.can_download
+   ?'<img data-poster-migration-thumb src="'+escapeHtml(item.public_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:48px;height:66px;object-fit:cover;border-radius:5px;background:var(--panel);border:1px solid var(--line)">'
+   :'<div style="width:48px;height:66px;display:grid;place-items:center;border-radius:5px;background:var(--panel);font-size:10px;text-align:center;color:var(--muted)">URL<br>perlu<br>dicek</div>';
+  const detail=[item.release_year||"Tahun tidak diketahui","Lisensi: "+(item.license_status||"unknown"),item.mime_type||"MIME belum diketahui"].join(" · ");
+  return '<article style="display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:9px;padding:8px">'+thumb+'<div style="min-width:0;flex:1"><b style="display:block;overflow-wrap:anywhere">'+escapeHtml(item.title||item.film_id)+'</b><div class="review-meta">'+escapeHtml(detail)+'</div><div class="review-meta" style="overflow-wrap:anywhere">'+escapeHtml(item.asset_id)+'</div>'+(item.url_problem?'<div class="review-meta" style="color:var(--danger)">'+escapeHtml(item.url_problem)+'</div>':'')+'</div></article>';
+ }).join(""):'<div class="review-empty">Tidak ada poster pada halaman pindai ini.</div>';
+ const statusText=message?'<p style="margin:8px 0 0;color:var(--green)">'+escapeHtml(message)+'</p>':"";
+ const tokenText=response.github_configured
+  ?'<span style="color:var(--green)">Secret GITHUB_TOKEN terdeteksi pada Worker.</span>'
+  :'<span style="color:var(--danger)">Secret GITHUB_TOKEN belum terdeteksi. Periksa Settings → Variables and Secrets pada Worker animasipar-api.</span>';
+ $("posterMigrationSummary").innerHTML=
+  '<div class="review-meta">'+tokenText+' · Diperiksa: '+escapeHtml(response.checked_at||"—")+'</div>'+
+  '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:7px;margin-top:9px">'+metricHtml+'</div>'+
+  '<p class="note" style="margin:8px 0 0">Daftar berikut adalah poster yang aktif, disetujui, dan terhubung ke film published/verified. URL halaman sosial atau respons non-gambar akan dilewati. File di branch sementara belum mengganti URL poster di website.</p>'+
+  statusText;
+ $("posterMigrationList").innerHTML=listHtml+
+  (response.has_more?'<div class="review-meta">Daftar pratinjau dibatasi 50 poster per halaman. Proses persiapan akan melanjutkan halaman berikutnya otomatis.</div>':"");
+ $("posterMigrationList").querySelectorAll("[data-poster-migration-thumb]").forEach(img=>{
+  img.addEventListener("error",()=>{img.style.visibility="hidden";});
+ });
+ syncPosterMigrationButtons();
+}
+async function loadPosterMigrationScan(cursor){
+ return await request(posterMigrationScanUrl(cursor));
+}
+async function runPosterMigrationScan(){
+ const button=$("scanPosterMigration");
+ if(!button||posterMigrationBusy)return;
+ const old=button.textContent;
+ button.disabled=true;button.textContent="Memindai…";
+ $("posterMigrationSummary").innerHTML='<div class="review-empty">Memeriksa poster terhubung dan status GitHub…</div>';
+ try{
+  const response=await loadPosterMigrationScan(null);
+  renderPosterMigration(response);
+ }catch(error){
+  $("posterMigrationSummary").innerHTML='<div class="review-empty">Pemindaian gagal: '+escapeHtml(error?.message||String(error))+'</div>';
+ }finally{
+  button.textContent=old;
+  syncPosterMigrationButtons();
+ }
+}
+async function startPosterMigration(){
+ if(posterMigrationBusy)return;
+ if(!$("posterMigrationRights")?.checked){
+  alert("Centang konfirmasi hak penyimpanan publik terlebih dahulu.");
+  return;
+ }
+ if(!posterMigrationState)await runPosterMigrationScan();
+ if(!posterMigrationState?.github_configured){
+  alert("Secret GITHUB_TOKEN belum tersedia pada Worker animasipar-api.");
+  return;
+ }
+ if(!Number(posterMigrationState.total_remaining||0)){
+  alert("Tidak ada poster baru yang memenuhi syarat untuk dipersiapkan.");
+  return;
+ }
+ if(!confirm("Siapkan semua poster yang memenuhi syarat ke branch GitHub sementara? URL poster lama tetap aktif sampai kamu menekan Publikasikan & perbarui D1."))return;
+ posterMigrationBusy=true;
+ syncPosterMigrationButtons();
+ let page=posterMigrationState, cursor=null, attempted=0, staged=0, failed=0;
+ try{
+  while(page&&Array.isArray(page.results)&&page.results.length){
+   const items=page.results;
+   for(let offset=0;offset<items.length;offset+=10){
+    const batch=items.slice(offset,offset+10);
+    const result=await request("/api/v1/admin/poster-migration/stage",{
+     method:"POST",
+     body:JSON.stringify({asset_ids:batch.map(item=>item.asset_id),rights_acknowledged:true})
+    });
+    attempted+=batch.length;
+    staged+=Number(result.staged_count||0);
+    failed+=(result.results||[]).filter(item=>["failed","skipped"].includes(item.status)).length;
+    $("posterMigrationSummary").innerHTML=
+     '<div class="review-empty">Persiapan berjalan: '+attempted+' poster diperiksa, '+staged+' file disimpan di branch GitHub, '+failed+' gagal/dilewati. URL lama belum diubah.</div>';
+   }
+   cursor=page.next_cursor;
+   if(!cursor)break;
+   page=await loadPosterMigrationScan(cursor);
+   if(!page.results?.length)break;
+  }
+  const refreshed=await loadPosterMigrationScan(null);
+  renderPosterMigration(
+   refreshed,
+   "Persiapan selesai: "+staged+" file masuk ke branch sementara; "+failed+" gagal/dilewati. Poster lama masih aktif sampai publikasi."
+  );
+ }catch(error){
+  const refreshed=await loadPosterMigrationScan(null).catch(()=>posterMigrationState);
+  if(refreshed)renderPosterMigration(refreshed,"Proses berhenti setelah "+attempted+" poster diperiksa. "+(error?.message||String(error)));
+  else $("posterMigrationSummary").innerHTML='<div class="review-empty">Persiapan gagal: '+escapeHtml(error?.message||String(error))+'</div>';
+ }finally{
+  posterMigrationBusy=false;
+  syncPosterMigrationButtons();
+ }
+}
+async function publishPosterMigration(){
+ if(posterMigrationBusy)return;
+ if(!$("posterMigrationRights")?.checked){
+  alert("Centang konfirmasi hak penyimpanan publik terlebih dahulu.");
+  return;
+ }
+ const staged=Number(posterMigrationState?.staged_count||0);
+ if(!staged)return;
+ if(!confirm("Publikasikan "+staged+" poster ke main? Setelah file masuk, D1 akan diarahkan ke path lokal /assets/posters/ dan website akan ter-deploy otomatis."))return;
+ posterMigrationBusy=true;
+ syncPosterMigrationButtons();
+ $("posterMigrationSummary").innerHTML='<div class="review-empty">Mempublikasikan satu batch GitHub dan memperbarui alamat poster di D1…</div>';
+ try{
+  const result=await request("/api/v1/admin/poster-migration/publish",{
+   method:"POST",
+   body:JSON.stringify({rights_acknowledged:true})
+  });
+  const refreshed=await loadPosterMigrationScan(null);
+  renderPosterMigration(
+   refreshed,
+   Number(result.published_count||0)+" poster diperbarui di D1. "+
+    Number(result.already_published_count||0)+" sudah terpublikasi; "+
+    Number(result.remaining_staged_count||0)+" masih memerlukan pemeriksaan. "+
+    (result.staging_reset?"Branch sementara dibersihkan.":"")
+  );
+  if(result.commit_sha){
+   $("posterMigrationSummary").innerHTML+='<div class="review-meta">Commit GitHub: '+escapeHtml(result.commit_sha)+' · '+escapeHtml(result.deployment_note||"Aset masuk ke main.")+'</div>';
+  }
+ }catch(error){
+  $("posterMigrationSummary").innerHTML='<div class="review-empty">Publikasi gagal: '+escapeHtml(error?.message||String(error))+'</div>';
+ }finally{
+  posterMigrationBusy=false;
+  syncPosterMigrationButtons();
+ }
+}
+$("posterMigrationRights")?.addEventListener("change",syncPosterMigrationButtons);
+
 async function runMediaAudit(){
  const button=$('runMediaAudit'),box=$('mediaAuditSummary');
  if(!button||!box)return;
@@ -1369,6 +1555,9 @@ async function refreshReviewBadge(refreshOpenList=false){
 }
 $('refreshReview').onclick=async()=>{await loadReview();await refreshReviewBadge(false);};
 $('runMediaAudit').onclick=runMediaAudit;
+$('scanPosterMigration').onclick=runPosterMigrationScan;
+$('stagePosterMigration').onclick=startPosterMigration;
+$('publishPosterMigration').onclick=publishPosterMigration;
 $('reviewMediaStatus').onchange=()=>loadReview();
 window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
