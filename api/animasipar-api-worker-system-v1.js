@@ -480,7 +480,7 @@ async function saveMetadata(db, kind, id, body) {
 const POSTER_GITHUB_REPO = "animadia/animadia";
 const POSTER_GITHUB_STAGING_BRANCH = "animasipar-poster-staging";
 const POSTER_GITHUB_MANIFEST_PATH = "website/assets/posters/.animasipar-staging.json";
-const POSTER_MIGRATION_MAX_BYTES = 2 * 1024 * 1024;
+const POSTER_MIGRATION_MAX_BYTES = 1 * 1024 * 1024;
 const POSTER_MIGRATION_LINK_SQL = [
   "m.entity_type='film'",
   "m.asset_role='poster'",
@@ -496,9 +496,15 @@ const POSTER_MIGRATION_LINK_SQL = [
 ].join(" AND ");
 
 function posterIsArchivedPath(value) {
-  const url = String(value || "").split(/[?#]/, 1)[0];
-  return url.startsWith("/assets/posters/") ||
-    url.startsWith(SITE_ORIGIN + "/assets/posters/");
+  const raw = String(value || "").split(/[?#]/, 1)[0];
+  const localPath = /^\/assets\/posters\/(?:undated|(?:18|19|20|21|22)\d{2})\/[a-z0-9][a-z0-9._-]{0,100}\.(?:png|jpg|webp)$/i;
+  if (localPath.test(raw)) return true;
+  try {
+    const parsed = new URL(raw);
+    return parsed.origin === SITE_ORIGIN && localPath.test(parsed.pathname);
+  } catch {
+    return false;
+  }
 }
 
 function posterImageType(bytes) {
@@ -527,35 +533,47 @@ function posterRemoteUrlProblem(value) {
   const privateIpv4 =
     /^(0|10|127|169\.254|192\.168)\./.test(host) ||
     /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host);
+  const ipLiteral = /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) || host.includes(":") || host.startsWith("[");
   const privateIpv6 = host === "::1" || host === "::" ||
     /^(fc|fd|fe80:)/i.test(host);
   if (parsed.username || parsed.password || host === "localhost" ||
       host.endsWith(".localhost") || host.endsWith(".local") ||
-      host.endsWith(".internal") || privateIpv4 || privateIpv6) {
+      host.endsWith(".internal") || privateIpv4 || privateIpv6 || ipLiteral) {
     return "Alamat sumber bukan host gambar publik yang aman untuk diarsipkan.";
   }
   return "";
 }
 
 async function downloadPosterImage(sourceUrl) {
-  const sourceProblem = posterRemoteUrlProblem(sourceUrl);
-  if (sourceProblem) throw new Error(sourceProblem);
-  let response;
-  try {
-    response = await fetch(String(sourceUrl), {
-      method: "GET",
-      redirect: "follow",
-      headers: {
-        "Accept": "image/png,image/jpeg,image/webp,*/*;q=0.5",
-        "User-Agent": "AnimaSipar-Poster-Archive/1.0"
-      }
-    });
-  } catch {
-    throw new Error("Sumber poster tidak dapat dihubungi.");
+  let currentUrl = String(sourceUrl || "");
+  let response = null;
+  for (let redirects = 0; redirects <= 5; redirects++) {
+    const sourceProblem = posterRemoteUrlProblem(currentUrl);
+    if (sourceProblem) throw new Error(sourceProblem);
+    try {
+      response = await fetch(currentUrl, {
+        method: "GET",
+        redirect: "manual",
+        headers: {
+          "Accept": "image/png,image/jpeg,image/webp,*/*;q=0.5",
+          "User-Agent": "AnimaSipar-Poster-Archive/1.0"
+        }
+      });
+    } catch {
+      throw new Error("Sumber poster tidak dapat dihubungi.");
+    }
+    if (![301,302,303,307,308].includes(response.status)) break;
+    if (redirects === 5) throw new Error("Sumber poster terlalu banyak mengalihkan tautan.");
+    const location = response.headers.get("location");
+    if (!location) throw new Error("Pengalihan poster tidak menyediakan alamat tujuan.");
+    try {
+      currentUrl = new URL(location, currentUrl).toString();
+    } catch {
+      throw new Error("Alamat pengalihan poster tidak valid.");
+    }
   }
-  if (!response.ok) throw new Error("Sumber poster merespons HTTP " + response.status + ".");
-  const finalUrl = response.url || String(sourceUrl);
-  const finalProblem = posterRemoteUrlProblem(finalUrl);
+  if (!response || !response.ok) throw new Error("Sumber poster merespons HTTP " + (response?.status || "tidak diketahui") + ".");
+  const finalProblem = posterRemoteUrlProblem(currentUrl);
   if (finalProblem) throw new Error("Pengalihan sumber ditolak: " + finalProblem);
   const contentLength = Number(response.headers.get("content-length") || 0);
   if (contentLength > POSTER_MIGRATION_MAX_BYTES) {
@@ -853,8 +871,8 @@ async function handlePosterMigrationStage(request, env, db, origin) {
     return json({ error: "Konfirmasi hak penyimpanan poster publik diperlukan sebelum memindahkan file." }, 400, origin);
   }
   const ids = Array.isArray(body.asset_ids) ? [...new Set(body.asset_ids.map(String))] : [];
-  if (!ids.length || ids.length > 10 || ids.some(id => !safeId(id))) {
-    return json({ error: "Pilih 1 sampai 10 ID aset poster yang valid untuk satu batch." }, 400, origin);
+  if (!ids.length || ids.length > 2 || ids.some(id => !safeId(id))) {
+    return json({ error: "Pilih 1 sampai 2 ID aset poster yang valid untuk satu batch." }, 400, origin);
   }
   if (!String(env.GITHUB_TOKEN || "").trim()) {
     return json({ error: "Secret GITHUB_TOKEN belum tersedia pada Worker animasipar-api." }, 503, origin);
@@ -981,26 +999,29 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
       ready.push({ item, row });
     }
     if (!ready.length) {
-      const allDone = results.every(item => item.status === "already_published");
-      if (allDone) {
+      const latestStage = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
+      let stagingReset = false;
+      let remaining = staging.manifest.items.length;
+      if (latestStage?.object?.sha === staging.ref?.object?.sha) {
         const mainRef = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
-        const latestStage = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
-        if (latestStage?.object?.sha === staging.ref.object.sha) {
-          await posterGithubApi(
-            env,
-            "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
-            "PATCH",
-            { sha: mainRef.object.sha, force: true }
-          );
-        }
+        await posterGithubApi(
+          env,
+          "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
+          "PATCH",
+          { sha: mainRef.object.sha, force: true }
+        );
+        stagingReset = true;
+        remaining = 0;
       }
       return json({
         ok: true,
         published_count: 0,
         already_published_count: results.filter(item => item.status === "already_published").length,
-        remaining_staged_count: staging.manifest.items.length - results.filter(item => item.status === "already_published").length,
+        skipped_count: results.filter(item => item.status === "skipped").length,
+        remaining_staged_count: remaining,
+        staging_reset: stagingReset,
         results,
-        message: "Tidak ada file baru yang dapat dipublikasikan. Periksa item yang dilewati."
+        message: "Tidak ada file baru yang perlu dipublikasikan. Item yang sudah berubah atau tak lagi memenuhi syarat dikeluarkan dari antrean."
       }, 200, origin);
     }
     const mainRef = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
@@ -1064,25 +1085,47 @@ async function handlePosterMigrationPublish(request, env, db, origin) {
       }
     }
     const alreadyPublishedCount = results.filter(item => item.status === "already_published").length;
-    const remaining = staging.manifest.items.length - publishedCount - alreadyPublishedCount;
+    const retryIds = new Set(results.filter(item => item.status === "database_update_pending").map(item => String(item.asset_id)));
+    const retryItems = staging.manifest.items.filter(item => retryIds.has(String(item.asset_id)));
+    let remaining = retryItems.length;
     let stagingReset = false;
-    if (remaining === 0) {
-      const latestStage = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
-      if (latestStage?.object?.sha === staging.ref.object.sha) {
+    let manifestPruned = false;
+    const latestStage = await posterGithubGetRef(env, POSTER_GITHUB_STAGING_BRANCH);
+    if (latestStage?.object?.sha === staging.ref?.object?.sha) {
+      if (retryItems.length === 0) {
+        const latestMain = await posterGithubApi(env, "/repos/" + POSTER_GITHUB_REPO + "/git/ref/heads/main");
         await posterGithubApi(
           env,
           "/repos/" + POSTER_GITHUB_REPO + "/git/refs/heads/" + encodeURIComponent(POSTER_GITHUB_STAGING_BRANCH),
           "PATCH",
-          { sha: commit.sha, force: true }
+          { sha: latestMain.object.sha, force: true }
         );
         stagingReset = true;
+      } else {
+        const manifestBlob = await posterCreateGitBlob(
+          env,
+          JSON.stringify({ version: 1, items: retryItems }, null, 2),
+          "utf-8"
+        );
+        await posterCommitTreeToBranch(
+          env,
+          POSTER_GITHUB_STAGING_BRANCH,
+          staging.ref.object.sha,
+          [{ path: POSTER_GITHUB_MANIFEST_PATH, mode: "100644", type: "blob", sha: manifestBlob.sha }],
+          "Retain AnimaSipar poster items requiring a database retry"
+        );
+        manifestPruned = retryItems.length < staging.manifest.items.length;
       }
+    } else {
+      remaining = staging.manifest.items.length;
     }
     return json({
       ok: true,
       published_count: publishedCount,
       already_published_count: alreadyPublishedCount,
+      skipped_count: results.filter(item => item.status === "skipped").length,
       remaining_staged_count: Math.max(0, remaining),
+      manifest_pruned: manifestPruned,
       commit_sha: commit.sha,
       staging_reset: stagingReset,
       deployment_note: "File poster sudah masuk ke main. Workflow website akan menerbitkan aset dari folder website.",
@@ -1450,10 +1493,13 @@ async function handleAdmin(request, env, db, url, origin) {
     const body=await request.json().catch(()=>({}));
     const approval=String(body.approval_status||"");
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status penayangan media tidak valid."},400,origin);
-    const asset=await db.prepare("SELECT public_url,source_url,license_status FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
+    const asset=await db.prepare("SELECT public_url,source_url,license_status,entity_type,asset_role,storage_key FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
     if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
     if(approval==="approved"){
-      const imageProblem=imageReferenceUrlProblem(asset.public_url||asset.source_url);
+      const archivedPoster = asset.entity_type==="film" && asset.asset_role==="poster" &&
+        String(asset.storage_key||"").startsWith("github:website/assets/posters/") &&
+        posterIsArchivedPath(asset.public_url);
+      const imageProblem=archivedPoster?"":imageReferenceUrlProblem(asset.public_url||asset.source_url);
       if(imageProblem) return json({error:imageProblem},409,origin);
     }
     const result=await db.prepare("UPDATE media_assets SET approval_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(approval,assetId).run();
