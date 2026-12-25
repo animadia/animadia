@@ -626,6 +626,171 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({ok:true,credit_request_id:id,request_status:status,message:status==="approved"?"Kredit disetujui dan ditampilkan pada detail film.":"Status usulan kredit diperbarui."},200,origin);
   }
 
+
+  if (url.pathname === "/api/v1/admin/media-audit" && request.method === "GET") {
+    const blocked = await requireV6(db, origin);
+    if (blocked) return blocked;
+    try {
+      const auditCtes = `
+        WITH legacy_refs AS (
+          SELECT poster_asset_id AS asset_id FROM films WHERE poster_asset_id IS NOT NULL AND TRIM(poster_asset_id)<>''
+          UNION ALL
+          SELECT logo_asset_id AS asset_id FROM organizations WHERE logo_asset_id IS NOT NULL AND TRIM(logo_asset_id)<>''
+          UNION ALL
+          SELECT poster_asset_id AS asset_id FROM festival_events WHERE poster_asset_id IS NOT NULL AND TRIM(poster_asset_id)<>''
+        ),
+        legacy_counts AS (
+          SELECT asset_id,COUNT(*) AS legacy_ref_count FROM legacy_refs GROUP BY asset_id
+        ),
+        active_assignments AS (
+          SELECT assignment_id,film_id,asset_id,media_role,is_primary
+          FROM film_media_assignments
+          WHERE is_active=1 AND archived_at IS NULL
+        ),
+        assignment_counts AS (
+          SELECT asset_id,COUNT(*) AS active_assignment_count,
+            SUM(CASE WHEN media_role='poster' THEN 1 ELSE 0 END) AS active_poster_assignment_count
+          FROM active_assignments GROUP BY asset_id
+        ),
+        active_media AS (
+          SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.public_url,m.source_url,m.alt_text,
+            m.mime_type,m.file_size_bytes,m.license_status,m.approval_status,m.created_at,
+            COALESCE(l.legacy_ref_count,0) AS legacy_ref_count,
+            COALESCE(a.active_assignment_count,0) AS active_assignment_count,
+            COALESCE(a.active_poster_assignment_count,0) AS active_poster_assignment_count,
+            CASE
+              WHEN (
+                LOWER(COALESCE(m.mime_type,'')) LIKE 'image/%'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.jpg'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.jpeg'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.png'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.webp'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.gif'
+                OR LOWER(SUBSTR(COALESCE(m.public_url,''),1,INSTR(COALESCE(m.public_url,'')||'?','?')-1)) GLOB '*.avif'
+              )
+              AND NOT (
+                LOWER(COALESCE(m.public_url,'')) LIKE '%instagram.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%facebook.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%threads.net/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%tiktok.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%x.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%twitter.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%pinterest.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%youtube.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%vimeo.com/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%wikipedia.org/wiki/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%artstation.com/artwork/%'
+                OR LOWER(COALESCE(m.public_url,'')) LIKE '%blenderartists.org/t/%'
+              )
+              THEN 1 ELSE 0
+            END AS direct_image_candidate
+          FROM media_assets m
+          LEFT JOIN legacy_counts l ON l.asset_id=m.asset_id
+          LEFT JOIN assignment_counts a ON a.asset_id=m.asset_id
+          WHERE m.archived_at IS NULL
+        )
+      `;
+      const summary = await db.prepare(auditCtes+`
+        SELECT
+          COUNT(*) AS active_assets,
+          (SELECT COUNT(*) FROM media_assets WHERE archived_at IS NOT NULL) AS archived_assets,
+          SUM(CASE WHEN approval_status='approved' THEN 1 ELSE 0 END) AS approved_assets,
+          SUM(CASE WHEN approval_status='pending' THEN 1 ELSE 0 END) AS pending_assets,
+          SUM(CASE WHEN approval_status='rejected' THEN 1 ELSE 0 END) AS rejected_assets,
+          SUM(CASE WHEN asset_role='poster' THEN 1 ELSE 0 END) AS active_poster_assets,
+          SUM(CASE WHEN asset_role='logo' THEN 1 ELSE 0 END) AS active_logo_assets,
+          SUM(CASE WHEN public_url IS NULL OR TRIM(public_url)='' THEN 1 ELSE 0 END) AS missing_public_url_assets,
+          SUM(CASE WHEN public_url IS NOT NULL AND TRIM(public_url)<>'' AND direct_image_candidate=0 THEN 1 ELSE 0 END) AS non_direct_reference_urls,
+          SUM(CASE WHEN legacy_ref_count=0 AND active_assignment_count=0 THEN 1 ELSE 0 END) AS unlinked_active_assets,
+          SUM(CASE WHEN COALESCE(license_status,'unknown') IN ('unknown','unverified','') THEN 1 ELSE 0 END) AS unknown_license_assets,
+          SUM(CASE WHEN asset_role IN ('poster','logo') AND (
+            public_url IS NULL OR TRIM(public_url)='' OR direct_image_candidate=0
+            OR (legacy_ref_count=0 AND active_assignment_count=0)
+            OR COALESCE(approval_status,'')<>'approved'
+            OR COALESCE(license_status,'unknown') IN ('unknown','unverified','')
+          ) THEN 1 ELSE 0 END) AS flagged_poster_logo_assets,
+          (SELECT COUNT(*) FROM active_assignments) AS active_assignments,
+          (SELECT COUNT(*) FROM active_assignments WHERE media_role='poster') AS active_poster_assignments,
+          (SELECT COUNT(*) FROM active_assignments a LEFT JOIN active_media m ON m.asset_id=a.asset_id
+            WHERE a.media_role='poster' AND (m.asset_id IS NULL OR COALESCE(m.approval_status,'')<>'approved')) AS poster_assignments_not_approved,
+          (SELECT COUNT(*) FROM active_assignments a
+            LEFT JOIN films f ON f.film_id=a.film_id
+            LEFT JOIN active_media m ON m.asset_id=a.asset_id
+            WHERE f.film_id IS NULL OR f.archived_at IS NOT NULL OR m.asset_id IS NULL) AS orphan_active_assignments,
+          (SELECT COUNT(*) FROM (
+            SELECT film_id FROM active_assignments
+            WHERE media_role='poster' AND is_primary=1
+            GROUP BY film_id HAVING COUNT(*)>1
+          )) AS duplicate_primary_poster_films,
+          (SELECT COUNT(*) FROM legacy_refs r
+            LEFT JOIN media_assets m ON m.asset_id=r.asset_id
+            WHERE m.asset_id IS NULL OR m.archived_at IS NOT NULL) AS broken_legacy_pointers,
+          (SELECT COUNT(*) FROM films f
+            WHERE f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'
+            AND NOT EXISTS (
+              SELECT 1 FROM active_media m
+              WHERE m.asset_role='poster' AND m.approval_status='approved' AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''
+                AND (m.asset_id=f.poster_asset_id OR EXISTS (
+                  SELECT 1 FROM active_assignments a
+                  WHERE a.film_id=f.film_id AND a.asset_id=m.asset_id AND a.media_role='poster'
+                ))
+            )) AS public_films_missing_approved_poster,
+          (SELECT COUNT(*) FROM films f
+            WHERE f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'
+            AND EXISTS (
+              SELECT 1 FROM active_media m
+              WHERE m.asset_role='poster' AND m.approval_status='approved' AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''
+                AND m.direct_image_candidate=0
+                AND (m.asset_id=f.poster_asset_id OR EXISTS (
+                  SELECT 1 FROM active_assignments a
+                  WHERE a.film_id=f.film_id AND a.asset_id=m.asset_id AND a.media_role='poster'
+                ))
+            )) AS public_films_with_non_direct_approved_poster
+        FROM active_media
+      `).first();
+      const sampleResult = await db.prepare(auditCtes+`
+        SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.public_url,m.source_url,m.alt_text,
+          m.mime_type,m.file_size_bytes,m.license_status,m.approval_status,m.created_at,
+          m.legacy_ref_count,m.active_assignment_count,m.active_poster_assignment_count,m.direct_image_candidate,
+          CASE
+            WHEN m.entity_type='film' THEN (SELECT f.title FROM films f WHERE f.film_id=m.entity_id LIMIT 1)
+            WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
+            WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
+            ELSE NULL
+          END AS entity_name,
+          (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id
+            ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+        FROM active_media m
+        WHERE m.asset_role IN ('poster','logo') AND (
+          m.public_url IS NULL OR TRIM(m.public_url)='' OR m.direct_image_candidate=0
+          OR (m.legacy_ref_count=0 AND m.active_assignment_count=0)
+          OR COALESCE(m.approval_status,'')<>'approved'
+          OR COALESCE(m.license_status,'unknown') IN ('unknown','unverified','')
+        )
+        ORDER BY CASE WHEN m.public_url IS NULL OR TRIM(m.public_url)='' THEN 0
+          WHEN m.direct_image_candidate=0 THEN 1
+          WHEN m.approval_status<>'approved' THEN 2 ELSE 3 END,m.created_at DESC
+        LIMIT 40
+      `).all();
+      const samples=(sampleResult.results||[]).map(item=>{
+        const issues=[];
+        if(!item.public_url||!String(item.public_url).trim()) issues.push("URL gambar kosong");
+        else if(!Number(item.direct_image_candidate)) issues.push("URL bukan kandidat file gambar langsung");
+        if(Number(item.legacy_ref_count)===0&&Number(item.active_assignment_count)===0) issues.push("Belum tertaut ke film/organisasi/acara");
+        if(item.approval_status!=="approved") issues.push(item.approval_status==="rejected"?"Media ditolak":"Belum disetujui");
+        if(!item.license_status||["unknown","unverified"].includes(item.license_status)) issues.push("Status hak/lisensi belum diketahui");
+        return {...item,issues};
+      });
+      return json({
+        ok:true,checked_at:new Date().toISOString(),summary:summary||{},
+        samples,sample_limit:40,samples_truncated:Number(summary?.flagged_poster_logo_assets||0)>samples.length
+      },200,origin);
+    } catch(error) {
+      console.error("Admin media audit failed:",String(error?.message||error).slice(0,180));
+      return json({error:"Audit media tidak berhasil dijalankan. Periksa kesiapan skema media dan D1."},503,origin);
+    }
+  }
+
   if (url.pathname === "/api/v1/admin/media" && request.method === "POST") {
     return uploadMedia(request, env, db, origin);
   }
