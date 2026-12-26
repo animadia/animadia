@@ -1057,7 +1057,24 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   .creator.asipar-proximity-item .avatar,.directory-item.asipar-proximity-item,.home-era-option.asipar-proximity-item{
     filter:none!important;box-shadow:initial;transition:none!important
   }
-}\n/* Studio identity marks sit edge-to-edge; other directory grids keep their existing spacing. */\n.studio-logo-grid{gap:0!important}\n</style></head><body><div id="root"></div><script>
+}\n/* Studio identity marks sit edge-to-edge; other directory grids keep their existing spacing. */\n.studio-logo-grid{gap:0!important}\n
+/* AnimaSipar discovery pathways: additive homepage navigation, reusing existing routes and workflows. */
+.archive-pathways{margin:30px 0 8px;padding:24px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,var(--panel),color-mix(in srgb,var(--panel2) 55%,var(--panel)));box-shadow:var(--shadow)}
+.archive-pathways-heading{display:flex;justify-content:space-between;gap:18px;align-items:end;margin-bottom:18px}
+.archive-pathways-heading h2{font-size:clamp(22px,2.7vw,30px);letter-spacing:-.8px;line-height:1.08;margin:7px 0}
+.archive-pathways-heading p{max-width:700px;color:var(--muted);font-size:13px;margin:0}
+.archive-pathways-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.archive-pathway-card{display:flex;align-items:flex-start;gap:12px;min-width:0;text-align:left;padding:16px;border:1px solid var(--line);border-radius:15px;background:var(--panel);color:var(--ink);transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.archive-pathway-card:hover,.archive-pathway-card:focus-visible{transform:translateY(-3px);border-color:var(--red3);box-shadow:var(--shadow-hover)}
+.archive-pathway-symbol{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:12px;background:var(--soft);color:var(--red);font-size:21px;font-weight:850}
+.archive-pathway-copy{display:grid;gap:6px;min-width:0}
+.archive-pathway-copy b{font-size:14px;line-height:1.25}
+.archive-pathway-copy small{font-size:11px;line-height:1.5;color:var(--muted)}
+.archive-pathway-copy strong{font-size:11px;color:var(--red);margin-top:2px}
+@media(max-width:900px){.archive-pathways-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.archive-pathways{padding:16px;margin-top:22px}.archive-pathways-grid{grid-template-columns:1fr;gap:8px}.archive-pathway-card{padding:13px}.archive-pathways-heading{margin-bottom:14px}}
+@media(prefers-reduced-motion:reduce){.archive-pathway-card{transition:none}.archive-pathway-card:hover{transform:none}}
+</style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
   screen.className='asipar-loading-screen';
@@ -2127,13 +2144,13 @@ function App() {
         return; const timer = setInterval(() => setSlide(s => (s + 1) % banners.length), 8000); return () => clearInterval(timer); }, [banners.length]);
     const filmSearchIndex = useMemo(() => films.map(f => ({
       film:f,
-      text:[f.title,f.creator,f.studio,f.note,f.category,f.festival,f.trailer,f.source].join(' ').toLocaleLowerCase('id-ID')
+      text:[f.title,f.creator,f.studio,f.note,f.category,f.festival,f.trailer,f.source,yearOf(f),f.aliases,f.alternative_titles,f.director,f.animator,f.technique,f.platform].filter(Boolean).join(' ').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
     })),[films, archiveSyncRevision]);
     const deferredSearchQuery=React.useDeferredValue(query);
-    const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID');
+    const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
     const filtered = useMemo(() => filmSearchIndex.filter(entry => {
         const f=entry.film;
-        const match = !normalizedFilmQuery || entry.text.includes(normalizedFilmQuery);
+        const match = !normalizedFilmQuery || normalizedFilmQuery.split(/\\s+/).filter(Boolean).every(token => entry.text.includes(token));
         const cat = filmCategory === 'Semua' || (filmCategory === 'Studio' && f.category === 'Studio / Tim') || (filmCategory === 'Kampus' && f.category === 'Kampus') || (filmCategory === 'Sekolah' && f.category === 'Sekolah') || (filmCategory === 'Belum Terverifikasi' && String(f.category || '').toLowerCase() === 'belum terverifikasi');
         const y = yearOf(f);
         const yn = Number(y) || 0;
@@ -3040,7 +3057,7 @@ function App() {
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
-                    React.createElement("input", { value: query, onChange: e => updateSearchQuery(e.target.value), placeholder: "Cari judul, kreator, studio...", "aria-label": "Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if (e.key === 'Enter' && query.trim().length > 1) post('/api/v1/track/search', { q: query }); } }), showSugg && (suggList.length > 0 || profileSuggestions.length > 0) && React.createElement("div", { className: "suggest" },
+                    React.createElement("input", { value: query, onChange: e => updateSearchQuery(e.target.value), placeholder: "Cari karya, kreator, studio, tahun, topik...", "aria-label": "Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if (e.key === 'Enter' && query.trim().length > 1) post('/api/v1/track/search', { q: query }); } }), showSugg && (suggList.length > 0 || profileSuggestions.length > 0) && React.createElement("div", { className: "suggest" },
                       ...suggList.map(t => React.createElement("button", { key: t, type: "button", onMouseDown: e => e.preventDefault(), onClick: () => { go('films',{query:t}); setShowSugg(false); post('/api/v1/track/search', { q: t }); } }, "⌕ " + t)),
                       profileSuggestions.length > 0 && React.createElement("div", { className: "suggest-profile-group" },
                         React.createElement("div", { className: "suggest-heading" }, "Profil"),
@@ -3123,6 +3140,33 @@ function App() {
                                 React.createElement("button", { className: "feature-arrow", onClick: () => setSlide(s => (s + banners.length - 1) % banners.length) }, "\u2039"),
                                 React.createElement("button", { className: "feature-arrow", onClick: () => setSlide(s => (s + 1) % banners.length) }, "\u203A")))),
                     React.createElement("div", { className: "hero-decoration" })),
+                React.createElement("section", { className: "archive-pathways", "aria-label": "Jelajahi fasilitas AnimaSipar" },
+                    React.createElement("div", { className: "archive-pathways-heading" },
+                        React.createElement("div", null,
+                            React.createElement("span", { className: "eyebrow ink" }, "JELAJAHI ANIMASIPAR"),
+                            React.createElement("h2", null, "Satu arsip, banyak pintu masuk."),
+                            React.createElement("p", null, "Telusuri karya, orang, organisasi, peristiwa, dan pengetahuan yang membentuk ekosistem animasi Indonesia."))),
+                    React.createElement("div", { className: "archive-pathways-grid" },
+                        [
+                            ["Karya & arsip", "Jelajahi katalog karya animasi dan telusuri berdasarkan judul, nama pembuat, sumber, serta periode.", "films", "▤", "Buka katalog"],
+                            ["Studio & industri", "Kenali studio, rumah produksi, dan organisasi yang tercatat dalam ekosistem animasi.", "studios", "▦", "Jelajahi direktori"],
+                            ["Festival & acara", "Temukan festival, agenda, dan jejak penayangan yang terdokumentasi.", "festivals", "▧", "Lihat acara"],
+                            ["Sejarah & linimasa", "Susuri catatan perjalanan animasi Indonesia dari berbagai periode.", "history", "◷", "Jelajahi sejarah"],
+                            ["Pengetahuan & dokumentasi", "Kenali misi, prinsip pengarsipan, sumber, dan dokumentasi AnimaSipar.", "about", "▤", "Baca dokumentasi"],
+                            ["Bantu melengkapi arsip", "Kirim koreksi atau informasi bersumber agar catatan arsip semakin akurat.", "contribute", "+", "Berkontribusi"]
+                        ].map(([title, description, destination, symbol, action]) =>
+                            React.createElement("button", {
+                                type: "button",
+                                className: "archive-pathway-card",
+                                key: destination,
+                                onClick: () => destination === "contribute" ? setModal("feedback") : go(destination),
+                                "aria-label": action + ": " + title
+                            },
+                                React.createElement("span", { className: "archive-pathway-symbol", "aria-hidden": "true" }, symbol),
+                                React.createElement("span", { className: "archive-pathway-copy" },
+                                    React.createElement("b", null, title),
+                                    React.createElement("small", null, description),
+                                    React.createElement("strong", null, action + " ↗")))))),
                 React.createElement("section", { className: "home-era-index", "aria-label": "Jelajahi arsip berdasarkan era" },
                     React.createElement("div", { className: "home-era-heading" },
                         React.createElement("span", { className: "eyebrow ink" }, "INDEKS WAKTU"),
