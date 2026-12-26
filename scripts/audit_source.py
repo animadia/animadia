@@ -126,14 +126,14 @@ media_audit_end = worker.find('if (url.pathname === "/api/v1/admin/media" && req
 media_audit_route = worker[media_audit_start:media_audit_end] if media_audit_start >= 0 and media_audit_end > media_audit_start else ""
 if not media_audit_route or "await requireV6(db, origin)" not in media_audit_route:
     raise SystemExit("FAIL: Admin media audit route must be protected by the live v6 schema gate")
-if re.search(r"\\.(?:run|batch|exec)\\s*\\(", media_audit_route, re.I) or re.search(r"\\b(?:INSERT|UPDATE|DELETE)\\b", media_audit_route, re.I):
+if re.search(r"\.(?:run|batch|exec)\s*\(", media_audit_route, re.I) or re.search(r"\b(?:INSERT|UPDATE|DELETE)\b", media_audit_route, re.I):
     raise SystemExit("FAIL: Admin media audit must be read-only")
 for required in ("legacy_ref_count","active_assignment_count","broken_legacy_pointers","public_films_missing_approved_poster","direct_image_candidate"):
     if required not in media_audit_route:
         raise SystemExit("FAIL: Admin media audit is missing a required relationship/status check: " + required)
 if 'id="runMediaAudit"' not in admin_html or "async function runMediaAudit()" not in admin_html or "media-audit" not in admin_html:
     raise SystemExit("FAIL: Admin must expose the authenticated read-only media audit control")
-public_gate = re.search(r"async function getPublicFilmRecord\\(db, filmId\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
+public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
 if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
 if worker.count("getPublicFilmRecord(db,filmId)") != 2:
