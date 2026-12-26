@@ -12,7 +12,7 @@
 | API Worker | `animasipar-api`, renamed in place; https://animasipar-api.augies270.workers.dev/ verified healthy |
 | Worker GitHub Builds | Both integrations remain connected to the production branch; site root `/`, API root `api` |
 | API deploy command | `npx wrangler deploy` |
-| Latest source validation | PR #89 validation workflows passed on commit `52646c8`; these are source checks, not production certification |
+| Latest source validation | PR #89 validation workflows passed on commit `74adb8c`; these are source checks, not production certification |
 | PR #89 Cloudflare preview | Website and API preview deployments reported successful for commit `146b444`; production branch has not been changed by this PR |
 | API D1 binding | `DB` still points to the same existing production database ID; D1 data has not been copied or altered |
 | D1 resource name | Still requires a separate data-preserving export/import; no in-place rename is available |
@@ -21,6 +21,9 @@
 | Production schema migration | Runbook records production preflight and migrations `0006`–`0010` completed on 21 Dec 2026; do not rerun them. Full live DDL/index/FK/ledger audit remains pending |
 
 ## Source structure
+
+- Account authorization and identity-claim audit: `docs/ACCOUNT_AUTHORIZATION_AUDIT.md` (26 December 2026). Static review identified an ambiguous exact-name identity resolver that must be corrected before automatic claim binding is considered safe; end-to-end authorization certification remains pending.
+
 
 - Public website: `website/index.html`
 - Admin: `website/admin.html`
