@@ -55,12 +55,11 @@ def check_inline_scripts(path: Path):
     return checked
 
 
-# Public repository identity audit: block obsolete brand strings in paths and text files.
-# The blocked markers are assembled from character codes so they are not repeated in this file.
+# Public product identity audit: block the former product name in paths and text files.
+# Animadia is the developer/maintainer identity and is allowed in attribution and repository metadata.
+# The former product marker is assembled from character codes to avoid matching this audit itself.
 blocked_markers = [
-    # Former public identities are obsolete; the current name is permitted.
     "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
-    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
 ]
 text_suffixes = {
     ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
