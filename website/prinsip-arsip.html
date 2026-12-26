@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#812b3f">
+<title>Prinsip Arsip | AnimaSipar</title>
+<style>
+:root{color-scheme:light;--ink:#251b1e;--muted:#75666b;--paper:#fbf8f6;--panel:#fff;--line:#eadfdb;--red:#812b3f;--soft:#f4e9e8;--green:#276b4d;--amber:#93651e}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--red);text-decoration:none;font-weight:700}a:hover{text-decoration:underline}
+header{background:linear-gradient(125deg,#321923,#812b3f);color:#fff;padding:24px max(22px,calc((100% - 1100px)/2))}
+header nav{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}header nav a{color:#fff}header .brand{font-size:20px;font-weight:900;letter-spacing:-.5px}
+.hero{max-width:1100px;margin:46px auto 34px;padding:0 22px}.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--red);font-weight:900}
+h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-2px;margin:10px 0 16px;max-width:800px}
+.lead{font-size:18px;color:var(--muted);max-width:760px}
+main{max-width:1100px;margin:auto;padding:0 22px 70px}
+section{margin:42px 0}.section-head{margin-bottom:18px}.section-head h2{font-size:25px;letter-spacing:-.7px;margin:0 0 6px}.section-head p{color:var(--muted);margin:0;max-width:780px}
+.principles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px;min-width:0}
+.card .num{font-size:11px;color:var(--red);font-weight:900;letter-spacing:1px}.card h3{font-size:16px;margin:5px 0}.card p{font-size:13px;color:var(--muted);margin:0}
+.note{border-left:4px solid var(--red);background:var(--soft);padding:15px 17px;border-radius:0 12px 12px 0;font-size:14px}
+.flow-list{display:grid;gap:9px;max-width:850px;margin:0 auto}
+.node{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:13px 16px;text-align:center;box-shadow:0 4px 14px #32141c08}
+.node b{display:block;font-size:14px}.node small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.node.start{border-color:#b9d7c7;background:#f2faf5}.node.end{border-color:#b9d7c7;background:#f2faf5}
+.node.decision{max-width:500px;margin:auto;border:1px solid #d8bd78;background:#fff9e9;clip-path:polygon(7% 0,93% 0,100% 50%,93% 100%,7% 100%,0 50%);border-radius:0;padding:17px 34px}
+.arrow{text-align:center;color:var(--red);font-size:23px;font-weight:900;line-height:1}
+.branch{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.branch .node{height:100%}.branch-label{text-align:center;font-size:11px;font-weight:900;letter-spacing:1px;color:var(--muted);margin-bottom:5px}
+.statuses{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.statuses .card{padding:14px}.status-chip{display:inline-block;font-size:10px;font-weight:900;border-radius:99px;padding:3px 8px;background:#eee;color:#57484d;margin-bottom:7px}
+.status-chip.green{background:#e5f3eb;color:var(--green)}.status-chip.amber{background:#fff1d7;color:var(--amber)}.status-chip.red{background:#f8e8e8;color:#a23c45}
+.checklist{padding-left:20px}.checklist li{margin:7px 0}
+footer{border-top:1px solid var(--line);padding:22px;text-align:center;color:var(--muted);font-size:12px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.button{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;padding:11px 16px;background:var(--red);color:#fff}.button.secondary{background:var(--soft);color:var(--red)}
+@media(max-width:760px){.principles{grid-template-columns:1fr 1fr}.statuses{grid-template-columns:1fr 1fr}.branch{grid-template-columns:1fr}.hero{margin-top:32px}.node.decision{clip-path:none;border-radius:12px}}
+@media(max-width:480px){.principles,.statuses{grid-template-columns:1fr}h1{letter-spacing:-1.2px}}
+</style>
+</head>
+<body>
+<header><nav><a class="brand" href="/">AnimaSipar</a><div><a href="/">Katalog</a> &nbsp;·&nbsp; <a href="/admin.html">Admin</a></div></nav></header>
+<div class="hero"><div class="eyebrow">Tata kelola arsip · Prinsip dan alur</div><h1>Merawat karya, menjaga jejak, menghormati pemiliknya.</h1><p class="lead">AnimaSipar mendokumentasikan karya animasi Indonesia beserta sumber, konteks, pembuat, organisasi, dan riwayat perubahannya. Arsip yang baik bukan sekadar daftar judul, tetapi catatan yang dapat ditelusuri dan dikoreksi.</p><div class="actions"><a class="button" href="/">Jelajahi katalog</a><a class="button secondary" href="/admin.html">Panel pengelolaan</a></div></div>
+<main>
+<section><div class="section-head"><h2>Prinsip dasar pengarsipan</h2><p>Prinsip ini menjadi pagar untuk pengembangan fitur, pengelolaan data, kontribusi, dan keputusan publikasi.</p></div>
+<div class="principles">
+<article class="card"><span class="num">01 · JEJAK SUMBER</span><h3>Setiap klaim punya asal</h3><p>Simpan URL, nama sumber, tanggal pemeriksaan, kutipan/keterangan relevan, dan siapa yang memasukkan data. Jangan menyamarkan dugaan sebagai fakta.</p></article>
+<article class="card"><span class="num">02 · TAMBAH, JANGAN HAPUS</span><h3>Riwayat tetap terjaga</h3><p>Koreksi membuat jejak baru. Rekaman lama, sumber awal, alasan perubahan, dan waktu perubahan tetap dapat diaudit.</p></article>
+<article class="card"><span class="num">03 · HAK PEMILIK</span><h3>Arsip bukan pemilik karya</h3><p>Hak cipta tetap pada pencipta atau pemegang hak. Tercantum di internet tidak otomatis berarti bebas diunduh, dipublikasikan ulang, atau digunakan.</p></article>
+<article class="card"><span class="num">04 · IDENTITAS TERPISAH</span><h3>Nama bukan bukti akun</h3><p>Nama yang tercantum pada kredit arsip tidak otomatis menjadi akun terverifikasi. Klaim identitas harus dibuktikan dan ditinjau.</p></article>
+<article class="card"><span class="num">05 · KETIDAKPASTIAN JUJUR</span><h3>Belum diketahui boleh dicatat</h3><p>Tahun, kredit, studio, status produksi, dan hubungan karya dapat diberi label belum diketahui atau perlu verifikasi tanpa menebak.</p></article>
+<article class="card"><span class="num">06 · AKSES BERTANGGUNG JAWAB</span><h3>Publikasi melalui gerbang</h3><p>Data draft, belum terverifikasi, disengketakan, atau berisiko hak tidak diperlakukan sebagai catatan publik yang sudah disahkan.</p></article>
+<article class="card"><span class="num">07 · KONTEKS DIJAGA</span><h3>Karya punya ekosistem</h3><p>Hubungkan film dengan kreator, studio, sekolah/kampus, komunitas, festival, dan peran masing-masing. Jangan menyederhanakan kredit kolektif.</p></article>
+<article class="card"><span class="num">08 · KOREKSI TERBUKA</span><h3>Pemilik dapat menyampaikan keberatan</h3><p>Sediakan jalur koreksi, klaim, pembatasan, dan permintaan peninjauan dengan bukti serta catatan keputusan.</p></article>
+<article class="card"><span class="num">09 · STATUS TIDAK DICAMPUR</span><h3>Verifikasi beda dari publikasi</h3><p>Catatan bisa terverifikasi tetapi belum diterbitkan. Media bisa menunggu persetujuan meskipun data film sudah ada.</p></article>
+</div></section>
+<section><div class="section-head"><h2>Alur 1 · Dari sumber menjadi arsip</h2><p>Setiap data baru melewati pencatatan sumber, pencocokan, pemeriksaan, dan keputusan publikasi.</p></div>
+<div class="flow-list">
+<div class="node start"><b>Sumber ditemukan</b><small>Repositori, katalog, situs resmi, festival, kampus, kreator, studio, atau arsip institusi</small></div><div class="arrow">↓</div>
+<div class="node"><b>Catat sumber dan bukti</b><small>URL, judul sumber, tanggal akses, jenis bukti, catatan, dan pengusul</small></div><div class="arrow">↓</div>
+<div class="node"><b>Cocokkan dengan arsip yang ada</b><small>Periksa judul, alias, tahun, kreator, studio, dan kemungkinan duplikasi</small></div><div class="arrow">↓</div>
+<div class="node decision"><b>Apakah identitas karya dan sumber cukup kuat?</b><small>Keputusan berdasarkan bukti, bukan kemiripan nama saja</small></div>
+<div class="branch"><div><div class="branch-label">BELUM / AMBIGU</div><div class="node"><b>Simpan sebagai kandidat</b><small>needs_review · catat ketidakpastian · minta bukti tambahan</small></div></div><div><div class="branch-label">YA</div><div class="node"><b>Siapkan rekaman kanonis</b><small>Pertahankan data mentah dan relasikan entitas setelah ditinjau</small></div></div></div>
+<div class="arrow">↓</div><div class="node"><b>Review verifikasi dan hak media</b><small>Periksa fakta, kredit, sumber, izin/lisensi, serta batas penggunaan</small></div><div class="arrow">↓</div>
+<div class="node decision"><b>Memenuhi syarat tampil publik?</b><small>Data terverifikasi, publikasi disetujui, tidak diarsipkan; media diperiksa terpisah</small></div>
+<div class="branch"><div><div class="branch-label">TIDAK</div><div class="node"><b>Tetap draft / perlu tinjauan</b><small>Tidak ditampilkan sebagai arsip publik terverifikasi</small></div></div><div><div class="branch-label">YA</div><div class="node end"><b>Terbit di katalog</b><small>Jejak sumber dan status tetap menyertai rekaman</small></div></div></div>
+</div></section>
+<section><div class="section-head"><h2>Alur 2 · Klaim kreator dan organisasi</h2><p>Profil arsip, akun pengguna, dan kewenangan mengelola data adalah tiga hal yang berbeda.</p></div>
+<div class="flow-list">
+<div class="node start"><b>Kreator / studio / komunitas mengajukan klaim</b><small>Identitas, hubungan dengan karya/organisasi, bukti, dan keterangan pemohon</small></div><div class="arrow">↓</div>
+<div class="node"><b>Validasi akun dan bukti hubungan</b><small>Periksa kanal resmi, portofolio, kredit, surat/konfirmasi, atau bukti relevan lainnya</small></div><div class="arrow">↓</div>
+<div class="node decision"><b>Apakah klaim dapat dibuktikan?</b></div>
+<div class="branch"><div><div class="branch-label">BELUM</div><div class="node"><b>Minta informasi tambahan</b><small>Status pending / needs_information; profil arsip tetap ada</small></div></div><div><div class="branch-label">TIDAK</div><div class="node"><b>Tolak dengan alasan</b><small>Catat reviewer, tanggal, dan alasan keputusan</small></div></div></div>
+<div class="arrow">↓</div><div class="node"><b>Jika bukti cukup, verifikasi identitas</b><small>Hubungkan akun ke entitas kanonis tanpa menghapus nama/kredit sumber</small></div><div class="arrow">↓</div>
+<div class="node"><b>Ajukan kewenangan pengelolaan secara terpisah</b><small>Keanggotaan organisasi dan izin edit harus disetujui sesuai peran</small></div><div class="arrow">↓</div><div class="node end"><b>Akses sesuai kewenangan</b><small>Setiap perubahan tetap memiliki jejak audit dan dapat ditinjau</small></div>
+</div></section>
+<section><div class="section-head"><h2>Alur 3 · Koreksi, sengketa, dan permintaan pembatasan</h2><p>Keberatan tidak menghapus sejarah secara otomatis. Admin menilai bukti, ruang lingkup, dan tindakan yang proporsional.</p></div>
+<div class="flow-list">
+<div class="node start"><b>Pemilik hak / kreator / peneliti mengirim laporan</b><small>Pilih rekaman atau media, jelaskan masalah, sertakan bukti dan cara dihubungi</small></div><div class="arrow">↓</div>
+<div class="node"><b>Catat laporan dan amankan jejak terkait</b><small>Nomor kasus, waktu, bukti, status, dan rekaman yang terdampak</small></div><div class="arrow">↓</div>
+<div class="node decision"><b>Apakah ada risiko hak atau data yang mendesak?</b></div>
+<div class="branch"><div><div class="branch-label">YA</div><div class="node"><b>Batasi sementara bagian yang disengketakan</b><small>Tanpa menghapus rekaman induk atau bukti audit</small></div></div><div><div class="branch-label">TIDAK</div><div class="node"><b>Lanjutkan pemeriksaan biasa</b><small>Rekaman diberi penanda sedang ditinjau bila diperlukan</small></div></div></div>
+<div class="arrow">↓</div><div class="node"><b>Review bukti dan minta klarifikasi</b><small>Bandingkan sumber, izin, kredit, dan tanggapan pihak terkait</small></div><div class="arrow">↓</div>
+<div class="node decision"><b>Keputusan dan alasan dicatat?</b></div><div class="branch"><div><div class="branch-label">KOREKSI</div><div class="node"><b>Buat revisi yang terlacak</b><small>Catat nilai lama, nilai baru, alasan, reviewer, dan waktu</small></div></div><div><div class="branch-label">PEMBATASAN / TOLAK</div><div class="node"><b>Atur akses atau publikasi</b><small>Catat dasar keputusan dan jalur peninjauan ulang</small></div></div></div>
+<div class="arrow">↓</div><div class="node end"><b>Beritahu pelapor dan simpan riwayat kasus</b><small>Jejak keputusan tidak hilang saat status berubah</small></div>
+</div></section>
+<section><div class="section-head"><h2>Bahasa status yang harus konsisten</h2><p>Status verifikasi, publikasi, dan hak penggunaan menjawab pertanyaan yang berbeda. Jangan digabung menjadi satu lencana.</p></div>
+<div class="statuses">
+<div class="card"><span class="status-chip amber">needs_review</span><h3>Perlu ditinjau</h3><p>Bukti belum cukup atau masih menunggu pemeriksaan.</p></div>
+<div class="card"><span class="status-chip">unverified</span><h3>Belum diverifikasi</h3><p>Belum ada keputusan verifikasi yang sah.</p></div>
+<div class="card"><span class="status-chip green">verified</span><h3>Terverifikasi</h3><p>Fakta/identitas tertentu telah diperiksa. Bukan berarti semua hak penggunaan otomatis diberikan.</p></div>
+<div class="card"><span class="status-chip red">rejected</span><h3>Ditolak</h3><p>Pengajuan atau klaim tidak diterima; alasan dan jejak keputusan harus disimpan.</p></div>
+</div>
+<div class="note" style="margin-top:14px"><b>Aturan penting:</b> karya hanya layak tampil di katalog publik jika status publikasinya <code>published</code>, verifikasinya <code>verified</code>, dan tidak diarsipkan. Persetujuan poster, video, dan dokumentasi diperiksa secara terpisah berdasarkan hak penggunaan masing-masing media.</div>
+</section>
+<section><div class="section-head"><h2>Prioritas pengembangan fitur</h2><p>Fitur yang sudah memiliki fondasi di proyek perlu diselesaikan end-to-end sebelum menambah banyak modul baru.</p></div>
+<ul class="checklist">
+<li><b>Jejak sumber per rekaman:</b> tampilkan sumber, tanggal pemeriksaan, dan catatan provenance pada halaman detail.</li>
+<li><b>Riwayat perubahan:</b> log nilai lama/baru, pelaku, waktu, dan alasan koreksi.</li>
+<li><b>Klaim profil dan hak kredit:</b> hubungkan akun ke profil arsip setelah review, bukan berdasarkan kecocokan nama otomatis.</li>
+<li><b>Permintaan koreksi dan pembatasan:</b> satu jalur yang dapat dilacak untuk kreator, studio, pemegang hak, dan peneliti.</li>
+<li><b>Pusat review Admin:</b> satu antrean dengan filter jenis kasus, usia antrean, bukti, keputusan, dan reviewer.</li>
+<li><b>Transparansi media:</b> kredit, sumber, hak penggunaan, lisensi, dan status persetujuan ditampilkan terpisah.</li>
+<li><b>Rekonsiliasi workbook ke D1:</b> cocokkan seluruh 587 catatan sumber tanpa impor massal atau penghapusan otomatis.</li>
+</ul>
+<p class="note">Halaman ini menjelaskan standar dan rancangan alur. Ketersediaan setiap tindakan di produksi tetap mengikuti status implementasi, izin akun, dan pengujian API. Diagram bukan bukti bahwa seluruh alur sudah aktif.</p>
+</section>
+</main>
+<footer>© AnimaSipar · Prinsip Arsip dan alur tata kelola · <a href="/">Kembali ke katalog</a></footer>
+</body></html>
