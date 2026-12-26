@@ -1,6 +1,6 @@
 # AnimaSipar Implementation Status
 
-**Baseline:** 20 December 2026. This status combines source-package review, GitHub repository inspection, and live API observations. It is not an end-to-end production certification.
+**Baseline:** 26 December 2026. This status combines repository source review, implementation logs, the production migration runbook, and dated live API observations. It is not an end-to-end production certification.
 
 ## Repository and deployment
 
@@ -12,13 +12,13 @@
 | API Worker | `animasipar-api`, renamed in place; https://animasipar-api.augies270.workers.dev/ verified healthy |
 | Worker GitHub Builds | Both integrations remain connected to the production branch; site root `/`, API root `api` |
 | API deploy command | `npx wrangler deploy` |
-| Latest source validation | Repository source/integrity checks passed on the identity-cleanup branch |
-| Post-cleanup production build | Pending PR merge and Cloudflare build verification |
+| Latest source validation | PR #89 validation workflows passed on commit `146b444`; these are source checks, not production certification |
+| PR #89 Cloudflare preview | Website and API preview deployments reported successful for commit `146b444`; production branch has not been changed by this PR |
 | API D1 binding | `DB` still points to the same existing production database ID; D1 data has not been copied or altered |
 | D1 resource name | Still requires a separate data-preserving export/import; no in-place rename is available |
 | R2 media binding | Not present at last inspection; Worker upload endpoint returns 501 when unavailable |
-| Cron trigger | Not configured at last inspection |
-| Production schema migration | Not completed; do not apply v6 blindly |
+| Cron trigger | `api/wrangler.jsonc` declares `0 3 * * *`; attachment to the production Worker still needs direct Cloudflare verification |
+| Production schema migration | Runbook records production preflight and migrations `0006`–`0010` completed on 21 Dec 2026; do not rerun them. Full live DDL/index/FK/ledger audit remains pending |
 
 ## Source structure
 
@@ -58,9 +58,9 @@ The live API status endpoint reports the six v7 runtime tables separately from t
 
 A fresh read of the live `/api/v1/system/status` endpoint on 21 December 2026 reports D1 **connected**, v6 **ready: 23 of 23** with no validator-reported missing columns, v7 **ready: 6 of 6**, v8 **ready: 19 of 19**, and v10 documentation metadata **ready: 16 of 16**. This is the Worker readiness validator result, not a complete table-by-table DDL, index, foreign-key, or migration-history audit.
 
-The production database also exposed candidate table names that may overlap semantically with the newer v6 schema. They have not been proven equivalent. **Do not run the complete v6 migration against production until their definitions, constraints, and row counts have been compared.**
+The production database also exposed candidate table names that may overlap semantically with the newer v6 schema. They have not been proven equivalent. The [Production Migration Runbook](PRODUCTION_MIGRATION_RUNBOOK.md) records that production preflight and migrations `0006`–`0010` were already applied on 21 December 2026. **Do not rerun the preflight or migrations `0006`–`0010`.** Compare definitions, constraints, indexes, and row counts for audit and future compatibility work only.
 
-Use [Production Schema Audit](PRODUCTION_SCHEMA_AUDIT.md) and [01_LIVE_SCHEMA_COMPATIBILITY.sql](../database/checks/01_LIVE_SCHEMA_COMPATIBILITY.sql) as the next inspection step. That SQL reads table definitions only and makes no changes.
+Use [Production Schema Audit](PRODUCTION_SCHEMA_AUDIT.md) and [01_LIVE_SCHEMA_COMPATIBILITY.sql](../database/checks/01_LIVE_SCHEMA_COMPATIBILITY.sql) as the next inspection step. That SQL reads table definitions only and makes no changes. Its purpose is to inventory the resulting live schema and legacy overlaps, not to decide whether to reapply migrations.
 
 ## Supplied capabilities that still require verification
 
@@ -100,7 +100,7 @@ The repository includes:
 2. `website/index.html` embeds 548 films while the source workbook has 587. See [Archive Reconciliation](ARCHIVE_RECONCILIATION.md).
 3. `source/App.tsx` is a reference source, not the published static page.
 4. The v6 migration assumes exact base-schema column and foreign-key definitions. Presence of a table name alone does not prove compatibility.
-5. The Worker includes a scheduled() handler, but a Cron trigger was not configured at the last Cloudflare settings inspection.
+5. `api/wrangler.jsonc` declares a daily Cron expression (`0 3 * * *`). Verify in Cloudflare that the production Worker has this trigger attached before relying on scheduled work; source configuration alone is not proof of activation.
 
 ## Tests and checks
 
@@ -109,6 +109,6 @@ The repository includes:
 - Worker JavaScript syntax check passed on the imported source snapshot.
 - v6 table declarations and v7 Worker table references enumerated.
 - Local SQLite migration test passed.
-- Live API status checked; v6 remains partial and v7 runtime is ready.
+- Live API status checked on 21 December 2026; v6 reported ready 23/23, v7 runtime 6/6, v8 19/19, and v10 documentation metadata 16/16. These readiness checks are not a full schema audit.
 
-Not yet performed: production D1 schema compatibility query, production backup/restore test, database migration on a copy, browser rendering regression tests, authentication/security tests, Cron verification, and complete end-to-end workflow testing.
+Not yet performed: fresh production D1 schema compatibility query, independent migration-ledger verification, production backup/restore test, migration test on a disposable copy, browser rendering regression tests, full authentication/security tests, direct Cloudflare Cron-trigger verification, and complete end-to-end workflow testing.
