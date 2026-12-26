@@ -3,7 +3,7 @@ from pathlib import Path
 api = Path("api/animasipar-api-worker-system-v1.js").read_text(encoding="utf-8")
 admin = Path("website/admin.html").read_text(encoding="utf-8")
 
-public_start = api.indexOf if False else api.find('if (url.pathname === "/api/v1/system/status"')
+public_start = api.find('if (url.pathname === "/api/v1/system/status"')
 assert public_start >= 0, "Public system status route is missing"
 public_end = api.find('if (url.pathname === "/api/v1/db-check"', public_start)
 assert public_end > public_start, "Public status route boundary is missing"
