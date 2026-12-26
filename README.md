@@ -36,6 +36,10 @@ Bagi pengembang atau kontributor data, repositori ini menyimpan kode sumber penu
 * `data/` — Dataset induk (*master archive workbook*) dan audit sinkronisasi 587+ catatan sumber.
 * `docs/` — Dokumentasi teknis, model data, kebijakan lisensi, dan catatan pengembangan.
 
+## Tata Kelola dan Arah Pengembangan
+
+Gunakan [AnimaSipar Master Improvement Plan](docs/ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md) sebagai acuan prioritas, kriteria penerimaan, keamanan, provenance, hak cipta, dan status implementasi. Dokumen ini membedakan rencana dari fitur yang sudah terbukti berjalan.
+
 ## Panduan Teknis (Developer)
 
 ### Kebutuhan Sistem
