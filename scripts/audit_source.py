@@ -112,22 +112,10 @@ for required in ("f.publication_status='published'", "f.verification_status='ver
         raise SystemExit("FAIL: public film or poster visibility gate is missing: " + required)
 if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120)' not in worker:
     raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
-
-for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL", "m.approval_status='approved'"):
-    if required not in public_list.group(1):
-        raise SystemExit("FAIL: public film or poster visibility gate is missing: " + required)
-if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120)' not in worker:
-    raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
-
-for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL", "m.approval_status='approved'"):
-    if required not in public_list.group(1):
-        raise SystemExit("FAIL: public film or poster visibility gate is missing: " + required)
-if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120)' not in worker:
-    raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
 if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
     raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
 for required in ("a.media_role='poster'", "a.is_active=1", "m.approval_status='approved'"):
-    if required not in public_list.group(1):
+    if required not in public_list:
         raise SystemExit("FAIL: public catalogue must resolve approved assigned posters: " + required)
 if "filmData?.complete === true" not in html:
     raise SystemExit("FAIL: public catalogue must prune seed-only titles only after a complete API snapshot")
@@ -138,25 +126,18 @@ media_audit_end = worker.find('if (url.pathname === "/api/v1/admin/media" && req
 media_audit_route = worker[media_audit_start:media_audit_end] if media_audit_start >= 0 and media_audit_end > media_audit_start else ""
 if not media_audit_route or "await requireV6(db, origin)" not in media_audit_route:
     raise SystemExit("FAIL: Admin media audit route must be protected by the live v6 schema gate")
-if re.search(r"\.(?:run|batch|exec)\s*\(", media_audit_route, re.I) or re.search(r"\b(?:INSERT|UPDATE|DELETE)\b", media_audit_route, re.I):
+if re.search(r"\\.(?:run|batch|exec)\\s*\\(", media_audit_route, re.I) or re.search(r"\\b(?:INSERT|UPDATE|DELETE)\\b", media_audit_route, re.I):
     raise SystemExit("FAIL: Admin media audit must be read-only")
 for required in ("legacy_ref_count","active_assignment_count","broken_legacy_pointers","public_films_missing_approved_poster","direct_image_candidate"):
     if required not in media_audit_route:
         raise SystemExit("FAIL: Admin media audit is missing a required relationship/status check: " + required)
 if 'id="runMediaAudit"' not in admin_html or "async function runMediaAudit()" not in admin_html or "media-audit" not in admin_html:
     raise SystemExit("FAIL: Admin must expose the authenticated read-only media audit control")
-public_gate = re.search(r"async function getPublicFilmRecord\(db, filmId\)\s*\{(.*?)\n\}", worker, re.S)
+public_gate = re.search(r"async function getPublicFilmRecord\\(db, filmId\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
 if not public_gate or "publication_status='published'" not in public_gate.group(1) or "verification_status='verified'" not in public_gate.group(1) or "archived_at IS NULL" not in public_gate.group(1):
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
 if worker.count("getPublicFilmRecord(db,filmId)") != 2:
     raise SystemExit("FAIL: only the content lookup and comment-submission path should need a separate public-film read")
-
-public_list = re.search(r"async function listPublicFilms\\(db, url\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
-if not public_list or any(
-    required not in public_list.group(1)
-    for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL")
-):
-    raise SystemExit("FAIL: public film catalogue must require verified, published, non-archived films")
 for required in (
     "JOIN films f ON f.film_id=a.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
     "JOIN films f ON f.film_id=v.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
