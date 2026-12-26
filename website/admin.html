@@ -1460,7 +1460,8 @@ async function loadReview(quiet=false){
   const approve=reviewButton(claim?'Setujui klaim':'Verifikasi akun','data-review-account="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"');
   const reject=reviewButton('Tolak','data-review-account-reject="'+escapeHtml(x.account_id)+'" data-claim="'+escapeHtml(claim?x.claim_id:'')+'"',true);
   const reset=reviewButton('Reset password','data-review-account-reset="'+escapeHtml(x.account_id)+'" data-account-label="'+escapeHtml(label)+'"',true);
-  return reviewCard(label,'Permintaan identitas / akun.',meta,approve+reject+reset);
+  const claimDetail=claim?['Identitas arsip: '+(x.claim_requested_name||x.full_name),'Jenis entitas: '+(x.entity_type||'—'),'ID arsip: '+(x.entity_id||'—'),x.claim_requester_note?'Catatan pengaju: '+x.claim_requester_note:'Belum ada catatan atau bukti tambahan.'].join('\\n'):'Permintaan verifikasi akun.';
+  return reviewCard(label,claimDetail,meta,approve+reject+reset);
  }).join(''):(failure(0)||failure(1)?'<div class="review-empty">'+escapeHtml(failure(0)||failure(1))+'</div>':'<div class="review-empty">Tidak ada akun yang menunggu review.</div>');
  $('reviewContributions').innerHTML=val(2).length?val(2).map(x=>{
   let detail=[x.section_key?'Bagian: '+x.section_key:'',x.body,x.source_url?'Sumber: '+x.source_url:''].filter(Boolean).join('\n');
