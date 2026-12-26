@@ -1794,7 +1794,7 @@ async function handleAdmin(request, env, db, url, origin) {
       const status = String(url.searchParams.get("status") || "");
       const where = status ? "WHERE a.verification_status=?" : "";
       const binds = status ? [status] : [];
-      const rows = await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,a.created_at,c.claim_id,c.entity_type,c.entity_id,c.request_status AS claim_status FROM v8_accounts a LEFT JOIN v8_identity_claim_requests c ON c.account_id=a.account_id " + where + " ORDER BY a.created_at DESC LIMIT 250").bind(...binds).all();
+      const rows = await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,a.created_at,c.claim_id,c.entity_type,c.entity_id,c.requested_name AS claim_requested_name,c.requester_note AS claim_requester_note,c.request_status AS claim_status FROM v8_accounts a LEFT JOIN v8_identity_claim_requests c ON c.account_id=a.account_id " + where + " ORDER BY a.created_at DESC LIMIT 250").bind(...binds).all();
       return json({ok:true,results:rows.results||[],credentials_exposed:false},200,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/accounts/") && request.method === "PATCH") {
@@ -1847,6 +1847,7 @@ async function handleAdmin(request, env, db, url, origin) {
           db.prepare("UPDATE v8_contributions SET review_status='approved',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
             .bind(String(body.reviewer_note||"Diterima sebagai draft. Verifikasi hak penggunaan sebelum menerbitkan.").slice(0,1000),id)
         ]);
+        await v8RecordProvenanceIfAvailable(db,{entityType:"documentation",entityId:documentationId,sourceUrl:source,sourceTitle:contribution.title,evidenceSummary:contribution.body,actorAccountId:contribution.account_id});
         return json({ok:true,contribution_id:id,review_status:"approved",documentation_id:documentationId,publication_status:"draft",message:"Usulan dokumentasi dipindahkan ke tab Dokumentasi sebagai draft. Verifikasi hak penggunaan sebelum menerbitkan."},200,origin);
       }
       if(status==="approved"&&contribution.contribution_type==="organization_application"){
@@ -1869,9 +1870,16 @@ async function handleAdmin(request, env, db, url, origin) {
           db.prepare("UPDATE v8_contributions SET review_status='approved',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?").bind(String(body.reviewer_note||"").slice(0,1000),id)
         ];
         await db.batch(batch);
+        const organizationSource=details.official_website&&validHttps(details.official_website)?details.official_website:contribution.source_url;
+        await v8RecordProvenanceIfAvailable(db,{entityType:"organization",entityId:createdOrganizationId,sourceUrl:organizationSource,sourceTitle:contribution.title,evidenceSummary:details.notes||contribution.body,actorAccountId:contribution.account_id});
       }else{
         await db.prepare("UPDATE v8_contributions SET review_status=?,reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE contribution_id=?")
           .bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
+        if(status==="approved"){
+          const entityMap={film:"film",person:"person",organization:"organization",festival:"festival"};
+          const mapped=entityMap[String(contribution.entity_type||"")];
+          if(mapped) await v8RecordProvenanceIfAvailable(db,{entityType:mapped,entityId:contribution.entity_id,sourceUrl:contribution.source_url,sourceTitle:contribution.title,evidenceSummary:contribution.body,actorAccountId:contribution.account_id});
+        }
       }
       return json({ok:true,contribution_id:id,review_status:status,organization_id:createdOrganizationId},200,origin);
     }
@@ -2519,6 +2527,16 @@ function v8Slug(value) {
   const base=String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,30);
   return base.length>=3?base:"user-"+(base||"baru");
 }
+async function v8RecordProvenanceIfAvailable(db,{entityType,entityId,eventType="source_added",sourceUrl=null,sourceTitle="",evidenceSummary="",actorAccountId=null}) {
+  const allowedEntities=new Set(["film","person","organization","festival","documentation"]);
+  if(!allowedEntities.has(entityType)||!entityId||!sourceUrl||!validHttps(sourceUrl)) return false;
+  const table=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='archive_provenance_events'").first();
+  if(!table) return false;
+  await db.prepare("INSERT INTO archive_provenance_events(provenance_event_id,entity_type,entity_id,event_type,source_type,source_url,source_title,evidence_summary,actor_account_id,verification_status,visibility) VALUES(?,?,?,?,?,?,?,?,?,'unreviewed','internal')")
+    .bind("prov_"+crypto.randomUUID().replace(/-/g,""),entityType,String(entityId),eventType,"community_submission",sourceUrl,String(sourceTitle||"").slice(0,300),String(evidenceSummary||"").slice(0,4000),actorAccountId||null).run();
+  return true;
+}
+
 function v8CleanText(value,max=1000) {
   return String(value??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g," ").trim().slice(0,max);
 }
