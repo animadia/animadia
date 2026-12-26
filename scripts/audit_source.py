@@ -103,7 +103,7 @@ html = (ROOT / "website/index.html").read_text(encoding="utf-8")
 worker = (ROOT / "api/animasipar-api-worker-system-v1.js").read_text(encoding="utf-8")
 admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
 public_list_start = worker.find("async function listPublicFilms(db, url) {")
-public_list_end = worker.find("\\n\\n// ===== v1:", public_list_start)
+public_list_end = worker.find("\n\n// ===== v1:", public_list_start)
 public_list = worker[public_list_start:public_list_end] if public_list_start >= 0 and public_list_end > public_list_start else ""
 if not public_list:
     raise SystemExit("FAIL: public film listing query not found")
