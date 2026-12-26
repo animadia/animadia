@@ -12,7 +12,7 @@
 | API Worker | `animasipar-api`, renamed in place; https://animasipar-api.augies270.workers.dev/ verified healthy |
 | Worker GitHub Builds | Both integrations remain connected to the production branch; site root `/`, API root `api` |
 | API deploy command | `npx wrangler deploy` |
-| Latest source validation | PR #89 validation workflows passed on commit `146b444`; these are source checks, not production certification |
+| Latest source validation | PR #89 validation workflows passed on commit `52646c8`; these are source checks, not production certification |
 | PR #89 Cloudflare preview | Website and API preview deployments reported successful for commit `146b444`; production branch has not been changed by this PR |
 | API D1 binding | `DB` still points to the same existing production database ID; D1 data has not been copied or altered |
 | D1 resource name | Still requires a separate data-preserving export/import; no in-place rename is available |
@@ -25,6 +25,7 @@
 - Public website: `website/index.html`
 - Admin: `website/admin.html`
 - Visual Editor: `website/editor.html`
+- Product specification: `docs/PRODUCT_SPEC.md` (updated 26 December 2026 to distinguish source-observed account features from pending end-to-end verification)
 - React reference: `source/App.tsx` (reference source; not the published static page input)
 - API Worker source/configuration: `api/`
 - D1 migrations: `database/migrations/`
