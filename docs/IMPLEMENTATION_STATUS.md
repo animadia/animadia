@@ -70,11 +70,11 @@ The source package describes catalogue/detail/directory/events/search/navigation
 
 | Feature | State |
 |---|---|
-| Full server authentication with Argon2id and secure sessions | Not implemented |
-| Trusted-device five-account switching | Schema/design only |
-| Creator claims and review workflow | Schema/design only |
-| Studio/community verification and memberships | Schema/design only |
-| Film edit permission/ACL workflow | Schema/design only |
+| Full server authentication with Argon2id and secure sessions | Partial; first account creation/login confirmed by user, full security and account-type matrix still requires end-to-end verification |
+| Trusted-device five-account switching | Implemented in source and deployed per feature log; end-to-end verification across devices/accounts remains pending |
+| Creator claims and review workflow | Implemented in source and deployed per feature log; Admin approval and real-account authorization tests remain pending |
+| Studio/community verification and memberships | Partial; organization profiles, membership and permission-request paths exist; complete verification/publication workflow remains to be tested |
+| Film edit permission/ACL workflow | Partial; permission request and Admin review paths are deployed per feature log; authorization tests with real roles remain pending |
 | Complete multi-media write/upload workflow | Partial; R2 binding not present at last inspection |
 | Popularity/search ingestion | Source implementation exists; runtime and scheduled behavior need verification |
 | Comment reactions | Not implemented in supplied notes |
