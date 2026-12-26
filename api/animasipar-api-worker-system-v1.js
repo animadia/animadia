@@ -1256,6 +1256,9 @@ async function handleAdmin(request, env, db, url, origin) {
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
   }
+  if (url.pathname === "/api/v1/admin/system-status" && request.method === "GET") {
+    return json({ok:true,...(await getSystemStatus(db))},200,origin);
+  }
   if (url.pathname === "/api/v1/admin/review-summary" && request.method === "GET") {
     try { await ensureV8(db); await ensureFilmCreditSchema(db); }
     catch(error) { return json({error:"Antrean review belum siap.",detail:String(error?.message||error).slice(0,300)},503,origin); }
@@ -3480,9 +3483,12 @@ export default {
         return new Response(object.body,{status:200,headers});
       }
       if (url.pathname === "/api/v1/system/status" && request.method === "GET") {
-        return json({ ok: true, ...(await getSystemStatus(db)), media_archive:{enabled:!!env.MEDIA,scheduled:"0 3 * * * UTC",profile_age_days:30,film_age_months:5,organization_logo_age_months:3,requires_admin_approval:true} }, 200, origin);
+        // Public status is intentionally coarse. Schema names and missing-column
+        // diagnostics are available only through the authenticated Admin API.
+        return json({ok:true,system:"AnimaSipar - Sistem v1",api_version:"system-v1.0.0",database:"connected",status:"available"},200,origin);
       }
       if (url.pathname === "/api/v1/db-check" && request.method === "GET") {
+        if (!authorized(request,env)) return json({error:"Unauthorized."},401,origin);
         const r=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
         return json({ok:true,database:"connected",table_count:r.results.length,tables:r.results.map(x=>x.name)},200,origin);
       }
