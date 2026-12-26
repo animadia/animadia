@@ -47,7 +47,7 @@
 - The Admin film list now displays per-record publication and verification status, plus a whole-dataset count of public-eligible, draft, archived/inactive, and verification states. This is read-only UI guidance; it does not change publication status or D1 records.
 
 - Admin film management lists D1 film rows regardless of publication status (up to 3,000 rows).
-- The public film API `/api/v1/films` returns only rows with `publication_status='published'` and `archived_at IS NULL`. Draft and archived rows are deliberately excluded.
+- The public film API `/api/v1/films` returns only rows with `publication_status='published'`, `verification_status='verified'`, and `archived_at IS NULL`. Draft, unverified, and archived rows are deliberately excluded.
 - A live read-only check on 21 December 2026 reported **200** public-eligible D1 film records. This count is not expected to equal the Admin total.
 - The public page starts with its 548-title embedded legacy catalogue and merges eligible D1 films at runtime. Do not publish all Admin rows or overwrite the legacy catalogue merely to make the counts match.
 - Runtime sync must complete its API requests and trigger a React refresh after merging; otherwise D1 rows can exist in the in-memory data array without appearing in the rendered catalogue.
