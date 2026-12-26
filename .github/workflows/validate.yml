@@ -45,3 +45,6 @@ jobs:
 
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
+
+      - name: Test append-only provenance migration
+        run: python scripts/check_archive_provenance.py
