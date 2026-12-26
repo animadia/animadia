@@ -6,9 +6,9 @@
 
 ---
 
-## Mengapa Animadia Dibuat?
+## Mengapa AnimaSipar Dibuat?
 
-Banyak karya animasi lokal berkualitas—mulai dari proyek tugas akhir kampus hingga pemenang festival—yang sulit ditemukan karena tersebar di berbagai platform. **Animadia** hadir sebagai satu pintu pencarian untuk:
+Banyak karya animasi lokal berkualitas—mulai dari proyek tugas akhir kampus hingga pemenang festival—yang sulit ditemukan karena tersebar di berbagai platform. **AnimaSipar** hadir sebagai satu pintu pencarian untuk:
 
 * **Pencarian Film Animasi Lokal:** Menemukan daftar judul film animasi buatan anak bangsa lengkap dengan tahun rilis, sinopsis, dan kredit pembuatnya.
 * **Referensi Tugas Akhir (TA) & Skripsi Animasi:** Kumpulan arsip karya pelajar SMK dan mahasiswa jurusan animasi/DKV dari berbagai universitas di Indonesia.
