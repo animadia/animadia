@@ -55,6 +55,7 @@ Baca [AGENTS.md](AGENTS.md) dan [CONTRIBUTING.md](CONTRIBUTING.md) untuk standar
 Kode perangkat lunak dan dokumentasi teknis dalam repositori ini dirilis di bawah **Lisensi MIT** (lihat file [LICENSE](LICENSE)).
 
 *Catatan Hak Cipta:* Lisensi MIT hanya berlaku untuk kode aplikasi. Seluruh judul film, poster, trailer, logo studio, dan materi audio-visual yang tercatat di dalam database tetap menjadi hak cipta penuh milik masing-masing kreator, mahasiswa, institusi, atau studio pembuatnya.
+- [AnimaSipar Master Improvement Plan](docs/ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md)
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
