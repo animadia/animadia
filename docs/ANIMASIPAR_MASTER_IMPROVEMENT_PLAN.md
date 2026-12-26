@@ -3,7 +3,7 @@
 **Versi:** 1.0  
 **Tanggal:** 26 Desember 2026  
 **Status:** Dokumen induk kerja dan acceptance baseline  
-**Repositori:** `animadia/animadia`  
+**Repositori:** repositori GitHub proyek ini  
 **Infrastruktur sasaran:** GitHub + Cloudflare, dengan prioritas paket gratis
 
 Dokumen ini mengubah prinsip AnimaSipar menjadi rencana implementasi yang dapat diuji. Dokumen ini tidak menyatakan seluruh pekerjaan sudah selesai. Status fitur harus dibuktikan melalui kode, pengujian, konfigurasi, dan pemeriksaan produksi yang relevan.
