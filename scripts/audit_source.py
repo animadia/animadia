@@ -641,6 +641,25 @@ if public_html.count('React.createElement("span", null, "Sia")') != 0:
 if public_html.count('React.createElement("span", null, "Sipar")') < 2:
     raise SystemExit("FAIL: public website header and footer must both display AnimaSipar")
 
+# Keep the product specification aligned with the current account implementation.
+product_spec = (ROOT / "docs/PRODUCT_SPEC.md").read_text(encoding="utf-8")
+for required in (
+    "server-backed signup, login challenge/password verification",
+    "browser-side Argon2id proof derivation",
+    "Secure/HttpOnly cookie",
+    "CSRF validation",
+    "session lifetime is 30 days",
+    "trusted-device slots expire after 90 days",
+    "The first account creation and login were confirmed",
+    "not a certification of the complete account matrix",
+):
+    if required not in product_spec:
+        raise SystemExit("FAIL: Product Specification is missing current account implementation evidence: " + required)
+if "The local profile selector is prototype behavior, not server authentication." in product_spec:
+    raise SystemExit("FAIL: Product Specification still describes the deployed account system as a local prototype")
+if "Animator is not a fifth account type." not in product_spec or "consumer" not in product_spec or "creator" not in product_spec or "studio" not in product_spec or "community" not in product_spec:
+    raise SystemExit("FAIL: Product Specification must preserve the four canonical account types")
+
 # Verify the public-facing document titles use the current product name.
 title_expectations = {
     "website/index.html": "<title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>",
