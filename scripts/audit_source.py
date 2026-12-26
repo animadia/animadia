@@ -55,12 +55,11 @@ def check_inline_scripts(path: Path):
     return checked
 
 
-# Public repository identity audit: block obsolete brand strings in paths and text files.
-# The blocked markers are assembled from character codes so they are not repeated in this file.
+# Public product identity audit: block the former product name in paths and text files.
+# Animadia is the developer/maintainer identity and is allowed in attribution and repository metadata.
+# The former product marker is assembled from character codes to avoid matching this audit itself.
 blocked_markers = [
-    # Former public identities are obsolete; the current name is permitted.
     "".join(chr(n) for n in [65, 110, 105, 109, 97, 83, 105, 97]),
-    "".join(chr(n) for n in [65, 110, 105, 109, 97, 100, 105, 97]),
 ]
 text_suffixes = {
     ".md", ".txt", ".js", ".jsx", ".ts", ".tsx", ".html", ".json", ".jsonc",
@@ -103,18 +102,20 @@ print("PASS: repository paths and text files use only the AnimaSipar identity")
 html = (ROOT / "website/index.html").read_text(encoding="utf-8")
 worker = (ROOT / "api/animasipar-api-worker-system-v1.js").read_text(encoding="utf-8")
 admin_html = (ROOT / "website/admin.html").read_text(encoding="utf-8")
-public_list = re.search(r"async function listPublicFilms\(db, url\)\s*\{(.*?)\n\}", worker, re.S)
+public_list_start = worker.find("async function listPublicFilms(db, url) {")
+public_list_end = worker.find("\n\n// ===== v1:", public_list_start)
+public_list = worker[public_list_start:public_list_end] if public_list_start >= 0 and public_list_end > public_list_start else ""
 if not public_list:
     raise SystemExit("FAIL: public film listing query not found")
 for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL", "m.approval_status='approved'"):
-    if required not in public_list.group(1):
+    if required not in public_list:
         raise SystemExit("FAIL: public film or poster visibility gate is missing: " + required)
 if 'cachePublicResponse(json(await listPublicFilms(db,url),200,origin),origin,120)' not in worker:
     raise SystemExit("FAIL: public film edge cache must use the 120-second refresh window")
 if "poster_approval_status" not in worker or "Layak tampil publik (Verified + Published)" not in admin_html:
     raise SystemExit("FAIL: Admin must disclose poster approval and the exact public-ready film count")
 for required in ("a.media_role='poster'", "a.is_active=1", "m.approval_status='approved'"):
-    if required not in public_list.group(1):
+    if required not in public_list:
         raise SystemExit("FAIL: public catalogue must resolve approved assigned posters: " + required)
 if "filmData?.complete === true" not in html:
     raise SystemExit("FAIL: public catalogue must prune seed-only titles only after a complete API snapshot")
@@ -639,6 +640,25 @@ if public_html.count('React.createElement("span", null, "Sia")') != 0:
     raise SystemExit("FAIL: public website still contains an obsolete split brand fragment")
 if public_html.count('React.createElement("span", null, "Sipar")') < 2:
     raise SystemExit("FAIL: public website header and footer must both display AnimaSipar")
+
+# Keep the product specification aligned with the current account implementation.
+product_spec = (ROOT / "docs/PRODUCT_SPEC.md").read_text(encoding="utf-8")
+for required in (
+    "server-backed signup, login challenge/password verification",
+    "browser-side Argon2id proof derivation",
+    "Secure/HttpOnly cookie",
+    "CSRF validation",
+    "session lifetime is 30 days",
+    "trusted-device slots expire after 90 days",
+    "The first account creation and login were confirmed",
+    "not a certification of the complete account matrix",
+):
+    if required not in product_spec:
+        raise SystemExit("FAIL: Product Specification is missing current account implementation evidence: " + required)
+if "The local profile selector is prototype behavior, not server authentication." in product_spec:
+    raise SystemExit("FAIL: Product Specification still describes the deployed account system as a local prototype")
+if "Animator is not a fifth account type." not in product_spec or "consumer" not in product_spec or "creator" not in product_spec or "studio" not in product_spec or "community" not in product_spec:
+    raise SystemExit("FAIL: Product Specification must preserve the four canonical account types")
 
 # Verify the public-facing document titles use the current product name.
 title_expectations = {
