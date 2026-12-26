@@ -45,7 +45,7 @@ The account system is implemented in source and recorded as deployed in the feat
 
 - `people` stores canonical person profiles; `people_name_aliases` stores known name variants.
 - `film_credits` stores canonical person-to-film credit relationships only after evidence-based mapping.
-- Creator claims and film-credit requests require review. A public profile or claimed credit must not be treated as proof until its verification state is approved.
+- Creator claims and film-credit requests require review. A public profile or claimed credit must not be treated as proof until its verification state is approved. The 26 December 2026 source audit identified that exact-name archive resolution can return an arbitrary first match when multiple people or organizations share a name; see [Account Authorization and Identity Claim Audit](ACCOUNT_AUTHORIZATION_AUDIT.md). Do not treat automatic name matching as a verified identity.
 - `organizations` stores studios, production houses, schools/campuses, communities, and associations with an explicit organization taxonomy.
 - `film_organizations` stores explicit relationship roles such as production, co-production, school project, commissioner, distributor, funding, or support.
 - Organization membership and film-edit permissions must be checked against the authenticated account and the relevant organization/film on every write.
