@@ -136,6 +136,13 @@ if not public_gate or "publication_status='published'" not in public_gate.group(
     raise SystemExit("FAIL: shared public-film lookup must require verified, published, non-archived films")
 if worker.count("getPublicFilmRecord(db,filmId)") != 2:
     raise SystemExit("FAIL: only the content lookup and comment-submission path should need a separate public-film read")
+
+public_list = re.search(r"async function listPublicFilms\\(db, url\\)\\s*\\{(.*?)\\n\\}", worker, re.S)
+if not public_list or any(
+    required not in public_list.group(1)
+    for required in ("f.publication_status='published'", "f.verification_status='verified'", "f.archived_at IS NULL")
+):
+    raise SystemExit("FAIL: public film catalogue must require verified, published, non-archived films")
 for required in (
     "JOIN films f ON f.film_id=a.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
     "JOIN films f ON f.film_id=v.film_id AND f.archived_at IS NULL AND f.publication_status='published' AND f.verification_status='verified'",
