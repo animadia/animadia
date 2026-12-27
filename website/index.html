@@ -1387,6 +1387,68 @@ body.asipar-custom-cursor *:after{cursor:none!important}
  #root main.wrap:has(.flashback-head):after{transform:translateX(-50%) scaleY(1)!important}
 }
 </style>
+<style id="animasipar-no-blur-and-scroll-rail">
+/* Keep the year rail in its own reserved gutter, never over archive cards. */
+@media(min-width:761px){
+ #root nav.flashback-years{
+  position:fixed!important;left:12px!important;right:auto!important;
+  top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
+  width:66px!important;max-width:66px!important;max-height:74vh!important;
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  flex-direction:column!important;flex-wrap:nowrap!important;
+  overflow-x:hidden!important;overflow-y:auto!important;
+  background:var(--panel)!important;backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;box-shadow:none!important;
+ }
+ #root main.wrap:has(.flashback-head){
+  width:min(100% - 116px,1480px)!important;max-width:1480px!important;
+  margin-left:104px!important;margin-right:12px!important;
+  padding-left:0!important;padding-right:0!important;
+ }
+}
+#root nav.flashback-years{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#root main.wrap:has(.flashback-head) .flashback-node{
+ filter:none!important;transition:opacity .28s ease,transform .28s ease,border-color .2s ease!important;
+ box-shadow:none!important;will-change:auto!important
+}
+#root main.wrap:has(.flashback-head) .flashback-node.is-visible{filter:none!important}
+#root main.wrap:has(.flashback-head) .flashback-node:after{transition:transform .28s ease!important}
+#root main.wrap:has(.flashback-head) .flashback-node:before{box-shadow:none!important;transition:scale .2s ease!important}
+#root main.wrap.page-transition-enter{animation:animasipar-page-enter-clean 280ms ease-out both!important;filter:none!important;will-change:opacity,transform!important}
+@keyframes animasipar-page-enter-clean{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+#root main.wrap .flow-reveal{
+ filter:none!important;will-change:opacity,transform!important;
+ transition:opacity .3s ease,transform .3s ease!important;
+}
+#root main.wrap .flow-reveal.flow-revealed{filter:none!important}
+#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-12px,7px,0)}
+#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(12px,7px,0)}
+#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,8px,0) scale(.99)}
+#root main.wrap .flow-reveal.flow-revealed{transform:translate3d(0,0,0) scale(1)}
+#animasipar-scroll-rail{
+ position:fixed;z-index:100000;left:50%;bottom:9px;transform:translateX(-50%);
+ width:min(280px,42vw);height:12px;padding:4px 0;cursor:pointer;
+ touch-action:none;opacity:.8;transition:opacity .2s ease
+}
+#animasipar-scroll-rail:hover{opacity:1}
+#animasipar-scroll-rail .scroll-rail-track{
+ position:absolute;left:0;right:0;top:5px;height:3px;border-radius:8px;
+ background:var(--line);overflow:visible
+}
+#animasipar-scroll-rail .scroll-rail-thumb{
+ position:absolute;left:0;top:-2px;height:7px;min-width:24px;border-radius:8px;
+ background:var(--red2);border:1px solid var(--bg);cursor:grab
+}
+#animasipar-scroll-rail .scroll-rail-thumb:active{cursor:grabbing}
+@media(max-width:760px){
+ #root main.wrap:has(.flashback-head){width:auto!important;max-width:none!important;margin:0 auto!important;padding:0 14px 30px!important}
+ #root nav.flashback-years{background:var(--panel)!important;backdrop-filter:none!important}
+ #animasipar-scroll-rail{bottom:64px;width:min(220px,45vw)}
+}
+@media(prefers-reduced-motion:reduce){
+ #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{animation:none!important;transition:none!important;filter:none!important}
+}
+</style>
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2416,9 +2478,50 @@ function App() {
       if(!observer)sections.forEach(section=>{const year=Number(section.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);});
       if(!reveal)nodes.forEach(node=>node.classList.add('is-visible'));
       updateProgress();
-      window.addEventListener('scroll',updateProgress,{passive:true});
+      const rail=document.createElement('div');
+      rail.id='animasipar-scroll-rail';
+      rail.setAttribute('role','slider');
+      rail.setAttribute('aria-label','Posisi gulir halaman');
+      rail.setAttribute('aria-valuemin','0');
+      rail.setAttribute('aria-valuemax','100');
+      rail.tabIndex=0;
+      rail.innerHTML='<div class="scroll-rail-track"><div class="scroll-rail-thumb"></div></div>';
+      document.body.appendChild(rail);
+      const thumb=rail.querySelector('.scroll-rail-thumb');
+      let dragging=false;
+      const updateRail=()=>{
+        const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+        const trackWidth=rail.clientWidth;
+        const visibleRatio=window.innerHeight/Math.max(window.innerHeight,document.documentElement.scrollHeight);
+        const thumbWidth=Math.max(24,trackWidth*visibleRatio);
+        const travel=Math.max(0,trackWidth-thumbWidth);
+        const progress=max?window.scrollY/max:0;
+        thumb.style.width=thumbWidth+'px';
+        thumb.style.transform='translateX('+(travel*progress)+'px)';
+        rail.setAttribute('aria-valuenow',String(Math.round(progress*100)));
+      };
+      const seekRail=clientX=>{
+        const rect=rail.getBoundingClientRect();
+        const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
+        const thumbWidth=thumb.getBoundingClientRect().width;
+        const travel=Math.max(1,rect.width-thumbWidth);
+        const progress=Math.max(0,Math.min(1,(clientX-rect.left-thumbWidth/2)/travel));
+        window.scrollTo({top:progress*max,behavior:'auto'});
+      };
+      rail.addEventListener('pointerdown',event=>{dragging=true;rail.setPointerCapture(event.pointerId);seekRail(event.clientX);});
+      rail.addEventListener('pointermove',event=>{if(dragging)seekRail(event.clientX);});
+      rail.addEventListener('pointerup',()=>{dragging=false;});
+      rail.addEventListener('pointercancel',()=>{dragging=false;});
+      rail.addEventListener('keydown',event=>{
+        if(event.key==='ArrowRight'||event.key==='ArrowUp'){event.preventDefault();window.scrollBy({top:window.innerHeight*.2,behavior:'auto'});}
+        if(event.key==='ArrowLeft'||event.key==='ArrowDown'){event.preventDefault();window.scrollBy({top:-window.innerHeight*.2,behavior:'auto'});}
+      });
+      const onScroll=()=>{updateProgress();updateRail();};
+      window.addEventListener('scroll',onScroll,{passive:true});
+      window.addEventListener('resize',()=>{updateProgress();updateRail();},{passive:true});
+      updateRail();
       window.addEventListener('resize',updateProgress);
-      return ()=>{observer?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',updateProgress);window.removeEventListener('resize',updateProgress);root.style.removeProperty('--flashback-progress');};
+      return ()=>{observer?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',onScroll);rail.remove();root.style.removeProperty('--flashback-progress');};
     },[page]);
     const jumpToFlashbackYear=year=>{
       const target=document.getElementById('kilas-'+year);
