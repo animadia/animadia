@@ -321,3 +321,13 @@ Setiap pekerjaan harus memiliki issue/PR terpisah, acceptance criteria, dan hasi
 ---
 
 **Pernyataan status:** Master Improvement Plan ini adalah kontrak arah dan acceptance criteria. Ia bukan bukti bahwa seluruh fitur telah selesai, bukan persetujuan migrasi produksi, dan bukan jaminan bahwa layanan gratis memiliki kapasitas tanpa batas.
+
+
+## 12. Trusted archive acceptance and recovery
+
+Implementation of the second layer is governed by two operational documents:
+
+- [Layer Two: Trusted Archive Acceptance Register](LAYER_TWO_ACCEPTANCE_REGISTER.md) defines the evidence required before provenance, identity, credits, media rights, editorial history, and preservation can be accepted as complete.
+- [D1 Backup and Restore Runbook](D1_BACKUP_RESTORE_RUNBOOK.md) defines a protected export and staging restore rehearsal. It does not authorize production restore or migration.
+
+These documents refine the plan's release gates. They do not authorize production D1 writes or establish that the workflows have passed.
