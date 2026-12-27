@@ -2579,7 +2579,6 @@ function App() {
       window.addEventListener('scroll',onScroll,{passive:true});
       window.addEventListener('resize',onResize,{passive:true});
       updateRail();
-      window.addEventListener('resize',updateProgress);
       return ()=>{yearObserver?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);rail.remove();root.style.removeProperty('--flashback-progress');};
     },[page]);
     const jumpToFlashbackYear=year=>{
