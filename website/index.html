@@ -1115,32 +1115,49 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 }
 </style>
 <style>
-/* Keep studio marks compact in film cards. Real logo artwork must not look like an avatar badge. */
-.film-org .directory-logo.logo-small{
-  width:27px;
-  height:27px;
-  min-width:27px;
-  min-height:27px;
-  flex:0 0 27px;
-  padding:0;
+/* One shared footprint for verified studio logos and the unverified-data marker on film cards. */
+.film-org .film-mark{
+  width:44px!important;
+  height:44px!important;
+  min-width:44px!important;
+  min-height:44px!important;
+  flex:0 0 44px!important;
+  aspect-ratio:1/1;
+  box-sizing:border-box;
 }
-.film-org .directory-logo.logo-small:has(img){
+.film-org .directory-logo.film-mark{
+  padding:0!important;
+}
+.film-org .directory-logo.film-mark:has(img){
   border:0!important;
   border-radius:0!important;
   background:transparent!important;
   box-shadow:none!important;
 }
-.film-org .directory-logo.logo-small img{
+.film-org .directory-logo.film-mark img{
   display:block;
-  width:27px;
-  height:27px;
-  max-width:27px;
-  max-height:27px;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
   object-fit:contain;
   border:0;
   border-radius:0;
   background:transparent;
   box-shadow:none;
+}
+.film-org .warn-logo.film-mark{
+  display:grid;
+  place-items:center;
+  border:1px solid #fff;
+  border-radius:50%;
+  background:#a52135;
+  color:#fff;
+  font-weight:950;
+  font-size:18px;
+  line-height:1;
+  padding:0;
+  box-shadow:0 3px 10px #1e060b66;
 }
 </style>
 </head><body><div id="root"></div><script>
@@ -2492,14 +2509,14 @@ function App() {
             return null;
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
-            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
+            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small film-mark' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
                 React.createElement(React.Fragment, null, org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.logoAltText || org.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling; if (fallback) fallback.style.display = "grid"; } }) : null, React.createElement("span", { style: org.logoUrl ? { display: "none" } : undefined }, initials(org.name)))));
     };
     const filmLogo = f => {
         const unverified = String(f.category || '').toLowerCase() === 'belum terverifikasi' || !clean(f.studio);
         if (unverified)
             return React.createElement("span", { className: "film-org" },
-                React.createElement("button", { className: "warn-logo", "aria-label": "Data produksi belum terverifikasi", onMouseEnter: e => showHover(e, { title: 'Data produksi belum terverifikasi', kicker: 'Informasi arsip', lines: ['Identitas studio atau instansi belum tercatat.', 'Klik ikon untuk mengirim koreksi data.'] }), onMouseLeave: hideHover, onClick: e => { e.stopPropagation(); setModal('feedback'); } }, "!"));
+                React.createElement("button", { className: "warn-logo film-mark", "aria-label": "Data produksi belum terverifikasi", onMouseEnter: e => showHover(e, { title: 'Data produksi belum terverifikasi', kicker: 'Informasi arsip', lines: ['Identitas studio atau instansi belum tercatat.', 'Klik ikon untuk mengirim koreksi data.'] }), onMouseLeave: hideHover, onClick: e => { e.stopPropagation(); setModal('feedback'); } }, "!"));
         const org = findOrg(f.studio) || { name: f.studio, type: f.category === 'Kampus' ? 'Kampus' : f.category === 'Sekolah' ? 'Sekolah' : 'Studio', city: 'Belum tercatat' };
         return React.createElement("span", { className: "film-org" }, logoButton(org, true));
     };
