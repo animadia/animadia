@@ -1,30 +1,30 @@
 # AnimaSipar Implementation Status
 
-**Last status-document review:** 26 December 2026.  
+**Last status-document review:** 27 December 2026.  
 **Master plan:** [AnimaSipar Master Improvement Plan](ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md).  
-**Important:** This document contains historical production observations from 20–21 December 2026. They are not a live check of current Cloudflare configuration or D1. Re-check the live environment before relying on any deployment, schema, R2, Cron, or quota statement.
+**Trusted archive gates:** [Layer Two Acceptance Register](LAYER_TWO_ACCEPTANCE_REGISTER.md).  
+**D1 recovery procedure:** [Backup and Restore Runbook](D1_BACKUP_RESTORE_RUNBOOK.md).  
+**Important:** Production observations later in this document are historical unless explicitly dated and rechecked. They are not a live check of current Cloudflare configuration or D1.
 
 ## Current work-control baseline
 
-The Master Improvement Plan is now the acceptance reference for new work. Requirements and implementation status must remain separate.
-
-- **Implemented in repository:** the Master Improvement Plan document and its link from README.
-- **Automated validation:** not yet run for this documentation branch at the time of this update.
-- **Merged to main:** no, pending review and PR merge.
-- **Cloudflare deployment:** no deployment is required for this documentation-only change.
-- **Production D1:** unchanged; no migration or production data operation was performed.
+- The repository now has a formal acceptance register for the trusted-archive layer and a guarded D1 backup/restore runbook.
+- The API source contains account sessions, CSRF checks, identity-claim and permission-request routes, film-credit requests, media-rights metadata, and a conditional provenance helper. These are source-level capabilities, not end-to-end certification.
+- Provenance migration 0012 and its isolated SQLite regression test exist. Production application of migration 0012 is **not confirmed**.
+- GitHub Actions validation passed for main commit `68eef82f25e2f69730b63f062a0783792c50e530` on 27 December 2026. This does not prove production D1 state or account workflow correctness.
+- No production D1 migration, bulk import, or data rewrite was performed for this status update.
+- The latest repository inspection found that the 587-record reconciliation baseline and multiple historical production observations still require fresh verification.
 
 ## Immediate next work
 
-1. Read-only inventory of current production D1 schema and migration history.
-2. Backup/export procedure and a tested restore drill.
-3. Authentication, session, Admin authorization, CORS, and rate-limit audit.
-4. Regression tests for all public visibility gates.
-5. Complete creator/studio/community identity claim evidence and decision history.
-6. Provenance API/UI integration, followed by media rights workflow.
-7. Full reconciliation disposition for the 587 source workbook records.
+1. Perform a read-only production D1 schema and migration-history inventory.
+2. Execute a protected backup and restore rehearsal against a separate staging D1 database.
+3. Complete endpoint-by-endpoint authorization and visibility tests for accounts, claims, credits, and media.
+4. Extend provenance from its conditional helper into a reviewed API/Admin workflow.
+5. Complete asset-specific rights, takedown, and decision-history tests.
+6. Reconcile all source workbook rows with explicit dispositions.
 
-Do not mark these items complete until code, tests, and required production evidence exist.
+Do not mark any gate complete until its code, tests, and required operational evidence exist. See the [Layer Two Acceptance Register](LAYER_TWO_ACCEPTANCE_REGISTER.md) for the acceptance criteria.
 
 **Baseline:** 20 December 2026. This status combines source-package review, GitHub repository inspection, and live API observations. It is not an end-to-end production certification.
 
