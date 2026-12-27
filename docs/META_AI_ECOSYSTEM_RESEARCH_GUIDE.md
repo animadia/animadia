@@ -52,3 +52,23 @@ Jika informasi tidak ditemukan, biarkan kosong. Jangan mengisi dengan perkiraan.
 5. Daftar entitas yang memiliki logo beserta sumber URL logo, tanpa menyalin file logo.
 
 Jangan menulis langsung ke database produksi atau mengganti workbook induk. Serahkan hasil sebagai batch kandidat untuk direview dan direkonsiliasi oleh pengelola AnimaSipar.
+
+## Standar pendataan kreator dan kredit karya
+
+- Satu orang harus menjadi satu entitas/person record, bukan satu string gabungan seperti "Nama A, Nama B & Nama C (tim)".
+- Jika satu karya melibatkan 2, 3, atau lebih orang, keluarkan setiap orang sebagai baris/entitas kreator tersendiri dan hubungkan semuanya ke karya yang sama.
+- Catat peran setiap orang secara terpisah dan spesifik hanya jika didukung sumber: sutradara, penulis, animator 2D, animator 3D, storyboard artist, character designer, background artist, compositor, editor, produser, pengisi suara, dan peran lain yang benar-benar tercatat.
+- Jangan otomatis memberi semua orang label "Sutradara / Kreator". Jika peran tidak diketahui, gunakan status "Peran belum tercatat" dan jangan menebak.
+- Jangan menganggap nama kolektif/tim sebagai individu. Jika sumber hanya menyebut tim, catat sebagai entitas kolektif atau kredit tim, lalu hubungkan individu hanya jika ada bukti.
+- Simpan nama asli yang ditemukan, variasi nama/alias, sumber bukti, dan tingkat verifikasi. Jangan menggabungkan dua orang bernama mirip tanpa bukti identitas.
+- Untuk CSV hasil riset, gunakan satu baris per orang-kredit dengan kolom pengenal karya, nama individu, peran, URL bukti, dan status verifikasi. Jangan menggabungkan banyak nama dalam satu sel.
+
+## Standar logo dan foto profil entitas
+
+- Catat URL sumber gambar, pemilik/penerbit sumber, alt text, dan status izin/persetujuan bila diketahui.
+- Prioritaskan aset transparan (SVG/PNG dengan alpha) dari sumber resmi.
+- Jangan menyimpulkan latar gambar dapat dihapus hanya dengan CSS. Jika gambar memiliki latar yang menyatu, tandai sebagai "perlu pemrosesan aset".
+- Pemrosesan latar harus menghasilkan turunan transparan, mempertahankan bentuk, warna, teks, detail kecil, dan ruang negatif logo. Simpan file asli sebagai sumber dan jangan pernah menimpa sumber.
+- Jangan menghapus latar otomatis jika hasilnya berisiko menghilangkan bagian logo. Kirim ke antrean pemeriksaan editor.
+- Jangan membuat logo pengganti, menebak logo, atau mengubah identitas visual.
+- Hak penggunaan gambar harus tetap dicatat terpisah dari status verifikasi identitas entitas.
