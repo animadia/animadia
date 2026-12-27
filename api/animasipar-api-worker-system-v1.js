@@ -1903,8 +1903,9 @@ async function handleAdmin(request, env, db, url, origin) {
 
   if (url.pathname === "/api/v1/admin/home-curation") {
     if (request.method === "GET") {
-      const films=await db.prepare("SELECT film_id,title,release_year,poster_url,banner_url FROM films WHERE archived_at IS NULL AND verification_status='verified' AND publication_status='published' ORDER BY title COLLATE NOCASE LIMIT 500").all();
-      return json({ok:true,...(await readHomeCuration(db)),available_films:films.results||[]},200,origin);
+      const films=await db.prepare("SELECT f.film_id,f.title,f.release_year,(SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url FROM films f WHERE f.archived_at IS NULL AND f.verification_status='verified' AND f.publication_status='published' ORDER BY f.title COLLATE NOCASE LIMIT 500").all();
+      const available=await attachV7FilmBanners(db,films.results||[]);
+      return json({ok:true,...(await readHomeCuration(db)),available_films:available},200,origin);
     }
     if (request.method === "PUT") {
       const body=await request.json().catch(()=>null);
@@ -2300,10 +2301,12 @@ async function readHomeCuration(db) {
   const ids=[...new Set([config.banner_film_id,...(Array.isArray(config.featured_film_ids)?config.featured_film_ids:[])].filter(Boolean).map(String))];
   if(!ids.length)return {banner:null,featured:[],updated_at:row?.updated_at||null};
   const marks=ids.map(()=>"?").join(",");
-  const result=await db.prepare(`SELECT film_id,title,release_year,poster_url,banner_url
-    FROM films WHERE film_id IN (${marks}) AND archived_at IS NULL
-    AND verification_status='verified' AND publication_status='published'`).bind(...ids).all();
-  const byId=new Map((result.results||[]).map(x=>[String(x.film_id),x]));
+  const result=await db.prepare(`SELECT f.film_id,f.title,f.release_year,
+    (SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url
+    FROM films f WHERE f.film_id IN (${marks}) AND f.archived_at IS NULL
+    AND f.verification_status='verified' AND f.publication_status='published'`).bind(...ids).all();
+  const enriched=await attachV7FilmBanners(db,result.results||[]);
+  const byId=new Map(enriched.map(x=>[String(x.film_id),x]));
   const banner=byId.get(String(config.banner_film_id))||null;
   const featured=(Array.isArray(config.featured_film_ids)?config.featured_film_ids:[]).map(id=>byId.get(String(id))).filter(Boolean).slice(0,6);
   return {banner,featured,updated_at:row?.updated_at||null};
