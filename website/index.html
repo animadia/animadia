@@ -2119,7 +2119,7 @@ function App() {
     useEffect(() => saveStore('animasipar.v3.views', views), [views]);
     useEffect(() => saveStore('animasipar.v3.submissions', submissions), [submissions]);
     const studios = useMemo(() => {
-        const base = DB.studios.map(x => ({ name: x['Nama Studio'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Studio', city: clean(x['Kota / Basis']) || 'Belum tercatat', note: clean(x['Judul / Catatan']), source: 'Rekap Studio' })).filter(x => x.name);
+        const base = DB.studios.map(x => ({ name: x['Nama Studio'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, logoUrl: clean(x.logoUrl || x.logo_url), logoAltText: clean(x.logoAltText || x.logo_alt_text), type: 'Studio', city: clean(x['Kota / Basis']) || 'Belum tercatat', note: clean(x['Judul / Catatan']), source: 'Rekap Studio' })).filter(x => x.name);
         const known = new Set(base.map(x => norm(x.name)));
         films.forEach(f => {
             const nm = clean(f.studio);
@@ -2130,9 +2130,9 @@ function App() {
         });
         return base;
     }, [films, archiveSyncRevision]);
-    const campuses = useMemo(() => { const base = DB.campuses.map(x => ({ name: x['Nama'], type: /SMK|Sekolah/i.test(x['Jenis'] || '') ? 'Sekolah' : 'Kampus', category: x['Jenis'] || 'Kampus', city: clean(x['Kota']) || 'Belum tercatat', note: clean(x['Catatan']), source: 'Rekap Kampus & SMK' })).filter(x => x.name); const known = new Set(base.map(x => norm(x.name))); films.forEach(f => { const nm = clean(f.studio); if (!nm || known.has(norm(nm)) || !['Kampus', 'Sekolah'].includes(f.category))
+    const campuses = useMemo(() => { const base = DB.campuses.map(x => ({ name: x['Nama'], logoUrl: clean(x.logoUrl || x.logo_url), logoAltText: clean(x.logoAltText || x.logo_alt_text), type: /SMK|Sekolah/i.test(x['Jenis'] || '') ? 'Sekolah' : 'Kampus', category: x['Jenis'] || 'Kampus', city: clean(x['Kota']) || 'Belum tercatat', note: clean(x['Catatan']), source: 'Rekap Kampus & SMK' })).filter(x => x.name); const known = new Set(base.map(x => norm(x.name))); films.forEach(f => { const nm = clean(f.studio); if (!nm || known.has(norm(nm)) || !['Kampus', 'Sekolah'].includes(f.category))
         return; base.push({ name: nm, type: f.category, category: f.category, city: 'Belum tercatat', note: 'Tercantum pada katalog film', source: 'Katalog film' }); known.add(norm(nm)); }); return base; }, [films, archiveSyncRevision]);
-    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Arsip Asosiasi & Komunitas' })).filter(x => x.name), [archiveSyncRevision]);
+    const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, logoUrl: clean(x.logoUrl || x.logo_url), logoAltText: clean(x.logoAltText || x.logo_alt_text), type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Arsip Asosiasi & Komunitas' })).filter(x => x.name), [archiveSyncRevision]);
     const directory = [...studios, ...communities, ...campuses];
     const creators = useMemo(() => {
         const names = [...new Set(films.map(f => clean(f.creator)).filter(Boolean))];
@@ -2357,7 +2357,7 @@ function App() {
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
             React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
-                org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.name, loading: "lazy" }) : React.createElement("span", null, initials(org.name))));
+                React.createElement(React.Fragment, null, org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.logoAltText || org.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling; if (fallback) fallback.style.display = "grid"; } }) : null, React.createElement("span", { style: org.logoUrl ? { display: "none" } : undefined }, initials(org.name)))));
     };
     const filmLogo = f => {
         const unverified = String(f.category || '').toLowerCase() === 'belum terverifikasi' || !clean(f.studio);
