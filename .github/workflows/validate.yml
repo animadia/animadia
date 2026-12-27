@@ -52,6 +52,9 @@ jobs:
       - name: Test trusted archive acceptance contract
         run: python scripts/check_layer_two_acceptance.py
 
+      - name: Test read-only D1 schema preflight
+        run: python scripts/check_d1_readonly_preflight.py
+
       - name: Test public diagnostics access control
         run: python scripts/check_public_diagnostics.py
 
