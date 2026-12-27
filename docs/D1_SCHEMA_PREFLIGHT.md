@@ -1,7 +1,7 @@
 # D1 Read-only Schema Preflight
 
 **Purpose:** capture the actual D1 schema before any migration, backup restore, or data reconciliation.  
-**Status:** SQL bundle and automated safety check are prepared; it has **not** been run against production D1.
+**Status:** SQL bundle and automated safety check are prepared; production D1 has not been queried.
 
 ## Why this is needed
 
