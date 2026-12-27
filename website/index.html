@@ -1773,40 +1773,36 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     for (const row of orgs) {
       if (!row.organization_name) continue;
       const group = row.organization_group;
-      // A public logo is approved independently from an organization's identity verification.
-      // Apply an approved logo to an existing legacy directory entry even while the profile
-      // itself is still under review. Do not publish new/unverified organizations from this path.
-      if (row.verification_status !== 'verified') {
-        const existing = group === 'studio'
-          ? db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name))
-          : group === 'education'
-            ? db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name))
-            : group === 'community'
-              ? db.communities.find(x => norm(x['Nama']) === norm(row.organization_name))
-              : null;
-        if (existing && row.logo_url) {
-          existing.logoUrl = row.logo_url;
-          existing.logoAltText = row.logo_alt_text || row.organization_name;
-          if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
-        }
-        continue;
-      }
+      const isVerified = row.verification_status === 'verified';
       if (group === 'studio') {
         const existing = db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
-        else db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
+        if (existing) {
+          // Approved logo assets can be shown for known archive identities even while profile verification is pending.
+          if (row.logo_url) existing.logoUrl = row.logo_url;
+          if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
+          if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
+          if (isVerified) { existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        } else if (isVerified) db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
-          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
+          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'education') {
         const existing = db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; }
-        else db.campuses.push({ No: '', Nama: row.organization_name,
-          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
+        if (existing) {
+          if (row.logo_url) existing.logoUrl = row.logo_url;
+          if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
+          if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
+          if (isVerified) existing.social = row.archive_social_account || existing.social || '';
+        } else if (isVerified) db.campuses.push({ No: '', Nama: row.organization_name,
+          Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'community') {
         const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
-        if (existing) { if (row.logo_url) existing.logoUrl = row.logo_url; if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url; existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
-        else db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
-          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
+        if (existing) {
+          if (row.logo_url) existing.logoUrl = row.logo_url;
+          if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
+          if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
+          if (isVerified) { existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+        } else if (isVerified) db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
+          Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       }
     }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
