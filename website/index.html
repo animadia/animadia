@@ -2517,11 +2517,12 @@ function App() {
         if(event.key==='ArrowLeft'||event.key==='ArrowDown'){event.preventDefault();window.scrollBy({top:-window.innerHeight*.2,behavior:'auto'});}
       });
       const onScroll=()=>{updateProgress();updateRail();};
+      const onResize=()=>{updateProgress();updateRail();};
       window.addEventListener('scroll',onScroll,{passive:true});
-      window.addEventListener('resize',()=>{updateProgress();updateRail();},{passive:true});
+      window.addEventListener('resize',onResize,{passive:true});
       updateRail();
       window.addEventListener('resize',updateProgress);
-      return ()=>{observer?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',onScroll);rail.remove();root.style.removeProperty('--flashback-progress');};
+      return ()=>{observer?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);rail.remove();root.style.removeProperty('--flashback-progress');};
     },[page]);
     const jumpToFlashbackYear=year=>{
       const target=document.getElementById('kilas-'+year);
