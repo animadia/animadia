@@ -2222,7 +2222,7 @@ function App() {
       window.addEventListener('scroll',updateProgress,{passive:true});
       window.addEventListener('resize',updateProgress);
       return ()=>{observer?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',updateProgress);window.removeEventListener('resize',updateProgress);root.style.removeProperty('--flashback-progress');};
-    },[page,flashbackYears.join(',')]);
+    },[page]);
     const jumpToFlashbackYear=year=>{
       const target=document.getElementById('kilas-'+year);
       if(target){target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setActiveFlashbackYear(year);}
