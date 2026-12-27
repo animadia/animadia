@@ -1184,69 +1184,23 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .principle-step p{font-size:12px;margin:0}
 </style>
 <style>
-/* Shared page entrance for the public AnimaSipar experience. Admin/editor surfaces are excluded. */
-#root main.wrap.page-transition-enter{
-  animation:animasipar-page-enter 520ms cubic-bezier(.2,.72,.24,1) both;
-  transform-origin:50% 0;
-  will-change:opacity,transform;
-}
-@keyframes animasipar-page-enter{
-  from{opacity:0;transform:translate3d(0,16px,0);filter:blur(2px)}
-  to{opacity:1;transform:translate3d(0,0,0);filter:blur(0)}
-}
+/* Animasi global "flow": satu-satunya sumber. Reveal memakai animation, jadi efek hover kartu tidak tertimpa. */
+#root main.wrap.page-transition-enter{animation:ani-page .45s ease-out backwards}
+@keyframes ani-page{from{opacity:0}}
+#root main.wrap .flow-reveal{opacity:0}
+#root main.wrap .flow-reveal.flow-revealed{opacity:1;animation:ani-rise .85s cubic-bezier(.16,1,.3,1) var(--flow-delay,0ms) backwards}
+#root main.wrap .flow-reveal-left.flow-revealed{animation-name:ani-wipe}
+#root main.wrap .flow-reveal-right.flow-revealed{animation-name:ani-tilt}
+#root main.wrap .flow-reveal-scale.flow-revealed{animation-name:ani-pop}
+@keyframes ani-rise{from{opacity:0;translate:0 48px;clip-path:inset(0 0 35% 0 round 18px)}to{clip-path:inset(-40px round 18px)}}
+@keyframes ani-wipe{from{opacity:0;translate:-28px 24px;clip-path:inset(0 45% 0 0 round 18px)}to{clip-path:inset(-40px round 18px)}}
+@keyframes ani-tilt{from{opacity:0;translate:40px 32px;rotate:2.5deg;scale:.94}}
+@keyframes ani-pop{0%{opacity:0;scale:.8}65%{opacity:1;scale:1.03}}
+#root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card){transition:translate .35s cubic-bezier(.16,1,.3,1),scale .35s cubic-bezier(.16,1,.3,1),border-color .25s,box-shadow .35s}
+@media(hover:hover){#root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card):hover{translate:0 -7px;scale:1.015}}
 @media(prefers-reduced-motion:reduce){
-  #root main.wrap.page-transition-enter{animation:none!important;filter:none!important;transform:none!important}
-}
-/* Global public-page flow: content reveals in reading order, then continues as the visitor scrolls. */
-#root main.wrap .flow-reveal{
-  opacity:0;
-  transform:translate3d(0,24px,0);
-  filter:blur(3px);
-  transition:opacity .72s cubic-bezier(.2,.7,.2,1),transform .82s cubic-bezier(.18,.72,.22,1),filter .78s ease;
-  transition-delay:var(--flow-delay,0ms);
-  will-change:opacity,transform,filter;
-}
-#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-24px,12px,0)}
-#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(24px,12px,0)}
-#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,18px,0) scale(.975)}
-#root main.wrap .flow-reveal.flow-revealed{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
-@media(prefers-reduced-motion:reduce){
- #root main.wrap .flow-reveal,#root main.wrap .flow-reveal.flow-reveal-left,#root main.wrap .flow-reveal.flow-reveal-right,#root main.wrap .flow-reveal.flow-reveal-scale{
-  opacity:1!important;transform:none!important;filter:none!important;transition:none!important;will-change:auto
- }
-}
-<style id="animasipar-no-blur-and-scroll-rail">
-#root main.wrap.page-transition-enter{animation:animasipar-page-enter-clean 280ms ease-out both!important;filter:none!important;will-change:opacity,transform!important}
-@keyframes animasipar-page-enter-clean{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-#root main.wrap .flow-reveal{
- filter:none!important;will-change:opacity,transform!important;
- transition:opacity .3s ease,transform .3s ease!important;
-}
-#root main.wrap .flow-reveal.flow-revealed{filter:none!important}
-#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-12px,7px,0)}
-#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(12px,7px,0)}
-#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,8px,0) scale(.99)}
-#root main.wrap .flow-reveal.flow-revealed{transform:translate3d(0,0,0) scale(1)}
-#animasipar-scroll-rail{
- position:fixed;z-index:100000;left:50%;bottom:9px;transform:translateX(-50%);
- width:min(280px,42vw);height:12px;padding:4px 0;cursor:pointer;
- touch-action:none;opacity:.8;transition:opacity .2s ease
-}
-#animasipar-scroll-rail:hover{opacity:1}
-#animasipar-scroll-rail .scroll-rail-track{
- position:absolute;left:0;right:0;top:5px;height:3px;border-radius:8px;
- background:var(--line);overflow:visible
-}
-#animasipar-scroll-rail .scroll-rail-thumb{
- position:absolute;left:0;top:-2px;height:7px;min-width:24px;border-radius:8px;
- background:var(--red2);border:1px solid var(--bg);cursor:grab
-}
-#animasipar-scroll-rail .scroll-rail-thumb:active{cursor:grabbing}
-@media(max-width:760px){
- #animasipar-scroll-rail{bottom:64px;width:min(220px,45vw)}
-}
-@media(prefers-reduced-motion:reduce){
- #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{animation:none!important;transition:none!important;filter:none!important}
+ #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{opacity:1!important;animation:none!important}
+ #root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card){transition:none;translate:none;scale:none}
 }
 </style>
 </style><style id="kilas-balik">
@@ -2257,7 +2211,7 @@ function App() {
         ':scope > section',
         '.hero-copy','.hero-visual','.hero-art',
         '.section-head','.section-title','.page-heading',
-        '.film-card','.directory-card','.studio-card','.creator-card','.festival-card','.knowledge-card',
+        '.poster','.film-card','.directory-card','.studio-card','.creator-card','.festival-card','.knowledge-card',
         '.principle-story-section','.principle-category-card','.principle-step',
         '.mission-vision-item','.stat-card','.feature-card',
         '[data-flow-reveal]'
