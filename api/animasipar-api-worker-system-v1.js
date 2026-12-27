@@ -2290,9 +2290,10 @@ async function handleV7(request, env, db, url, origin) {
     return json({ ok: true, summary: await sumRow(db, key) }, 200, origin);
   }
   if (p === "/api/v1/popular") {
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 12), 1), 50);
-    const r = await db.prepare("SELECT film_key, COUNT(DISTINCT visitor_hash) AS views FROM v7_view_events WHERE viewed_at >= datetime('now','-2 hours') GROUP BY film_key ORDER BY views DESC, MAX(viewed_at) DESC LIMIT ?").bind(limit).all();
-    return json({ ok: true, window_hours: 2, results: r.results }, 200, origin);
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 6), 1), 6);
+    // Popularitas bersifat kumulatif: satu pengunjung dihitung sekali per film sepanjang riwayat.
+    const r = await db.prepare("SELECT film_key, COUNT(DISTINCT visitor_hash) AS views FROM v7_view_events GROUP BY film_key ORDER BY views DESC, MAX(viewed_at) DESC LIMIT ?").bind(limit).all();
+    return json({ ok: true, metric: "lifetime_unique_visitors", results: r.results }, 200, origin);
   }
   if (p === "/api/v1/search/suggestions") {
     const q = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 60);
@@ -3447,7 +3448,9 @@ export default {
         console.warn("AnimaSipar account/archive migrations are not applied; archive job skipped safely.");
         return;
       }
-      await db.batch([db.prepare("DELETE FROM v7_view_events WHERE viewed_at < datetime('now','-3 days')"), db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')")]);
+      // Riwayat kunjungan film dipertahankan sebagai arsip popularitas kumulatif.
+      // Data pencarian bersifat operasional dan tetap dibersihkan secara berkala.
+      await db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')").run();
       await archiveEligibleMedia(env,db);
     })());
   },
