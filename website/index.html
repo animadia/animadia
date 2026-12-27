@@ -1338,6 +1338,55 @@ body.asipar-custom-cursor *:after{cursor:none!important}
  #root nav.flashback-years button{transition:none!important}
 }
 </style>
+<style id="kilas-balik-continuous-spine">
+/* A single spine spans every year section; cards alternate around it. */
+#root main.wrap:has(.flashback-head){position:relative!important;isolation:isolate!important;overflow:visible!important}
+#root main.wrap:has(.flashback-head):after{
+ content:"";position:absolute;z-index:0;pointer-events:none;
+ top:var(--flashback-spine-top,300px);bottom:42px;left:50%;width:3px;
+ background:linear-gradient(to bottom,var(--red),color-mix(in srgb,var(--red) 82%,white));
+ border-radius:9px;opacity:.85;transform:translateX(-50%) scaleY(var(--flashback-progress,0));
+ transform-origin:top;box-shadow:0 0 12px color-mix(in srgb,var(--red) 24%,transparent);
+}
+#root main.wrap:has(.flashback-head)>.flashback-year{position:relative;z-index:1;border:0!important}
+#root main.wrap:has(.flashback-head) .flashback-year-title{position:relative;z-index:2}
+#root main.wrap:has(.flashback-head) .flashback-snake{position:relative;z-index:2}
+#root main.wrap:has(.flashback-head) .flashback-snake:before{display:none!important}
+#root nav.flashback-years{
+ display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
+ position:fixed!important;z-index:99999!important;left:14px!important;right:auto!important;
+ top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
+ flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;
+ width:64px!important;max-width:64px!important;max-height:76vh!important;
+ overflow-x:hidden!important;overflow-y:auto!important;gap:4px!important;
+ padding:8px 5px!important;border:1px solid var(--line)!important;border-radius:13px!important;
+ background:color-mix(in srgb,var(--bg) 96%,transparent)!important;
+ backdrop-filter:blur(14px)!important;box-shadow:var(--shadow)!important;
+}
+#root nav.flashback-years button{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;padding:8px 2px!important;text-align:center!important}
+#root nav.flashback-years button.active{background:var(--red)!important;color:var(--bg)!important;border-color:var(--red)!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-left{grid-column:1!important;margin:0 0 0 0!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-right{grid-column:2!important;margin:0!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-left:after{left:auto!important;right:calc(-14% - 2px)!important;width:calc(14% + 2px)!important;transform-origin:right!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-right:after{left:calc(-14% - 2px)!important;right:auto!important;width:calc(14% + 2px)!important;transform-origin:left!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-left:before{left:auto!important;right:calc(-14% - 7px)!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flow-right:before{left:calc(-14% - 7px)!important;right:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-year,
+#root main.wrap:has(.flashback-head) .flashback-year+ .flashback-year{border-top:0!important;border-bottom:0!important}
+@media(max-width:760px){
+ #root nav.flashback-years{left:8px!important;right:8px!important;top:auto!important;bottom:10px!important;transform:none!important;width:auto!important;max-width:none!important;max-height:none!important;flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important}
+ #root nav.flashback-years button{width:auto!important;min-width:52px!important}
+ #root main.wrap:has(.flashback-head):after{left:24px;width:2px;top:var(--flashback-spine-top,270px)}
+ #root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;padding-left:25px!important}
+ #root main.wrap:has(.flashback-head) .flashback-node.flow-left,
+ #root main.wrap:has(.flashback-head) .flashback-node.flow-right{grid-column:1!important}
+ #root main.wrap:has(.flashback-head) .flashback-node:after{left:-19px!important;right:auto!important;width:19px!important}
+ #root main.wrap:has(.flashback-head) .flashback-node:before{left:-25px!important;right:auto!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #root main.wrap:has(.flashback-head):after{transform:translateX(-50%) scaleY(1)!important}
+}
+</style>
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2338,10 +2387,17 @@ function App() {
       const sections=[...root.querySelectorAll('.flashback-year')];
       const nodes=[...root.querySelectorAll('.flashback-node')];
       if(!sections.length) return;
+      nodes.forEach((node,index)=>{
+        node.classList.remove('flow-left','flow-right');
+        node.classList.add(index%2===0?'flow-left':'flow-right');
+      });
       const updateProgress=()=>{
         const rect=root.getBoundingClientRect();
+        const head=root.querySelector('.flashback-head');
+        const spineTop=head?head.offsetTop+head.offsetHeight+26:300;
+        root.style.setProperty('--flashback-spine-top',spineTop+'px');
         const total=Math.max(1,root.scrollHeight-window.innerHeight);
-        const progress=Math.max(0,Math.min(1,(-rect.top+window.innerHeight*.25)/total));
+        const progress=Math.max(0,Math.min(1,(-rect.top+window.innerHeight*.35)/Math.max(1,total+window.innerHeight*.35)));
         root.style.setProperty('--flashback-progress',String(progress));
       };
       const observer='IntersectionObserver' in window?new IntersectionObserver(entries=>{
