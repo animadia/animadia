@@ -1901,6 +1901,30 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({error:"Method not allowed"},405,origin);
   }
 
+  if (url.pathname === "/api/v1/admin/home-curation") {
+    if (request.method === "GET") {
+      const films=await db.prepare("SELECT film_id,title,release_year,poster_url,banner_url FROM films WHERE archived_at IS NULL AND verification_status='verified' AND publication_status='published' ORDER BY title COLLATE NOCASE LIMIT 500").all();
+      return json({ok:true,...(await readHomeCuration(db)),available_films:films.results||[]},200,origin);
+    }
+    if (request.method === "PUT") {
+      const body=await request.json().catch(()=>null);
+      if(!body||!Array.isArray(body.featured_film_ids))return json({error:"Daftar film pilihan tidak valid."},400,origin);
+      const featured=[...new Set(body.featured_film_ids.map(x=>String(x||"").trim()).filter(Boolean))];
+      const banner=String(body.banner_film_id||"").trim()||null;
+      if(featured.length>6)return json({error:"Maksimal enam film pilihan."},400,origin);
+      const ids=[...new Set([...(banner?[banner]:[]),...featured])];
+      if(ids.length){
+        const rows=await db.prepare("SELECT film_id FROM films WHERE film_id IN ("+ids.map(()=>"?").join(",")+") AND archived_at IS NULL AND verification_status='verified' AND publication_status='published'").bind(...ids).all();
+        if((rows.results||[]).length!==ids.length)return json({error:"Pilihan memuat film yang belum terverifikasi, belum diterbitkan, atau sudah diarsipkan."},409,origin);
+      }
+      await ensureHomeCuration(db);
+      const payload=JSON.stringify({banner_film_id:banner,featured_film_ids:featured});
+      await db.prepare("INSERT INTO home_curation(curation_key,payload_json,updated_at) VALUES('main',?,CURRENT_TIMESTAMP) ON CONFLICT(curation_key) DO UPDATE SET payload_json=excluded.payload_json,updated_at=CURRENT_TIMESTAMP").bind(payload).run();
+      return json({ok:true,...(await readHomeCuration(db))},200,origin);
+    }
+    return json({error:"Method not allowed."},405,origin);
+  }
+
   if (url.pathname === "/api/v1/admin/site-edits") {
     if (request.method === "GET") return json({ ok: true, ...(await readSiteEdits(db)) }, 200, origin);
     if (request.method === "PUT") {
@@ -2258,6 +2282,31 @@ async function recomputeRatings(db, only = null) {
 async function sumRow(db, k) {
   const r = await db.prepare("SELECT avg,total_count,detail_json,computed_at FROM v7_rating_summary WHERE film_key=?").bind(k).first();
   return r ? { avg: r.avg, total_count: r.total_count, parts: JSON.parse(r.detail_json || "[]"), computed_at: r.computed_at } : null;
+}
+
+
+async function ensureHomeCuration(db) {
+  await db.prepare(`CREATE TABLE IF NOT EXISTS home_curation (
+    curation_key TEXT PRIMARY KEY,
+    payload_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`).run();
+}
+async function readHomeCuration(db) {
+  await ensureHomeCuration(db);
+  const row=await db.prepare("SELECT payload_json,updated_at FROM home_curation WHERE curation_key='main'").first();
+  let config={banner_film_id:null,featured_film_ids:[]};
+  if(row){try{config={...config,...JSON.parse(row.payload_json||"{}")};}catch{}}
+  const ids=[...new Set([config.banner_film_id,...(Array.isArray(config.featured_film_ids)?config.featured_film_ids:[])].filter(Boolean).map(String))];
+  if(!ids.length)return {banner:null,featured:[],updated_at:row?.updated_at||null};
+  const marks=ids.map(()=>"?").join(",");
+  const result=await db.prepare(`SELECT film_id,title,release_year,poster_url,banner_url
+    FROM films WHERE film_id IN (${marks}) AND archived_at IS NULL
+    AND verification_status='verified' AND publication_status='published'`).bind(...ids).all();
+  const byId=new Map((result.results||[]).map(x=>[String(x.film_id),x]));
+  const banner=byId.get(String(config.banner_film_id))||null;
+  const featured=(Array.isArray(config.featured_film_ids)?config.featured_film_ids:[]).map(id=>byId.get(String(id))).filter(Boolean).slice(0,6);
+  return {banner,featured,updated_at:row?.updated_at||null};
 }
 
 async function handleV7(request, env, db, url, origin) {
@@ -3494,6 +3543,9 @@ export default {
         if (!authorized(request,env)) return json({error:"Unauthorized."},401,origin);
         const r=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all();
         return json({ok:true,database:"connected",table_count:r.results.length,tables:r.results.map(x=>x.name)},200,origin);
+      }
+      if (url.pathname === "/api/v1/home-curation" && request.method === "GET") {
+        return json({ok:true,...(await readHomeCuration(db))},200,origin);
       }
       if (url.pathname === "/api/v1/site-edits" && request.method === "GET") return json({ok:true,...(await readSiteEdits(db))},200,origin);
       if (url.pathname.startsWith("/media/") && request.method === "GET") {
