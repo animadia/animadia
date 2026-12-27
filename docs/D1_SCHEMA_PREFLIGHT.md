@@ -7,7 +7,7 @@
 
 The last repository-recorded live observation is dated 21 December 2026. It reported the database connected and readiness checks passing, but explicitly did not establish every column, index, foreign key, or migration-history entry. That observation is historical and is not a current production audit.
 
-The API Worker configuration points to the existing D1 database binding named `DB`, with database name `animasia-database` and ID `f57550ac-a369-4c0e-9ff5-4c1a602f380c`. Confirm this exact resource in Cloudflare before running any command. Do not create a replacement database.
+The API Worker configuration points to the existing D1 database binding named `DB`, with its existing database name and ID `f57550ac-a369-4c0e-9ff5-4c1a602f380c`. Confirm this exact resource in Cloudflare before running any command. Do not create a replacement database.
 
 ## Run the inventory
 
