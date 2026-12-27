@@ -1,5 +1,31 @@
 # AnimaSipar Implementation Status
 
+**Last status-document review:** 26 December 2026.  
+**Master plan:** [AnimaSipar Master Improvement Plan](ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md).  
+**Important:** This document contains historical production observations from 20–21 December 2026. They are not a live check of current Cloudflare configuration or D1. Re-check the live environment before relying on any deployment, schema, R2, Cron, or quota statement.
+
+## Current work-control baseline
+
+The Master Improvement Plan is now the acceptance reference for new work. Requirements and implementation status must remain separate.
+
+- **Implemented in repository:** the Master Improvement Plan document and its link from README.
+- **Automated validation:** not yet run for this documentation branch at the time of this update.
+- **Merged to main:** no, pending review and PR merge.
+- **Cloudflare deployment:** no deployment is required for this documentation-only change.
+- **Production D1:** unchanged; no migration or production data operation was performed.
+
+## Immediate next work
+
+1. Read-only inventory of current production D1 schema and migration history.
+2. Backup/export procedure and a tested restore drill.
+3. Authentication, session, Admin authorization, CORS, and rate-limit audit.
+4. Regression tests for all public visibility gates.
+5. Complete creator/studio/community identity claim evidence and decision history.
+6. Provenance API/UI integration, followed by media rights workflow.
+7. Full reconciliation disposition for the 587 source workbook records.
+
+Do not mark these items complete until code, tests, and required production evidence exist.
+
 **Baseline:** 20 December 2026. This status combines source-package review, GitHub repository inspection, and live API observations. It is not an end-to-end production certification.
 
 ## Repository and deployment
