@@ -2344,9 +2344,9 @@ async function handleV7(request, env, db, url, origin) {
   }
   if (p === "/api/v1/popular") {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit") || 6), 1), 6);
-    // Popularitas bersifat kumulatif: satu pengunjung dihitung sekali per film sepanjang riwayat.
-    const r = await db.prepare("SELECT film_key, COUNT(DISTINCT visitor_hash) AS views FROM v7_view_events GROUP BY film_key ORDER BY views DESC, MAX(viewed_at) DESC LIMIT ?").bind(limit).all();
-    return json({ ok: true, metric: "lifetime_unique_visitors", results: r.results }, 200, origin);
+    // Tren populer memakai jendela bergulir 14 hari; riwayat kunjungan lama tetap tersimpan.
+    const r = await db.prepare("SELECT film_key, COUNT(DISTINCT visitor_hash) AS views FROM v7_view_events WHERE viewed_at >= datetime('now','-14 days') GROUP BY film_key ORDER BY views DESC, MAX(viewed_at) DESC LIMIT ?").bind(limit).all();
+    return json({ ok: true, metric: "unique_visitors_14_days", window_days: 14, results: r.results }, 200, origin);
   }
   if (p === "/api/v1/search/suggestions") {
     const q = (url.searchParams.get("q") || "").trim().toLowerCase().slice(0, 60);
@@ -3707,10 +3707,10 @@ export default {
         const limit = Math.min(Math.max(Number(url.searchParams.get("limit")||12),1),50);
         const rows = await db.prepare(`SELECT f.film_id,f.title,f.release_year,SUM(w.view_count) AS view_count
           FROM film_popularity_windows w JOIN films f ON f.film_id=w.film_id
-          WHERE w.window_end>=datetime('now','-2 hours') AND f.archived_at IS NULL
+          WHERE w.window_end>=datetime('now','-14 days') AND f.archived_at IS NULL
           AND f.verification_status='verified' AND f.publication_status='published'
           GROUP BY f.film_id,f.title,f.release_year ORDER BY view_count DESC LIMIT ?`).bind(limit).all();
-        return json({ok:true,window_hours:2,count:rows.results.length,results:rows.results},200,origin);
+        return json({ok:true,window_days:14,count:rows.results.length,results:rows.results},200,origin);
       }
       if (url.pathname === "/api/v1/search/suggestions") {
         const blocked = await requireV6(db, origin); if (blocked) return blocked;
