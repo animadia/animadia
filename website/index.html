@@ -1182,59 +1182,6 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .principle-step{padding:18px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
 .principle-step b{display:block;margin-bottom:8px}
 .principle-step p{font-size:12px;margin:0}
-.flashback-head{padding:38px 0 34px;max-width:760px}
-.flashback-head h1{font-size:clamp(46px,7vw,82px);letter-spacing:-.075em;line-height:.98;margin:14px 0}
-.flashback-head p{max-width:650px;line-height:1.85;color:var(--muted)}
-.flashback-years{position:fixed;z-index:18;left:clamp(10px,2vw,30px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px;max-height:min(72vh,680px);overflow-y:auto;overscroll-behavior:contain;padding:9px 7px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(16px);box-shadow:var(--shadow);scrollbar-width:none}
-.flashback-years::-webkit-scrollbar{display:none}
-.flashback-years button{min-width:55px;padding:7px 8px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:11px;font-weight:850;letter-spacing:.02em;cursor:pointer;transition:background .25s,color .25s,border-color .25s,transform .25s}
-.flashback-years button:hover{color:var(--red);background:var(--soft);transform:translateX(2px)}
-.flashback-years button.active{color:var(--bg);background:var(--red);border-color:var(--red);box-shadow:0 5px 14px color-mix(in srgb,var(--red) 28%,transparent)}
-#root main.wrap:has(.flashback-head){padding-left:clamp(86px,10vw,148px)}
-.flashback-year{position:relative;padding:38px 0 70px;scroll-margin-top:105px}
-.flashback-year-title{display:flex;align-items:baseline;gap:14px;margin:0 0 32px;position:relative;z-index:1}
-.flashback-year-title strong{font-size:clamp(38px,5.5vw,68px);letter-spacing:-.075em;line-height:1}
-.flashback-year-title span{font-size:11px;color:var(--muted)}
-.flashback-snake{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px 12%;padding:8px 0 24px}
-.flashback-snake:before{content:"";position:absolute;left:50%;top:-42px;bottom:-46px;width:2px;transform:translateX(-50%);background:linear-gradient(to bottom,transparent,var(--red) 5%,var(--red) 95%,transparent);opacity:.62;transform-origin:top;scale:1 var(--flashback-progress,0);transition:scale .12s linear}
-.flashback-node{position:relative;min-height:112px;padding:17px 20px;border:1px solid var(--line);border-radius:17px;background:var(--panel);display:flex;gap:15px;align-items:center;box-shadow:var(--shadow);opacity:0;transform:translate3d(0,30px,0) scale(.985);filter:blur(5px);transition:opacity .75s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1),filter .8s ease,border-color .3s,box-shadow .3s}
-.flashback-node.is-visible{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
-.flashback-node:hover{border-color:var(--red3);box-shadow:var(--shadow-hover);transform:translate3d(0,-4px,0) scale(1.01)}
-.flashback-node:nth-child(odd){grid-column:1;margin-right:0}
-.flashback-node:nth-child(even){grid-column:2;margin-left:0}
-.flashback-node:after{content:"";position:absolute;top:50%;width:calc(12% + 2px);height:2px;background:var(--red);opacity:.55;transform:scaleX(0);transition:transform .65s ease .12s;transform-origin:left}
-.flashback-node.is-visible:after{transform:scaleX(1)}
-.flashback-node:nth-child(odd):after{right:calc(-12% - 2px);transform-origin:right}
-.flashback-node:nth-child(even):after{left:calc(-12% - 2px)}
-.flashback-node:before{content:"";position:absolute;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg);z-index:2;box-shadow:0 0 0 5px color-mix(in srgb,var(--red) 13%,transparent);scale:0;transition:scale .35s ease .25s}
-.flashback-node.is-visible:before{scale:1}
-.flashback-node:nth-child(odd):before{right:calc(-12% - 7px)}
-.flashback-node:nth-child(even):before{left:calc(-12% - 7px)}
-.flashback-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:900;color:var(--red)}
-.flashback-mark img{width:100%;height:100%;object-fit:contain}
-.flashback-node-copy{min-width:0}
-.flashback-node-copy b{display:block;font-size:14px;line-height:1.4}
-.flashback-node-copy small{display:block;font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}
-.flashback-date{font-size:10px;font-weight:850;color:var(--red);letter-spacing:.05em}
-.flashback-empty{padding:24px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.7}
-@media(max-width:760px){
- #root main.wrap:has(.flashback-head){padding-left:clamp(12px,3vw,22px)}
- .flashback-years{left:8px;top:auto;bottom:12px;transform:none;right:8px;max-height:none;flex-direction:row;justify-content:flex-start;overflow-x:auto;overflow-y:hidden;border-radius:13px;padding:6px;gap:4px}
- .flashback-years button{min-width:53px;flex:0 0 auto;padding:8px 7px}
- .flashback-head{padding-top:24px}
- .flashback-year{padding:30px 0 48px}
- .flashback-snake{grid-template-columns:1fr;gap:13px;padding:8px 0 12px 25px}
- .flashback-snake:before{left:7px;top:-34px;bottom:-28px}
- .flashback-node:nth-child(odd),.flashback-node:nth-child(even){grid-column:1;margin:0}
- .flashback-node:after{left:-19px!important;right:auto!important;width:19px;transform-origin:left!important}
- .flashback-node:nth-child(odd):before,.flashback-node:nth-child(even):before{left:-25px;right:auto}
-}
-@media(prefers-reduced-motion:reduce){
- .flashback-node,.flashback-node:after,.flashback-node:before,.flashback-snake:before{transition:none!important;animation:none!important;filter:none!important}
- .flashback-node{opacity:1;transform:none}
- .flashback-node:after{transform:scaleX(1)}
- .flashback-node:before{scale:1}
-}
 </style>
 <style>
 /* Shared page entrance for the public AnimaSipar experience. Admin/editor surfaces are excluded. */
@@ -1268,152 +1215,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   opacity:1!important;transform:none!important;filter:none!important;transition:none!important;will-change:auto
  }
 }
-<style id="kilas-balik-layout-override">
-/* Kilas Balik layout correction: force the year rail to stay vertical on desktop. */
-#root nav.flashback-years{
- position:fixed!important;z-index:100!important;
- left:18px!important;right:auto!important;top:50%!important;bottom:auto!important;
- transform:translateY(-50%)!important;
- display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
- align-items:stretch!important;justify-content:flex-start!important;
- width:66px!important;max-height:min(76vh,720px)!important;
- overflow-x:hidden!important;overflow-y:auto!important;
- gap:5px!important;padding:8px 6px!important;
- border:1px solid var(--line)!important;border-radius:14px!important;
- background:color-mix(in srgb,var(--bg) 94%,transparent)!important;
- backdrop-filter:blur(14px)!important;box-shadow:var(--shadow)!important;
- scrollbar-width:none!important;
-}
-#root nav.flashback-years::-webkit-scrollbar{display:none!important}
-#root nav.flashback-years button{
- display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;
- padding:8px 3px!important;margin:0!important;text-align:center!important;
- white-space:nowrap!important;line-height:1.1!important;
-}
-#root nav.flashback-years button.active{color:var(--bg)!important;background:var(--red)!important;border-color:var(--red)!important}
-#root main.wrap:has(.flashback-head){
- width:min(100% - 150px,1500px)!important;max-width:1500px!important;
- margin-left:auto!important;margin-right:clamp(28px,5vw,84px)!important;
- padding-left:0!important;padding-right:0!important;
-}
-#root main.wrap:has(.flashback-head) .flashback-head{max-width:760px}
-#root main.wrap:has(.flashback-head) .flashback-year,
-#root main.wrap:has(.flashback-head) .flashback-year+ .flashback-year{
- border:0!important;border-top:0!important;border-bottom:0!important;
-}
-#root main.wrap:has(.flashback-head) .flashback-year:before,
-#root main.wrap:has(.flashback-head) .flashback-year:after{border:0!important;box-shadow:none!important}
-#root main.wrap:has(.flashback-head) .flashback-snake{
- width:100%!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
- column-gap:14%!important;row-gap:26px!important;
-}
-#root main.wrap:has(.flashback-head) .flashback-snake:before{
- left:50%!important;top:-46px!important;bottom:-54px!important;
- width:3px!important;background:linear-gradient(to bottom,transparent,var(--red) 4%,var(--red) 96%,transparent)!important;
- opacity:.72!important;transform:translateX(-50%)!important;
- scale:1 var(--flashback-progress,1)!important;
-}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd){grid-column:1!important}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even){grid-column:2!important}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd):after{right:calc(-14% - 2px)!important;width:calc(14% + 2px)!important}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even):after{left:calc(-14% - 2px)!important;width:calc(14% + 2px)!important}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd):before{right:calc(-14% - 7px)!important}
-#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even):before{left:calc(-14% - 7px)!important}
-@media(max-width:760px){
- #root nav.flashback-years{
-  left:8px!important;right:8px!important;top:auto!important;bottom:10px!important;
-  transform:none!important;width:auto!important;max-height:none!important;
-  flex-direction:row!important;align-items:center!important;overflow-x:auto!important;overflow-y:hidden!important;
- }
- #root nav.flashback-years button{width:auto!important;min-width:53px!important;padding:9px 7px!important}
- #root main.wrap:has(.flashback-head){width:auto!important;max-width:none!important;margin:0 auto!important;padding-left:16px!important;padding-right:16px!important}
- #root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;column-gap:0!important;row-gap:14px!important;padding-left:25px!important}
- #root main.wrap:has(.flashback-head) .flashback-snake:before{left:7px!important;top:-34px!important;bottom:-28px!important}
- #root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd),
- #root main.wrap:has(.flashback-head) .flashback-node:nth-child(even){grid-column:1!important}
- #root main.wrap:has(.flashback-head) .flashback-node:after{left:-19px!important;right:auto!important;width:19px!important}
- #root main.wrap:has(.flashback-head) .flashback-node:before{left:-25px!important;right:auto!important}
-}
-@media(prefers-reduced-motion:reduce){
- #root nav.flashback-years button{transition:none!important}
-}
-</style>
-<style id="kilas-balik-continuous-spine">
-/* A single spine spans every year section; cards alternate around it. */
-#root main.wrap:has(.flashback-head){position:relative!important;isolation:isolate!important;overflow:visible!important}
-#root main.wrap:has(.flashback-head):after{
- content:"";position:absolute;z-index:0;pointer-events:none;
- top:var(--flashback-spine-top,300px);bottom:42px;left:50%;width:3px;
- background:linear-gradient(to bottom,var(--red),color-mix(in srgb,var(--red) 82%,white));
- border-radius:9px;opacity:.85;transform:translateX(-50%) scaleY(var(--flashback-progress,0));
- transform-origin:top;box-shadow:0 0 12px color-mix(in srgb,var(--red) 24%,transparent);
-}
-#root main.wrap:has(.flashback-head)>.flashback-year{position:relative;z-index:1;border:0!important}
-#root main.wrap:has(.flashback-head) .flashback-year-title{position:relative;z-index:2}
-#root main.wrap:has(.flashback-head) .flashback-snake{position:relative;z-index:2}
-#root main.wrap:has(.flashback-head) .flashback-snake:before{display:none!important}
-#root nav.flashback-years{
- display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;
- position:fixed!important;z-index:99999!important;left:14px!important;right:auto!important;
- top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
- flex-direction:column!important;flex-wrap:nowrap!important;align-items:stretch!important;
- width:64px!important;max-width:64px!important;max-height:76vh!important;
- overflow-x:hidden!important;overflow-y:auto!important;gap:4px!important;
- padding:8px 5px!important;border:1px solid var(--line)!important;border-radius:13px!important;
- background:color-mix(in srgb,var(--bg) 96%,transparent)!important;
- backdrop-filter:blur(14px)!important;box-shadow:var(--shadow)!important;
-}
-#root nav.flashback-years button{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;padding:8px 2px!important;text-align:center!important}
-#root nav.flashback-years button.active{background:var(--red)!important;color:var(--bg)!important;border-color:var(--red)!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-left{grid-column:1!important;margin:0 0 0 0!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-right{grid-column:2!important;margin:0!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-left:after{left:auto!important;right:calc(-14% - 2px)!important;width:calc(14% + 2px)!important;transform-origin:right!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-right:after{left:calc(-14% - 2px)!important;right:auto!important;width:calc(14% + 2px)!important;transform-origin:left!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-left:before{left:auto!important;right:calc(-14% - 7px)!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flow-right:before{left:calc(-14% - 7px)!important;right:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-year,
-#root main.wrap:has(.flashback-head) .flashback-year+ .flashback-year{border-top:0!important;border-bottom:0!important}
-@media(max-width:760px){
- #root nav.flashback-years{left:8px!important;right:8px!important;top:auto!important;bottom:10px!important;transform:none!important;width:auto!important;max-width:none!important;max-height:none!important;flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important}
- #root nav.flashback-years button{width:auto!important;min-width:52px!important}
- #root main.wrap:has(.flashback-head):after{left:24px;width:2px;top:var(--flashback-spine-top,270px)}
- #root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;padding-left:25px!important}
- #root main.wrap:has(.flashback-head) .flashback-node.flow-left,
- #root main.wrap:has(.flashback-head) .flashback-node.flow-right{grid-column:1!important}
- #root main.wrap:has(.flashback-head) .flashback-node:after{left:-19px!important;right:auto!important;width:19px!important}
- #root main.wrap:has(.flashback-head) .flashback-node:before{left:-25px!important;right:auto!important}
-}
-@media(prefers-reduced-motion:reduce){
- #root main.wrap:has(.flashback-head):after{transform:translateX(-50%) scaleY(1)!important}
-}
-</style>
 <style id="animasipar-no-blur-and-scroll-rail">
-/* Keep the year rail in its own reserved gutter, never over archive cards. */
-@media(min-width:761px){
- #root nav.flashback-years{
-  position:fixed!important;left:12px!important;right:auto!important;
-  top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
-  width:66px!important;max-width:66px!important;max-height:74vh!important;
-  display:flex!important;visibility:visible!important;opacity:1!important;
-  flex-direction:column!important;flex-wrap:nowrap!important;
-  overflow-x:hidden!important;overflow-y:auto!important;
-  background:var(--panel)!important;backdrop-filter:none!important;
-  -webkit-backdrop-filter:none!important;box-shadow:none!important;
- }
- #root main.wrap:has(.flashback-head){
-  width:min(100% - 116px,1480px)!important;max-width:1480px!important;
-  margin-left:104px!important;margin-right:12px!important;
-  padding-left:0!important;padding-right:0!important;
- }
-}
-#root nav.flashback-years{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-#root main.wrap:has(.flashback-head) .flashback-node{
- filter:none!important;transition:opacity .28s ease,transform .28s ease,border-color .2s ease!important;
- box-shadow:none!important;will-change:auto!important
-}
-#root main.wrap:has(.flashback-head) .flashback-node.is-visible{filter:none!important}
-#root main.wrap:has(.flashback-head) .flashback-node:after{transition:transform .28s ease!important}
-#root main.wrap:has(.flashback-head) .flashback-node:before{box-shadow:none!important;transition:scale .2s ease!important}
 #root main.wrap.page-transition-enter{animation:animasipar-page-enter-clean 280ms ease-out both!important;filter:none!important;will-change:opacity,transform!important}
 @keyframes animasipar-page-enter-clean{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
 #root main.wrap .flow-reveal{
@@ -1441,114 +1243,71 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 }
 #animasipar-scroll-rail .scroll-rail-thumb:active{cursor:grabbing}
 @media(max-width:760px){
- #root main.wrap:has(.flashback-head){width:auto!important;max-width:none!important;margin:0 auto!important;padding:0 14px 30px!important}
- #root nav.flashback-years{background:var(--panel)!important;backdrop-filter:none!important}
  #animasipar-scroll-rail{bottom:64px;width:min(220px,45vw)}
 }
 @media(prefers-reduced-motion:reduce){
  #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{animation:none!important;transition:none!important;filter:none!important}
 }
 </style>
-<style id="kilas-balik-centered-zigzag-final">
-body:has(#root main.wrap .flashback-head) .headright .search{display:none!important}
-body:has(#root main.wrap .flashback-head) #animasipar-scroll-rail{display:none!important}
-#root nav.flashback-years{display:flex!important;position:fixed!important;z-index:100002!important;left:auto!important;right:18px!important;top:50%!important;transform:translateY(-50%)!important;max-height:72vh!important;max-width:76px!important;overflow-y:auto!important;overscroll-behavior:contain!important;gap:4px!important;padding:8px 6px!important;border:1px solid var(--line)!important;border-radius:14px!important;background:rgba(28,20,24,.96)!important;backdrop-filter:none!important;box-shadow:0 8px 28px rgba(0,0,0,.3)!important;scrollbar-width:thin!important;scrollbar-color:var(--red2) transparent!important} #root nav.flashback-years button{min-width:54px!important;padding:7px 5px!important;text-align:center!important;font-variant-numeric:tabular-nums!important;color:var(--text)!important;border-radius:8px!important} #root nav.flashback-years button.active{background:var(--red2)!important;color:#fff!important;border-color:var(--red2)!important;}
-#root main.wrap:has(.flashback-head){width:min(100% - 48px,1420px)!important;max-width:1420px!important;margin:0 auto!important;padding:34px 0 90px!important;overflow:visible!important}
-#root main.wrap:has(.flashback-head) .flashback-head{width:min(100%,900px);margin:0 auto 52px!important;text-align:center!important}
-#root main.wrap:has(.flashback-head) .flashback-head p{margin-left:auto!important;margin-right:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-year{padding:0!important;margin:0!important;border:0!important}
-#root main.wrap:has(.flashback-head) .flashback-year-title{display:none!important}
-#root main.wrap:has(.flashback-head) .flashback-snake{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:30px 15%!important;padding:0 0 30px!important;margin:0!important;position:relative!important}
-#root main.wrap:has(.flashback-head) .flashback-snake:before{display:none!important}
-#root main.wrap:has(.flashback-head):after{top:var(--flashback-spine-top,260px)!important;bottom:30px!important;left:50%!important;width:3px!important;background:linear-gradient(180deg,transparent 0%,var(--red) 5%,var(--red2) 95%,transparent 100%)!important;box-shadow:none!important;opacity:1!important;transition:transform .5s cubic-bezier(.22,.7,.2,1)!important}
-#root main.wrap:has(.flashback-head) .flashback-node{min-height:190px!important;max-width:none!important;margin:0!important;padding:28px 30px!important;display:flex!important;align-items:center!important;position:relative!important;overflow:hidden!important;isolation:isolate!important;border:1px solid var(--line)!important;border-radius:20px!important;background:var(--panel)!important;box-shadow:none!important;filter:none!important;opacity:0;transform:translate3d(0,18px,0)!important;transition:opacity .42s ease,transform .48s cubic-bezier(.2,.7,.2,1),border-color .25s ease!important}
-#root main.wrap:has(.flashback-head) .flashback-node:before{content:"";position:absolute;z-index:-2;inset:-12px;background-image:var(--flashback-poster);background-size:cover;background-position:center;filter:blur(8px);opacity:.7;transform:scale(1.08);pointer-events:none}
-#root main.wrap:has(.flashback-head) .flashback-node:after{content:"";position:absolute;z-index:-1;inset:0;width:auto!important;height:auto!important;left:0!important;right:0!important;top:0!important;background:linear-gradient(90deg,rgba(25,17,20,.88),rgba(25,17,20,.70))!important;opacity:1!important;pointer-events:none}
-#root main.wrap:has(.flashback-head) .flashback-node.is-visible{opacity:1!important;transform:translate3d(0,0,0)!important;filter:none!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-left{grid-column:1!important;text-align:right!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-right{grid-column:2!important;text-align:left!important}
-#root main.wrap:has(.flashback-head) .flashback-node-copy{position:relative;z-index:2;width:100%;display:flex;flex-direction:column;gap:9px}
-#root main.wrap:has(.flashback-head) .flashback-node-copy>b{font-size:clamp(21px,2vw,30px)!important;line-height:1.12!important;letter-spacing:-.035em!important}
-#root main.wrap:has(.flashback-head) .flashback-date{font-size:12px!important;color:var(--red2)!important;font-weight:700!important}
-#root main.wrap:has(.flashback-head) .flashback-card-meta{display:flex;align-items:center;gap:9px}
-#root main.wrap:has(.flashback-head) .flashback-card-left .flashback-card-meta{justify-content:flex-end}
-#root main.wrap:has(.flashback-head) .flashback-card-right .flashback-card-meta{justify-content:flex-start}
-#root main.wrap:has(.flashback-head) .flashback-card-meta small{font-size:11px!important;color:rgba(255,255,255,.78)!important}
-#root main.wrap:has(.flashback-head) .flashback-studio-logo{width:28px!important;height:28px!important;max-width:28px!important;max-height:28px!important;object-fit:contain!important;border:0!important;background:transparent!important;border-radius:0!important;box-shadow:none!important}
-#root main.wrap:has(.flashback-head) .flashback-year-pin{position:absolute;z-index:3;top:14px;font-size:12px;font-weight:800;color:var(--red2);padding:5px 9px;border-radius:20px;background:rgba(22,16,19,.85);border:1px solid rgba(255,255,255,.12)}
-#root main.wrap:has(.flashback-head) .flashback-card-left .flashback-year-pin{right:-10px;transform:translateX(50%)}
-#root main.wrap:has(.flashback-head) .flashback-card-right .flashback-year-pin{left:-10px;transform:translateX(-50%)}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{z-index:4!important;top:50%!important;bottom:auto!important;height:2px!important;width:calc(15% + 2px)!important;background:var(--red2)!important;opacity:.9!important;transform:scaleX(0);transform-origin:center;transition:transform .5s cubic-bezier(.2,.7,.2,1)!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:-15%!important;left:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-15%!important;right:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left.is-visible:after,#root main.wrap:has(.flashback-head) .flashback-card-right.is-visible:after{transform:scaleX(1)}
-#kilas-balik-year-scroll{display:none!important}
-#kilas-balik-year-scroll .kby-track{position:absolute;inset:0 5px;border-radius:8px;background:var(--line)}
-#kilas-balik-year-scroll .kby-thumb{position:absolute;left:1px;top:0;width:12px;height:28px;border-radius:9px;background:var(--red2);border:1px solid var(--bg);cursor:grab}
+</style><style id="kilas-balik">
+/* Kilas Balik: satu-satunya sumber style halaman ini. */
+#root main.wrap:has(.kb-timeline){width:100%!important;max-width:none!important;margin:0!important;padding:34px 0 45vh!important;animation:none!important;transform:none!important;filter:none!important;will-change:auto!important;overflow:visible!important}
+body:has(.kb-timeline) .headright .search,body:has(.kb-timeline) #animasipar-scroll-rail{display:none!important}
+html:has(.kb-timeline){scrollbar-width:none}
+html:has(.kb-timeline)::-webkit-scrollbar{display:none}
+.kb-head{max-width:720px;margin:0 auto 56px;padding:0 20px;text-align:center}
+.kb-head h1{font-size:clamp(46px,7vw,82px);letter-spacing:-.075em;line-height:.98;margin:14px 0}
+.kb-head p{line-height:1.85;color:var(--muted)}
+.kb-timeline{position:relative;width:min(1100px,calc(100% - 260px));margin:0 auto}
+.kb-rope,.kb-rope-fill{position:absolute;left:50%;top:0;width:3px;margin-left:-1.5px;border-radius:3px}
+.kb-rope{bottom:0;background:var(--line)}
+.kb-rope-fill{height:0;background:var(--red2)}
+.kb-item{position:relative;width:calc(50% - 64px);margin:0 0 30px}
+.kb-item.kb-right{margin-left:calc(50% + 64px)}
+.kb-dot,.kb-link,.kb-year{position:absolute;top:50%}
+.kb-dot{width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--bg);border:2px solid var(--line);z-index:2;transition:background .2s,border-color .2s,transform .3s}
+.kb-left .kb-dot{right:-70.5px}
+.kb-right .kb-dot{left:-70.5px}
+.kb-item.is-on .kb-dot{background:var(--red2);border-color:var(--red2);transform:scale(1.2)}
+.kb-link{height:2px;margin-top:-1px;width:64px;background:var(--red2);transform:scaleX(0);transition:transform .3s ease}
+.kb-left .kb-link{right:-64px;transform-origin:right}
+.kb-right .kb-link{left:-64px;transform-origin:left}
+.kb-item.is-on .kb-link{transform:scaleX(1)}
+.kb-year{transform:translateY(-50%);font-size:clamp(20px,2.2vw,30px);font-weight:900;letter-spacing:-.04em;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .25s}
+.kb-left .kb-year{left:calc(100% + 86px)}
+.kb-right .kb-year{right:calc(100% + 86px)}
+.kb-item.is-on .kb-year{color:var(--red2)}
+.kb-card{position:relative;overflow:hidden;isolation:isolate;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:26px 28px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(135deg,#3a2029,#171316);color:#fff;opacity:0;transform:translateY(22px);transition:opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
+.kb-item.is-on .kb-card{opacity:1;transform:none;transition-delay:.3s}
+.kb-poster{position:absolute;inset:-16px;z-index:-2;background-size:cover;background-position:center;filter:blur(6px);opacity:.7}
+.kb-card:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(18,12,14,.85),rgba(18,12,14,.25))}
+.kb-left .kb-card{text-align:right;align-items:flex-end}
+.kb-right .kb-card{text-align:left;align-items:flex-start}
+.kb-card b{font-size:clamp(26px,3vw,40px);line-height:1.08;letter-spacing:-.035em;overflow-wrap:anywhere}
+.kb-card span{font-size:12px;font-weight:800;color:#ff9aaa}
+.kb-card small{font-size:12px;color:rgba(255,255,255,.8)}
+.kb-rail{position:fixed;z-index:40;left:14px;top:96px;bottom:24px;display:flex;gap:10px}
+.kb-track{position:relative;width:18px;cursor:pointer;touch-action:none}
+.kb-track:before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--line)}
+.kb-ball{position:absolute;left:1px;top:0;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--red2);box-shadow:0 0 0 4px color-mix(in srgb,var(--red2) 25%,transparent);cursor:grab}
+.kb-years{display:flex;flex-direction:column;justify-content:space-between}
+.kb-years button{flex:1 1 0;min-height:0;max-height:34px;width:54px;padding:0;border:0;border-radius:7px;background:transparent;color:var(--muted);font-size:11px;font-weight:850;line-height:1;font-variant-numeric:tabular-nums;cursor:pointer;transition:background .25s,color .25s,transform .25s}
+.kb-years button:hover{color:var(--ink);transform:translateX(3px)}
+.kb-years button.active{background:var(--ink)!important;color:var(--bg)!important;transform:translateX(3px) scale(1.12)}
+.kb-empty{max-width:600px;margin:0 auto;padding:24px;border:1px dashed var(--line);border-radius:16px;color:var(--muted)}
 @media(max-width:760px){
- #root main.wrap:has(.flashback-head){width:calc(100% - 28px)!important;padding-top:24px!important}
- #root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;gap:14px!important;padding-left:22px!important}
- #root main.wrap:has(.flashback-head):after{left:7px!important}
- #root main.wrap:has(.flashback-head) .flashback-node.flashback-card-left,#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-right{grid-column:1!important;text-align:left!important}
- #root main.wrap:has(.flashback-head) .flashback-card-left .flashback-card-meta{justify-content:flex-start!important}
- #root main.wrap:has(.flashback-head) .flashback-year-pin{left:-8px!important;right:auto!important;transform:translateX(-50%)!important}
- #root main.wrap:has(.flashback-head) .flashback-node:after{left:-22px!important;right:auto!important;width:22px!important}
-#root nav.flashback-years{right:5px!important;max-height:58vh!important;max-width:58px!important;padding:5px 3px!important} #root nav.flashback-years button{min-width:46px!important;font-size:10px!important;padding:6px 2px!important}
+ .kb-rail{left:4px;gap:2px;top:130px;bottom:88px}
+ .kb-years button{width:36px;font-size:9px}
+ .kb-timeline{width:auto;margin:0 12px 0 66px}
+ .kb-rope,.kb-rope-fill{left:8px}
+ .kb-item,.kb-item.kb-right{width:auto;margin:0 0 22px;padding:26px 0 0 30px}
+ .kb-item .kb-dot{left:1.5px;right:auto}
+ .kb-item .kb-link{left:14px;right:auto;width:16px;transform-origin:left}
+ .kb-item .kb-year{left:30px;right:auto;top:10px;font-size:15px}
+ .kb-left .kb-card{text-align:left;align-items:flex-start}
+ .kb-card{min-height:160px;padding:18px}
 }
-@media(prefers-reduced-motion:reduce){#root main.wrap:has(.flashback-head) .flashback-node,#root main.wrap:has(.flashback-head) .flashback-node:after,#root main.wrap:has(.flashback-head):after{transition:none!important}}
-</style><style id="kilas-balik-card-layer-fix">
-#root main.wrap:has(.flashback-head) .flashback-node{background:linear-gradient(100deg,rgba(25,17,20,.88),rgba(25,17,20,.68)),var(--flashback-poster,linear-gradient(120deg,#281b20,#171316))!important;background-size:cover!important;background-position:center!important}
-#root main.wrap:has(.flashback-head) .flashback-node:before{content:none!important;display:none!important}
-#root main.wrap:has(.flashback-head) .flashback-node:after{z-index:4!important;inset:auto!important;top:50%!important;height:2px!important;width:15%!important;background:var(--red2)!important;opacity:.9!important;transform:scaleX(0);transform-origin:center;transition:transform .55s cubic-bezier(.2,.7,.2,1)!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after{left:auto!important;right:-15%!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-15%!important;right:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left.is-visible:after,#root main.wrap:has(.flashback-head) .flashback-card-right.is-visible:after{transform:scaleX(1)}
-#root main.wrap:has(.flashback-head) .flashback-node-copy{z-index:5!important}
-#kilas-balik-year-scroll .kby-thumb{left:1px!important;width:12px!important}
-</style><style id="kilas-balik-flow-timing-and-year-position">
-#root main.wrap:has(.flashback-head):after{transform:translateX(-50%) scaleY(1)!important;opacity:.92!important;transition:none!important}
-#root main.wrap:has(.flashback-head) .flashback-node{transition:opacity .38s ease .48s,transform .42s cubic-bezier(.2,.7,.2,1) .48s,border-color .25s ease!important}
-#root main.wrap:has(.flashback-head) .flashback-node:after{transition:transform .48s cubic-bezier(.2,.7,.2,1) 0s!important}
-#root main.wrap:has(.flashback-head) .flashback-node.is-visible{transition:opacity .38s ease .48s,transform .42s cubic-bezier(.2,.7,.2,1) .48s!important}
-#kilas-balik-year-scroll{left:calc(50% + 54px)!important;right:auto!important}
-@media(max-width:760px){#kilas-balik-year-scroll{left:auto!important;right:8px!important}}
-</style><style id="kilas-balik-viewport-centered-spine-v2">
-#root main.wrap:has(.flashback-head){width:min(calc(100% - 72px),1320px)!important;max-width:1320px!important;margin-inline:auto!important;padding-left:0!important;padding-right:0!important;position:relative!important}
-#root main.wrap:has(.flashback-head):after{content:""!important;display:block!important;position:absolute!important;left:50%!important;right:auto!important;top:var(--flashback-spine-start,310px)!important;bottom:70px!important;width:2px!important;height:auto!important;background:linear-gradient(to bottom,transparent,var(--red2) 4%,var(--red2) 96%,transparent)!important;opacity:.9!important;transform:translateX(-50%) scaleY(var(--flashback-progress,0))!important;transform-origin:top center!important;transition:transform .12s linear!important;pointer-events:none!important;z-index:0!important}
-#root main.wrap:has(.flashback-head) .flashback-snake:before{display:none!important}
-#root main.wrap:has(.flashback-head) .flashback-year{position:relative!important;z-index:1!important}
-#root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:clamp(46px,8vw,116px)!important;row-gap:20px!important;padding:8px 0 24px!important}
-#root main.wrap:has(.flashback-head) .flashback-node{width:100%!important;max-width:480px!important;min-height:82px!important;padding:12px 16px!important;border-radius:14px!important;box-shadow:0 5px 16px rgba(0,0,0,.13)!important;opacity:0!important;transform:translateY(12px)!important;transition:opacity .34s ease,transform .42s cubic-bezier(.2,.7,.2,1),border-color .25s ease!important;z-index:2!important}
-#root main.wrap:has(.flashback-head) .flashback-node.is-visible{opacity:1!important;transform:translateY(0)!important}
-#root main.wrap:has(.flashback-head) .flashback-node-copy{gap:5px!important}
-#root main.wrap:has(.flashback-head) .flashback-node-copy>b{font-size:clamp(17px,1.55vw,22px)!important;line-height:1.14!important}
-#root main.wrap:has(.flashback-head) .flashback-date{font-size:10px!important}
-#root main.wrap:has(.flashback-head) .flashback-card-meta small{font-size:10px!important}
-#root main.wrap:has(.flashback-head) .flashback-year-pin{top:10px!important;font-size:10px!important;padding:3px 7px!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{width:clamp(46px,8vw,116px)!important;height:2px!important;top:50%!important;transform:scaleX(0)!important;opacity:1!important;transition:transform .48s cubic-bezier(.2,.7,.2,1)!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:calc(clamp(46px,8vw,116px) * -1)!important;left:auto!important;transform-origin:right center!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:calc(clamp(46px,8vw,116px) * -1)!important;right:auto!important;transform-origin:left center!important}
-#root main.wrap:has(.flashback-head) .flashback-node.connector-connected:after{transform:scaleX(1)!important}
-#root main.wrap:has(.flashback-head) .flashback-year-pin{z-index:4!important}
-@media(max-width:760px){
-#root main.wrap:has(.flashback-head){width:calc(100% - 72px)!important;margin-left:12px!important;margin-right:60px!important}
-#root main.wrap:has(.flashback-head):after{left:10px!important}
-#root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;gap:14px!important;padding-left:25px!important}
-#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-left,#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-right{grid-column:1!important;text-align:left!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left .flashback-card-meta{justify-content:flex-start!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-25px!important;right:auto!important;width:25px!important;transform-origin:left center!important}
-}
-@media(prefers-reduced-motion:reduce){#root main.wrap:has(.flashback-head):after,#root main.wrap:has(.flashback-head) .flashback-node,#root main.wrap:has(.flashback-head) .flashback-node:after{transition:none!important}}
-</style><style id="kilas-balik-spine-dot-alignment">
-#root main.wrap:has(.flashback-head) .flashback-card-left{justify-self:end!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right{justify-self:start!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{width:clamp(23px,4vw,58px)!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:calc(clamp(23px,4vw,58px) * -1)!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:calc(clamp(23px,4vw,58px) * -1)!important}
-#root main.wrap:has(.flashback-head) .flashback-node:before{content:""!important;display:block!important;position:absolute!important;top:50%!important;width:9px!important;height:9px!important;margin-top:-4.5px!important;border-radius:50%!important;background:var(--red2)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--red2) 18%,transparent)!important;opacity:0!important;transform:scale(.4)!important;transition:opacity .28s ease,transform .42s cubic-bezier(.2,.7,.2,1)!important;z-index:5!important}
-#root main.wrap:has(.flashback-head) .flashback-card-left:before{right:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;left:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-card-right:before{left:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;right:auto!important}
-#root main.wrap:has(.flashback-head) .flashback-node.connector-connected:before{opacity:1!important;transform:scale(1)!important}
+@media(prefers-reduced-motion:reduce){.kb-card,.kb-link,.kb-dot,.kb-years button{transition:none!important}}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2512,8 +2271,8 @@ function App() {
           observed.add(el);
           if(reduced){el.classList.add('flow-revealed');return;}
           const classes=['flow-reveal'];
-          if(el.matches('.hero-visual,.hero-art,.creator-card,.flashback-node:nth-child(even)'))classes.push('flow-reveal-right');
-          else if(el.matches('.hero-copy,.section-head,.film-card,.flashback-node:nth-child(odd)'))classes.push('flow-reveal-left');
+          if(el.matches('.hero-visual,.hero-art,.creator-card'))classes.push('flow-reveal-right');
+          else if(el.matches('.hero-copy,.section-head,.film-card'))classes.push('flow-reveal-left');
           else if(el.matches('.stat-card,.mission-vision-item,.principle-category-card'))classes.push('flow-reveal-scale');
           el.classList.add(...classes);
         });
@@ -2544,57 +2303,52 @@ function App() {
     },[page,EDITOR_PREVIEW]);
     useEffect(() => {
       if(page!=='flashback') return;
-      const root=document.querySelector('#root main.wrap');
-      if(!root) return;
-      const sections=[...root.querySelectorAll('.flashback-year')];
-      const nodes=[...root.querySelectorAll('.flashback-node')];
-      if(!sections.length) return;
-      nodes.forEach((node,index)=>{
-        node.classList.remove('flow-left','flow-right','connector-connected','is-visible');
-        node.classList.add(index%2===0?'flow-left':'flow-right');
-      });
-      let frame=0;
-      const updateProgress=()=>{
-        cancelAnimationFrame(frame);
-        frame=requestAnimationFrame(()=>{
-          const head=root.querySelector('.flashback-head');
-          root.style.setProperty('--flashback-spine-start',(head?head.offsetTop+head.offsetHeight+34:310)+'px');
-          const startY=root.getBoundingClientRect().top+window.scrollY+(head?head.offsetTop+head.offsetHeight:0);
-          const endY=root.getBoundingClientRect().top+window.scrollY+root.offsetHeight-window.innerHeight*.35;
-          const progress=Math.max(0,Math.min(1,(window.scrollY+window.innerHeight*.56-startY)/Math.max(1,endY-startY)));
-          root.style.setProperty('--flashback-progress',String(progress));
-        });
+      const line=document.querySelector('#root .kb-timeline');
+      if(!line) return;
+      const fill=line.querySelector('.kb-rope-fill');
+      const ball=document.querySelector('#root .kb-ball');
+      const years=document.querySelector('#root .kb-years');
+      const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let points=[],frame=0,tip=0,current=null;
+      const measure=()=>{points=[...line.querySelectorAll('.kb-item')].map(el=>({el,y:el.offsetTop+el.querySelector('.kb-dot').offsetTop+6,year:Number(el.dataset.year)}));};
+      const paint=()=>{
+        frame=0;
+        // Ujung tali selalu mengejar garis tengah layar.
+        const goal=Math.max(0,Math.min(line.offsetHeight,window.innerHeight*.5-line.getBoundingClientRect().top));
+        tip+=(goal-tip)*(calm?1:.16);
+        if(Math.abs(goal-tip)<.5)tip=goal;
+        fill.style.height=tip+'px';
+        let active=points[0];
+        points.forEach(p=>{const on=tip>=p.y-1;p.el.classList.toggle('is-on',on);if(on)active=p;});
+        if(active){
+          if(active.year!==current){current=active.year;setActiveFlashbackYear(current);}
+          const button=years.querySelector('[data-year="'+active.year+'"]');
+          if(button)ball.style.top=(button.offsetTop+button.offsetHeight/2)+'px';
+        }
+        if(tip!==goal)frame=requestAnimationFrame(paint);
       };
-      const yearObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-        entries.forEach(entry=>{if(entry.isIntersecting){const year=Number(entry.target.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);}});
-      },{rootMargin:'-35% 0px -50% 0px',threshold:0}):null;
-      sections.forEach(section=>yearObserver?.observe(section));
-      const timers=new Set();
-      const reveal='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-        entries.forEach(entry=>{
-          if(!entry.isIntersecting)return;
-          const node=entry.target;reveal.unobserve(node);
-          node.classList.add('connector-connected');
-          const timer=window.setTimeout(()=>{node.classList.add('is-visible');timers.delete(timer);},520);
-          timers.add(timer);
-        });
-      },{rootMargin:'-24% 0px -24% 0px',threshold:.08}):null;
-      nodes.forEach(node=>reveal?.observe(node));
-      if(!yearObserver)sections.forEach(section=>{const year=Number(section.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);});
-      if(!reveal)nodes.forEach(node=>node.classList.add('connector-connected','is-visible'));
-      window.addEventListener('scroll',updateProgress,{passive:true});
-      window.addEventListener('resize',updateProgress,{passive:true});
-      updateProgress();
-      return ()=>{
-        cancelAnimationFrame(frame);timers.forEach(timer=>clearTimeout(timer));
-        yearObserver?.disconnect();reveal?.disconnect();
-        window.removeEventListener('scroll',updateProgress);window.removeEventListener('resize',updateProgress);
-        root.style.removeProperty('--flashback-progress');
-      };
+      const update=()=>{if(!frame)frame=requestAnimationFrame(paint);};
+      const resize=()=>{measure();update();};
+      const sizes='ResizeObserver' in window?new ResizeObserver(resize):null;
+      sizes?.observe(line);
+      window.addEventListener('scroll',update,{passive:true});
+      window.addEventListener('resize',resize,{passive:true});
+      resize();
+      return ()=>{cancelAnimationFrame(frame);sizes?.disconnect();window.removeEventListener('scroll',update);window.removeEventListener('resize',resize);};
     },[page]);
-    const jumpToFlashbackYear=year=>{
-      const target=document.getElementById('kilas-'+year);
-      if(target){target.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});setActiveFlashbackYear(year);}
+    const jumpToFlashbackYear=(year,instant)=>{
+      const dot=document.querySelector('#root .kb-item[data-year="'+year+'"] .kb-dot');
+      if(!dot)return;
+      const calm=instant||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      // +8px agar tali benar-benar melewati titik tahun yang dituju.
+      window.scrollTo({top:window.scrollY+dot.getBoundingClientRect().top+14-window.innerHeight*.5,behavior:calm?'auto':'smooth'});
+    };
+    const dragFlashbackRail=event=>{
+      if(event.type==='pointerdown')event.currentTarget.setPointerCapture(event.pointerId);
+      else if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
+      const buttons=[...document.querySelectorAll('#root .kb-years button')];
+      const near=buttons.reduce((best,b)=>{const r=b.getBoundingClientRect();const d=Math.abs(event.clientY-(r.top+r.height/2));return !best||d<best.d?{d,year:b.dataset.year}:best;},null);
+      if(near)jumpToFlashbackYear(near.year,true);
     };
     const PREVIEW_READ_ONLY = EDITOR_PREVIEW || (location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev');
     const API = PREVIEW_READ_ONLY ? '' : 'https://animasipar-api.augies270.workers.dev';
@@ -4070,31 +3824,31 @@ function App() {
     React.createElement("button",{className:"primary",onClick:()=>setModal('feedback')},"Kontribusi arsip"),
     React.createElement("button",{className:"ghost",onClick:()=>go('studios')},"Jelajahi ekosistem"))))),
 page === 'flashback' && React.createElement(React.Fragment,null,
- React.createElement("nav",{className:"flashback-years","aria-label":"Navigasi tahun Kilas Balik"},flashbackYears.map(y=>React.createElement("button",{key:y,type:"button",className:activeFlashbackYear===y?"active":"", "aria-current":activeFlashbackYear===y?"location":undefined,onClick:()=>jumpToFlashbackYear(y)},String(y)))),
- React.createElement("section",{className:"flashback-head"},
+ React.createElement("div",{className:"kb-rail"},
+  React.createElement("div",{className:"kb-track",onPointerDown:dragFlashbackRail,onPointerMove:dragFlashbackRail},React.createElement("div",{className:"kb-ball"})),
+  React.createElement("nav",{className:"kb-years","aria-label":"Navigasi tahun Kilas Balik"},flashbackYears.map(y=>React.createElement("button",{key:y,"data-year":y,type:"button",className:activeFlashbackYear===y?"active":"","aria-current":activeFlashbackYear===y?"location":undefined,onClick:()=>jumpToFlashbackYear(y)},String(y))))),
+ React.createElement("section",{className:"kb-head"},
   React.createElement("div",{className:"eyebrow ink"},"LINIMASA · ARSIP ANIMASI INDONESIA"),
   React.createElement("h1",null,"Kilas Balik"),
   React.createElement("p",null,"Menelusuri jejak karya dari tahun ke tahun. Setiap titik adalah judul yang tercatat di arsip. Tanggal hanya ditampilkan jika memang tersedia pada data, tanpa menebak hari atau bulan.")),
- flashbackFilms.length ? flashbackYears.map(year=>{
-  const items=flashbackFilms.filter(f=>Number(f.year)===year);
-  return React.createElement("section",{className:"flashback-year",id:"kilas-"+year,key:year},
-   React.createElement("div",{className:"flashback-year-title"},React.createElement("strong",null,String(year)),React.createElement("span",null,items.length+" judul dalam arsip")),
-   React.createElement("div",{className:"flashback-snake"},items.map((f,i)=>{
-    const exactDate=f.releaseDate||f.release_date||f.premiereDate||f.premiere_date||f.releaseDateText||'';
-    const org=findOrg(f.studio);
-    const poster=String(f.bannerUrl||f.posterUrl||posterSrcForFilm(f)||'').trim();
-    const globalIndex=flashbackFilms.findIndex(item=>String(item.id||item.title)===String(f.id||f.title));
-    const side=globalIndex%2===0?'left':'right';
-    return React.createElement("article",{id:"kilas-film-"+globalIndex,className:"flashback-node flashback-card-"+side,"data-flow-index":globalIndex,key:f.id||f.title,style:poster?{"--flashback-poster":'url("'+poster.replace(/"/g,'%22')+'")'}:undefined},
-     React.createElement("span",{className:"flashback-year-pin"},String(year)),
-     React.createElement("div",{className:"flashback-node-copy"},
-      React.createElement("span",{className:"flashback-date"},exactDate?String(exactDate):String(year)),
-      React.createElement("b",null,f.title),
-      React.createElement("div",{className:"flashback-card-meta"},
-       org&&org.logoUrl?React.createElement("img",{className:"flashback-studio-logo",src:org.logoUrl,alt:org.logoAltText||org.name,loading:"lazy"}):null,
-       React.createElement("small",null,[f.studio&&f.studio!=='—'?f.studio:'',f.creator&&f.creator!=='—'?f.creator:''].filter(Boolean).join(' · ')||'Kredit belum tercatat'))));
-   })));
- }) : React.createElement("div",{className:"flashback-empty"},"Belum ada karya dengan tahun rilis yang tercatat. Data tanpa tahun tetap tersimpan di katalog dan tidak diberi tanggal perkiraan.")),
+ flashbackFilms.length ? React.createElement("div",{className:"kb-timeline"},
+  React.createElement("div",{className:"kb-rope"}),
+  React.createElement("div",{className:"kb-rope-fill"}),
+  flashbackFilms.map((f,i)=>{
+   const year=Number(f.year);
+   const exactDate=f.releaseDate||f.release_date||f.premiereDate||f.premiere_date||f.releaseDateText||'';
+   const poster=String(f.bannerUrl||f.posterUrl||posterSrcForFilm(f)||'').trim();
+   return React.createElement("article",{id:"kilas-film-"+i,className:"kb-item "+(i%2===0?"kb-left":"kb-right"),"data-year":year,key:f.id||f.title},
+    React.createElement("span",{className:"kb-year"},String(year)),
+    React.createElement("span",{className:"kb-link"}),
+    React.createElement("span",{className:"kb-dot"}),
+    React.createElement("div",{className:"kb-card"},
+     poster?React.createElement("div",{className:"kb-poster",style:{backgroundImage:'url("'+poster.replace(/"/g,'%22')+'")'}}):null,
+     exactDate?React.createElement("span",null,String(exactDate)):null,
+     React.createElement("b",null,f.title),
+     React.createElement("small",null,[f.studio&&f.studio!=='—'?f.studio:'',f.creator&&f.creator!=='—'?f.creator:''].filter(Boolean).join(' · ')||'Kredit belum tercatat')));
+  })
+ ) : React.createElement("div",{className:"kb-empty"},"Belum ada karya dengan tahun rilis yang tercatat. Data tanpa tahun tetap tersimpan di katalog dan tidak diberi tanggal perkiraan.")),
             page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
                     React.createElement("div", { className: "hero-copy" },
