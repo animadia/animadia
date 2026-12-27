@@ -1512,6 +1512,43 @@ body:has(#root main.wrap .flashback-head) #animasipar-scroll-rail{display:none!i
 #root main.wrap:has(.flashback-head) .flashback-node.is-visible{transition:opacity .38s ease .48s,transform .42s cubic-bezier(.2,.7,.2,1) .48s!important}
 #kilas-balik-year-scroll{left:calc(50% + 54px)!important;right:auto!important}
 @media(max-width:760px){#kilas-balik-year-scroll{left:auto!important;right:8px!important}}
+</style><style id="kilas-balik-viewport-centered-spine-v2">
+#root main.wrap:has(.flashback-head){width:min(calc(100% - 72px),1320px)!important;max-width:1320px!important;margin-inline:auto!important;padding-left:0!important;padding-right:0!important;position:relative!important}
+#root main.wrap:has(.flashback-head):after{content:""!important;display:block!important;position:absolute!important;left:50%!important;right:auto!important;top:var(--flashback-spine-start,310px)!important;bottom:70px!important;width:2px!important;height:auto!important;background:linear-gradient(to bottom,transparent,var(--red2) 4%,var(--red2) 96%,transparent)!important;opacity:.9!important;transform:translateX(-50%) scaleY(var(--flashback-progress,0))!important;transform-origin:top center!important;transition:transform .12s linear!important;pointer-events:none!important;z-index:0!important}
+#root main.wrap:has(.flashback-head) .flashback-snake:before{display:none!important}
+#root main.wrap:has(.flashback-head) .flashback-year{position:relative!important;z-index:1!important}
+#root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;column-gap:clamp(46px,8vw,116px)!important;row-gap:20px!important;padding:8px 0 24px!important}
+#root main.wrap:has(.flashback-head) .flashback-node{width:100%!important;max-width:480px!important;min-height:82px!important;padding:12px 16px!important;border-radius:14px!important;box-shadow:0 5px 16px rgba(0,0,0,.13)!important;opacity:0!important;transform:translateY(12px)!important;transition:opacity .34s ease,transform .42s cubic-bezier(.2,.7,.2,1),border-color .25s ease!important;z-index:2!important}
+#root main.wrap:has(.flashback-head) .flashback-node.is-visible{opacity:1!important;transform:translateY(0)!important}
+#root main.wrap:has(.flashback-head) .flashback-node-copy{gap:5px!important}
+#root main.wrap:has(.flashback-head) .flashback-node-copy>b{font-size:clamp(17px,1.55vw,22px)!important;line-height:1.14!important}
+#root main.wrap:has(.flashback-head) .flashback-date{font-size:10px!important}
+#root main.wrap:has(.flashback-head) .flashback-card-meta small{font-size:10px!important}
+#root main.wrap:has(.flashback-head) .flashback-year-pin{top:10px!important;font-size:10px!important;padding:3px 7px!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{width:clamp(46px,8vw,116px)!important;height:2px!important;top:50%!important;transform:scaleX(0)!important;opacity:1!important;transition:transform .48s cubic-bezier(.2,.7,.2,1)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:calc(clamp(46px,8vw,116px) * -1)!important;left:auto!important;transform-origin:right center!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:calc(clamp(46px,8vw,116px) * -1)!important;right:auto!important;transform-origin:left center!important}
+#root main.wrap:has(.flashback-head) .flashback-node.connector-connected:after{transform:scaleX(1)!important}
+#root main.wrap:has(.flashback-head) .flashback-year-pin{z-index:4!important}
+@media(max-width:760px){
+#root main.wrap:has(.flashback-head){width:calc(100% - 72px)!important;margin-left:12px!important;margin-right:60px!important}
+#root main.wrap:has(.flashback-head):after{left:10px!important}
+#root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;gap:14px!important;padding-left:25px!important}
+#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-left,#root main.wrap:has(.flashback-head) .flashback-node.flashback-card-right{grid-column:1!important;text-align:left!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left .flashback-card-meta{justify-content:flex-start!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-25px!important;right:auto!important;width:25px!important;transform-origin:left center!important}
+}
+@media(prefers-reduced-motion:reduce){#root main.wrap:has(.flashback-head):after,#root main.wrap:has(.flashback-head) .flashback-node,#root main.wrap:has(.flashback-head) .flashback-node:after{transition:none!important}}
+</style><style id="kilas-balik-spine-dot-alignment">
+#root main.wrap:has(.flashback-head) .flashback-card-left{justify-self:end!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right{justify-self:start!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{width:clamp(23px,4vw,58px)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:calc(clamp(23px,4vw,58px) * -1)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:calc(clamp(23px,4vw,58px) * -1)!important}
+#root main.wrap:has(.flashback-head) .flashback-node:before{content:""!important;display:block!important;position:absolute!important;top:50%!important;width:9px!important;height:9px!important;margin-top:-4.5px!important;border-radius:50%!important;background:var(--red2)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--red2) 18%,transparent)!important;opacity:0!important;transform:scale(.4)!important;transition:opacity .28s ease,transform .42s cubic-bezier(.2,.7,.2,1)!important;z-index:5!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:before{right:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;left:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:before{left:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;right:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-node.connector-connected:before{opacity:1!important;transform:scale(1)!important}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2513,30 +2550,47 @@ function App() {
       const nodes=[...root.querySelectorAll('.flashback-node')];
       if(!sections.length) return;
       nodes.forEach((node,index)=>{
-        node.classList.remove('flow-left','flow-right');
+        node.classList.remove('flow-left','flow-right','connector-connected','is-visible');
         node.classList.add(index%2===0?'flow-left':'flow-right');
       });
+      let frame=0;
       const updateProgress=()=>{
-        const head=root.querySelector('.flashback-head');
-        const spineTop=head?head.offsetTop+head.offsetHeight+window.innerHeight*.12:260;
-        root.style.setProperty('--flashback-spine-top',spineTop+'px');
-        const viewportAnchor=window.scrollY+window.innerHeight*.5;
-        const total=Math.max(1,root.offsetTop+root.offsetHeight-viewportAnchor);
-        const progress=1;
-        root.style.setProperty('--flashback-progress',String(progress));
+        cancelAnimationFrame(frame);
+        frame=requestAnimationFrame(()=>{
+          const head=root.querySelector('.flashback-head');
+          root.style.setProperty('--flashback-spine-start',(head?head.offsetTop+head.offsetHeight+34:310)+'px');
+          const startY=root.getBoundingClientRect().top+window.scrollY+(head?head.offsetTop+head.offsetHeight:0);
+          const endY=root.getBoundingClientRect().top+window.scrollY+root.offsetHeight-window.innerHeight*.35;
+          const progress=Math.max(0,Math.min(1,(window.scrollY+window.innerHeight*.56-startY)/Math.max(1,endY-startY)));
+          root.style.setProperty('--flashback-progress',String(progress));
+        });
       };
       const yearObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
         entries.forEach(entry=>{if(entry.isIntersecting){const year=Number(entry.target.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);}});
       },{rootMargin:'-35% 0px -50% 0px',threshold:0}):null;
       sections.forEach(section=>yearObserver?.observe(section));
+      const timers=new Set();
       const reveal='IntersectionObserver' in window?new IntersectionObserver(entries=>{
-        entries.forEach(entry=>{if(entry.isIntersecting){const node=entry.target;requestAnimationFrame(()=>requestAnimationFrame(()=>{node.classList.add('is-visible');reveal?.unobserve(node);}));}});
-      },{rootMargin:'-38% 0px -42% 0px',threshold:.12}):null;
+        entries.forEach(entry=>{
+          if(!entry.isIntersecting)return;
+          const node=entry.target;reveal.unobserve(node);
+          node.classList.add('connector-connected');
+          const timer=window.setTimeout(()=>{node.classList.add('is-visible');timers.delete(timer);},520);
+          timers.add(timer);
+        });
+      },{rootMargin:'-24% 0px -24% 0px',threshold:.08}):null;
       nodes.forEach(node=>reveal?.observe(node));
       if(!yearObserver)sections.forEach(section=>{const year=Number(section.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);});
-      if(!reveal)nodes.forEach(node=>node.classList.add('is-visible'));
+      if(!reveal)nodes.forEach(node=>node.classList.add('connector-connected','is-visible'));
+      window.addEventListener('scroll',updateProgress,{passive:true});
+      window.addEventListener('resize',updateProgress,{passive:true});
       updateProgress();
-      return ()=>{yearObserver?.disconnect();reveal?.disconnect();root.style.removeProperty('--flashback-progress');};
+      return ()=>{
+        cancelAnimationFrame(frame);timers.forEach(timer=>clearTimeout(timer));
+        yearObserver?.disconnect();reveal?.disconnect();
+        window.removeEventListener('scroll',updateProgress);window.removeEventListener('resize',updateProgress);
+        root.style.removeProperty('--flashback-progress');
+      };
     },[page]);
     const jumpToFlashbackYear=year=>{
       const target=document.getElementById('kilas-'+year);
