@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#812b3f"><link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=1"><meta name="description" content="AnimaSipar - Sistem v1: arsip, apresiasi, dan jejaring animasi Indonesia."><title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>
+<!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#812b3f"><link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=1"><meta name="description" content="AnimaSipar: rumah bagi arsip, cerita, dan jejaring animasi Indonesia."><title>AnimaSipar | Arsip Animasi Indonesia</title>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script><script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script><script crossorigin src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script><script>
 (function(){
   try{
@@ -1125,7 +1125,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   const hexes=hexPositions.map(([x,y,r])=>'<polygon points="'+x+','+(y-r)+' '+(x+r*.86)+','+(y-r/2)+' '+(x+r*.86)+','+(y+r/2)+' '+x+','+(y+r)+' '+(x-r*.86)+','+(y+r/2)+' '+(x-r*.86)+','+(y-r/2)+'"/>').join('');
   const dots=[[90,15,1.5],[122,22,1],[145,48,1.4],[155,82,1.2],[145,116,1],[122,142,1.5],[90,151,1.2],[58,142,1],[35,116,1.5],[25,82,1],[35,48,1.2],[58,22,1.3],[90,31,1],[132,82,1],[90,133,1],[48,82,1]];
   const dotMarkup=dots.map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>').join('');
-  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Memuat halaman…</span>';
+  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Sebentar, kami siapkan halaman ini…</span>';
   document.body.appendChild(screen);
   const pending=new Set();
   let sequence=0,delayTimer=null,visible=false;
@@ -3365,7 +3365,7 @@ function App() {
                         " identitas")),
                 React.createElement("div", { className: "filter-panel directory-filter" },
                     React.createElement("div", { className: "chips" }, [React.createElement("button", { className: 'chip ' + (orgFilter === 'Semua' ? 'active' : ''), key: 'all', onClick: () => setOrgFilter('Semua') }, 'Semua kelas'), ...ENTITY_CLASSES.map(c => React.createElement("button", { className: 'chip ' + (orgFilter === c.code ? 'active' : ''), key: c.code, onClick: () => setOrgFilter(c.code) }, c.label))])),
-                filteredDirectory.length === 0 && orgFilter !== 'Semua' && React.createElement("p", { className: "directory-note" }, "Belum ada entitas dengan sumber yang cukup untuk kelas ini. Kelas tetap tersedia agar data baru dapat ditambahkan tanpa mengubah taksonomi."),
+                filteredDirectory.length === 0 && orgFilter !== 'Semua' && React.createElement("p", { className: "directory-note" }, "Kami belum menemukan profil yang sesuai untuk kategori ini. Jika Anda mengenal studio, komunitas, lembaga, atau pelaku yang belum tercantum, bantu kami mengenalkannya."),
                 orgSections.map(sec => { const items = orgFilter === 'Semua' ? sec.items : sec.items.filter(x => x.classCode === orgFilter); return items.length ? React.createElement("section", { className: "directory-section", key: sec.id },
                     React.createElement("div", { className: "sectionhead" },
                         React.createElement("div", null,
@@ -3375,7 +3375,7 @@ function App() {
                             items.length,
                             " entitas")),
                     React.createElement("div", { className: "directory-grid studio-logo-grid" }, items.map(directoryTile))) : null; }),
-                React.createElement("p", { className: "directory-note" }, "Kelas tambahan akan berisi data setelah kandidat bersumber direkonsiliasi. Data lama hanya dipetakan jika jenisnya dapat dikenali; kategori yang belum memiliki entri tidak diisi dengan contoh rekaan. Monogram adalah placeholder, bukan logo resmi.")),
+                React.createElement("p", { className: "directory-note" }, "Direktori ini terus berkembang. Kami hanya menampilkan profil yang memiliki rujukan yang dapat ditelusuri. Jika logo belum tersedia, nama tetap kami tampilkan agar identitasnya tidak tertukar.")),
             page === 'festivals' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
@@ -3391,7 +3391,7 @@ function App() {
                         React.createElement("span", { className: "status-note live" }, "● Berlangsung")),
                     homeFestivalEvents.some(event => event.status === 'ongoing') ? React.createElement("div", { className: "festival-grid" }, homeFestivalEvents.filter(event => event.status === 'ongoing').map(homeFestivalCard)) : React.createElement("div", { className: "section-empty compact-empty" },
                         React.createElement("div", { className: "empty-mark" }, "◉"),
-                        React.createElement("div", null, React.createElement("b", null, "Belum ada acara berlangsung yang terverifikasi."),
+                        React.createElement("div", null, React.createElement("b", null, "Belum ada acara yang dapat kami pastikan sedang berlangsung."),
                             React.createElement("p", null, "Tanggal dan sumber resmi diperlukan untuk menampilkan status berlangsung.")),
                         React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Usulkan informasi"))),
                 (festivalTab === 'Semua' || festivalTab === 'soon') && React.createElement("section", { className: "festival-section", id: "soon" },
@@ -3401,7 +3401,7 @@ function App() {
                         React.createElement("span", { className: "status-note upcoming" }, "◷ Akan datang")),
                     homeFestivalEvents.some(event => event.status === 'upcoming') ? React.createElement("div", { className: "festival-grid" }, homeFestivalEvents.filter(event => event.status === 'upcoming').map(homeFestivalCard)) : React.createElement("div", { className: "section-empty compact-empty" },
                         React.createElement("div", { className: "empty-mark" }, "◷"),
-                        React.createElement("div", null, React.createElement("b", null, "Belum ada jadwal mendatang yang terverifikasi."),
+                        React.createElement("div", null, React.createElement("b", null, "Jadwal acara mendatang belum tersedia."),
                             React.createElement("p", null, "Kirim tanggal dan sumber resmi agar acara dapat ditampilkan.")),
                         React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Usulkan jadwal"))),
                 (festivalTab === 'Semua' || festivalTab === 'archive') && React.createElement("section", { className: "festival-section", id: "archive" },
@@ -3409,13 +3409,13 @@ function App() {
                         React.createElement("div", null, React.createElement("h2", null, "Riwayat terverifikasi"),
                             React.createElement("p", null, "Acara yang tanggal akhirnya telah lewat, bukan sekadar entri lama tanpa tanggal.")),
                         React.createElement("span", { className: "resultcount" }, pastFestivalEvents.length, " acara")),
-                    pastFestivalEvents.length ? React.createElement("div", { className: "festival-grid" }, pastFestivalEvents.map(event => homeFestivalCard({ ...event, status: 'archive', dateLabel: [event.start_date, event.end_date].filter(Boolean).join(' – ') }))) : React.createElement("p", { className: "festival-empty-inline" }, "Belum ada acara dengan tanggal selesai terverifikasi yang dapat dimasukkan ke riwayat.")),
+                    pastFestivalEvents.length ? React.createElement("div", { className: "festival-grid" }, pastFestivalEvents.map(event => homeFestivalCard({ ...event, status: 'archive', dateLabel: [event.start_date, event.end_date].filter(Boolean).join(' – ') }))) : React.createElement("p", { className: "festival-empty-inline" }, "Riwayat acara akan tampil di sini setelah tanggal penyelenggaraannya dapat dipastikan.")),
                 (festivalTab === 'Semua' || festivalTab === 'verify') && React.createElement("section", { className: "festival-section", id: "directory" },
                     React.createElement("div", { className: "sectionhead" },
-                        React.createElement("div", null, React.createElement("h2", null, "Direktori acara yang perlu dilengkapi"),
-                            React.createElement("p", null, "Nama dan catatan dari arsip sumber. Tanggal atau status tidak diasumsikan.")),
+                        React.createElement("div", null, React.createElement("h2", null, "Jelajahi penyelenggara dan acara"),
+                            React.createElement("p", null, "Kami sedang melengkapi informasi penyelenggara dan jadwal dari berbagai sumber.")),
                         React.createElement("span", { className: "resultcount" }, festivalDirectoryCandidates.length, " entri")),
-                    festivalDirectoryCandidates.length ? React.createElement("div", { className: "festival-grid" }, festivalDirectoryCandidates.map(festCard)) : React.createElement("p", { className: "festival-empty-inline" }, "Belum ada entri tambahan yang menunggu pelengkapan.")),
+                    festivalDirectoryCandidates.length ? React.createElement("div", { className: "festival-grid" }, festivalDirectoryCandidates.map(festCard)) : React.createElement("p", { className: "festival-empty-inline" }, "Belum ada catatan acara lain untuk ditampilkan.")),
                 React.createElement("p", { className: "directory-note" }, "Popularitas tidak menentukan kelayakan arsip. Status berlangsung, akan datang, dan riwayat hanya ditampilkan jika tanggal serta verifikasi mendukungnya. Entri tanpa jadwal tetap disimpan sebagai direktori, bukan diberi status acara.")),
             page === 'history' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
@@ -3460,7 +3460,7 @@ function App() {
                             "Merawat jejak.",
                             React.createElement("br", null),
                             "Menghubungkan cerita."),
-                        React.createElement("p", null, "AnimaSipar adalah ruang arsip, apresiasi, dan jejaring untuk karya serta pelaku animasi Indonesia."),
+                        React.createElement("p", null, "AnimaSipar merawat perjalanan animasi Indonesia. Di sini, karya, pembuat, studio, komunitas, dan berbagai jejak di baliknya saling terhubung agar lebih mudah ditemukan dan dikenal."),
                         React.createElement("div", { className: "hero-actions" },
                             React.createElement("button", { className: "primary", onClick: () => go('films') }, "Jelajahi arsip \u2197"))),
                     React.createElement("div", { className: "about-seal" },
@@ -3474,11 +3474,11 @@ function App() {
                         React.createElement("small", null, "EST. 2026 \u00B7 DIGITAL ARCHIVE"))),
                 React.createElement("section", { className: "section about-copy" },
                     React.createElement("h2", null, "Visi"),
-                    React.createElement("p", null, "Menjadi pintu masuk yang terhubung untuk mengenal, menemukan, dan merawat sejarah animasi Indonesia beserta orang-orang yang membangunnya."),
+                    React.createElement("p", null, "Membuka jalan bagi siapa pun untuk menemukan karya animasi Indonesia, mengenal para pembuatnya, dan memahami perjalanan yang membentuknya dari masa ke masa."),
                     React.createElement("h2", null, "Misi"),
-                    React.createElement("p", null, "Mengumpulkan jejak karya lintas zaman, menghubungkan judul dengan kreator dan institusi, membuka ruang dokumentasi proses produksi, serta menyediakan kalender kegiatan animasi yang dapat diperbarui oleh komunitas.")),
+                    React.createElement("p", null, "Kami menghimpun karya dari berbagai zaman dan latar, menghubungkannya dengan orang serta organisasi di balik proses kreatif, mendokumentasikan perjalanan produksinya, dan merawat kabar kegiatan animasi bersama komunitas.")),
                 React.createElement("section", { className: "section about-copy" },
-                    React.createElement("h2", null, "Basis data arsip"),
+                    React.createElement("h2", null, "Koleksi yang terus bertumbuh"),
                     React.createElement("p", null,
                         "Katalog ditransfer dari workbook ",
                         React.createElement("b", null, "Arsip Animasi Indonesia \u2014 Tahap 3: Trailer & Telusuran"),
@@ -3494,7 +3494,7 @@ function App() {
                     React.createElement("button", { className: "footer-brand", onClick: () => go('home') },
                         "Anima",
                         React.createElement("span", null, "Sipar")),
-                    React.createElement("p", null, "Arsip, apresiasi, dan jejaring untuk karya serta pelaku animasi Indonesia."),
+                    React.createElement("p", null, "Tempat menemukan karya, mengenal para pembuat, dan merawat perjalanan animasi Indonesia."),
                     React.createElement("small", null, "Menemukan karya. Mengenal pembuatnya. Merawat sejarahnya.")),
                 React.createElement("div", null,
                     React.createElement("h4", null, "Jelajahi"),
