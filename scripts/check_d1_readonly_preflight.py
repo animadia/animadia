@@ -27,7 +27,7 @@ def main() -> None:
         require(not re.search(r"\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|REINDEX)\b", statement, re.I),
                 f"Statement {index} contains a write/DDL keyword.")
     for required in ("sqlite_master", "pragma_table_info", "pragma_index_list",
-                     "pragma_index_info", "pragma_foreign_key_list",
+                     "pragma_index_xinfo", "pragma_foreign_key_list",
                      "d1_migrations", "schema_migrations"):
         require(required in clean, f"Inventory is missing {required}.")
     doc = DOC_PATH.read_text(encoding="utf-8")
