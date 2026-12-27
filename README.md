@@ -36,6 +36,16 @@ Bagi pengembang atau kontributor data, repositori ini menyimpan kode sumber penu
 * `data/` — Dataset induk (*master archive workbook*) dan audit sinkronisasi 587+ catatan sumber.
 * `docs/` — Dokumentasi teknis, model data, kebijakan lisensi, dan catatan pengembangan.
 
+## Direktori Ekosistem Animasi
+
+Direktori Studio & Institusi dikembangkan menuju direktori ekosistem yang mencakup studio, rumah produksi, pelaku independen, komunitas, asosiasi, sekolah, perguruan tinggi, institut, program pendidikan, laboratorium, inkubator, lembaga publik, yayasan, dan pendukung industri.
+
+- [Taksonomi kelas entitas dan peran ekosistem](docs/ECOSYSTEM_ENTITY_TAXONOMY.md)
+- [Panduan riset dan pengumpulan data untuk Meta AI](docs/META_AI_ECOSYSTEM_RESEARCH_GUIDE.md)
+- [Template CSV penambahan entitas](data/templates/ECOSYSTEM_ENTITY_INTAKE_TEMPLATE.csv)
+
+Kelas entitas direktori berbeda dari empat jenis akun pengguna. Data baru harus disertai sumber, status kandidat/verifikasi, dan pemeriksaan duplikasi. Dokumen dan template ini belum melakukan impor atau perubahan ke database produksi.
+
 ## Tata Kelola dan Arah Pengembangan
 
 Gunakan [AnimaSipar Master Improvement Plan](docs/ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md) sebagai acuan prioritas, kriteria penerimaan, keamanan, provenance, hak cipta, dan status implementasi. Dokumen ini membedakan rencana dari fitur yang sudah terbukti berjalan.
