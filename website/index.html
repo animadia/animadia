@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#812b3f"><link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=1"><meta name="description" content="AnimaSipar - Sistem v1: arsip, apresiasi, dan jejaring animasi Indonesia."><title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>
+<!doctype html><html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#812b3f"><link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=1"><meta name="description" content="AnimaSipar: rumah bagi arsip, cerita, dan jejaring animasi Indonesia."><title>AnimaSipar | Arsip Animasi Indonesia</title>
 <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script><script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script><script crossorigin src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script><script>
 (function(){
   try{
@@ -1125,7 +1125,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   const hexes=hexPositions.map(([x,y,r])=>'<polygon points="'+x+','+(y-r)+' '+(x+r*.86)+','+(y-r/2)+' '+(x+r*.86)+','+(y+r/2)+' '+x+','+(y+r)+' '+(x-r*.86)+','+(y+r/2)+' '+(x-r*.86)+','+(y-r/2)+'"/>').join('');
   const dots=[[90,15,1.5],[122,22,1],[145,48,1.4],[155,82,1.2],[145,116,1],[122,142,1.5],[90,151,1.2],[58,142,1],[35,116,1.5],[25,82,1],[35,48,1.2],[58,22,1.3],[90,31,1],[132,82,1],[90,133,1],[48,82,1]];
   const dotMarkup=dots.map(([x,y,r])=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'"/>').join('');
-  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Memuat halaman…</span>';
+  screen.innerHTML='<div class="asipar-loading-mark" aria-hidden="true"><svg viewBox="0 0 180 164" focusable="false"><g class="asipar-loading-dots">'+dotMarkup+'</g><g class="asipar-loading-hexes">'+hexes+'</g></svg></div><span class="asipar-loading-sr">Sebentar, kami siapkan halaman ini…</span>';
   document.body.appendChild(screen);
   const pending=new Set();
   let sequence=0,delayTimer=null,visible=false;
@@ -1731,6 +1731,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         studioProfileSlug: clean(row.studio_profile_slug),
         bannerUrl: clean(row.banner_url),
         category: clean(row.production_category),
+        archiveCategory: clean(row.archive_category || row.archive_category_code || row.archive_categories),
         festival: clean(row.festival_or_path),
         note: clean(row.year_or_period_note) || clean(row.synopsis),
         year: row.release_year || null,
@@ -1806,6 +1807,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       }
     }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
+    db.verifiedFestivalEvents = events.filter(row => row.verification_status === 'verified' && row.event_name).map(row => ({ ...row, 'Nama Festival / Platform': row.event_name, 'Jenis': row.event_type || 'Festival / acara', 'Kota / Basis': row.city_or_region || row.venue_or_address || 'Lokasi belum tercatat', 'Poster URL': row.poster_url || '' }));
     db.homeFestivalEvents = events
       .filter(row => row.verification_status === 'verified' && row.event_name && ['upcoming', 'ongoing'].includes(String(row.status || '').toLowerCase()))
       .map(row => ({
@@ -1832,6 +1834,9 @@ const DB = window.ANIMASIPAR_DATA;
 const posterColors = [['#5e2638', '#c06a78'], ['#344b55', '#7896a0'], ['#7a4939', '#c88b68'], ['#51414b', '#a67880'], ['#31554d', '#80a497'], ['#762d43', '#d17d87'], ['#473b34', '#b69a73']];
 const orgColors = [['#eee4df', '#b98783'], ['#e7e2d8', '#89949a'], ['#e6dfd8', '#b28a72'], ['#ece2e2', '#a77780'], ['#e0e9e2', '#78978b'], ['#eee5dc', '#b99a72']];
 const festivalColors = [['#4a1d2d', '#b95c6a'], ['#293d48', '#75949d'], ['#5a3d32', '#c38a60'], ['#2d4d45', '#7fa58f'], ['#593044', '#bd7182']];
+const ARCHIVE_CATEGORIES = [{code:'FILM',label:'Film animasi'},{code:'SERIES',label:'Serial animasi'},{code:'DIGITAL',label:'Animasi digital'},{code:'COMMERCIAL',label:'Animasi komersial'},{code:'EXPERIMENTAL',label:'Animasi eksperimental'},{code:'INTERACTIVE',label:'Animasi interaktif'},{code:'EDUCATIONAL',label:'Animasi pendidikan'},{code:'TRADITIONAL',label:'Animasi tradisional'}];
+const ENTITY_CLASSES = [{code:'STU',label:'Studio'},{code:'PRD',label:'Rumah produksi'},{code:'IND',label:'Independen / kolektif'},{code:'COM',label:'Komunitas'},{code:'ORG',label:'Organisasi / asosiasi'},{code:'SMK',label:'SMK / sekolah kejuruan'},{code:'UNI',label:'Perguruan tinggi'},{code:'INS',label:'Institut'},{code:'PRO',label:'Program pendidikan'},{code:'LAB',label:'Laboratorium / riset'},{code:'INC',label:'Inkubator / akselerator'},{code:'GOV',label:'Lembaga publik'},{code:'FND',label:'Yayasan / nirlaba'},{code:'SUP',label:'Pendukung industri'}];
+const inferEntityClass = (value, fallback) => { const v=String(value||'').toLowerCase(); if(/rumah produksi|production house|production company/.test(v))return 'PRD'; if(/independen|independent|kolektif|collective/.test(v))return 'IND'; if(/komunitas|community/.test(v))return 'COM'; if(/asosiasi|organisasi|association|organization/.test(v))return 'ORG'; if(/smk|sekolah|vocational/.test(v))return 'SMK'; if(/institut/.test(v))return 'INS'; if(/universitas|university|politeknik|akademi|perguruan tinggi|sekolah tinggi/.test(v))return 'UNI'; if(/program studi|kursus|pelatihan|bootcamp|program pendidikan/.test(v))return 'PRO'; if(/laboratorium|laboratory|pusat riset|research lab/.test(v))return 'LAB'; if(/inkubator|accelerator/.test(v))return 'INC'; if(/kementerian|dinas|pemerintah|badan publik/.test(v))return 'GOV'; if(/yayasan|foundation|nirlaba/.test(v))return 'FND'; if(/vfx|post.production|distribusi|rendering|lokalisasi/.test(v))return 'SUP'; if(/studio/.test(v))return 'STU'; return fallback||'STU'; };
 const clean = v => !v || v === '—' ? '' : String(v).trim();
 const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
 const yearOf = f => f.year || ((String(f.note || '').match(/\b(19|20)\d{2}\b/) || [])[0] || null);
@@ -1960,7 +1965,7 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
       React.createElement("span",{className:"calendar-icon","aria-hidden":"true"},"▦")),
     popover);
 }
-const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',about:'/about'};
+const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',knowledge:'/knowledge',about:'/about'};
 function readAppRoute(){
   const url=new URL(window.location.href);
   const legacyProfile=url.searchParams.get('profile');
@@ -1994,7 +1999,7 @@ function App() {
     const [filmVisibleCount,setFilmVisibleCount] = useState(48);
     const filmLoadMoreRef = useRef(null);
     window.__ANIMASIPAR_CURRENT_PAGE = page;
-    const [filmCategory, setFilmCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
+    const [filmCategory, setFilmCategory] = useState('Semua'), [archiveCategory, setArchiveCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
     const [slide, setSlide] = useState(0), [selectedFilm, setSelectedFilm] = useState(null), [selectedOrg, setSelectedOrg] = useState(null), [selectedCreator, setSelectedCreator] = useState(null), [selectedFestival, setSelectedFestival] = useState(null), [modal, setModal] = useState('');
     const [festivalUpdates, setFestivalUpdates] = useState([]);
@@ -2078,7 +2083,7 @@ function App() {
       const headers = { 'Content-Type': 'application/json', 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}), ...(options.headers || {}) };
       const response = await fetch(API + path, { ...options, credentials: 'include', headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { const error = new Error(data.error || data.message || 'Permintaan akun gagal.'); error.data = data; error.status = response.status; throw error; }
+      if (!response.ok) { const error = new Error(data.error || data.message || 'Kami belum dapat memproses permintaan ini. Silakan coba kembali.'); error.data = data; error.status = response.status; throw error; }
       return data;
     };
     const authUpload = async (path, formData) => {
@@ -2086,7 +2091,7 @@ function App() {
       const headers = { 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}) };
       const response = await fetch(API + path, { method: 'POST', body: formData, credentials: 'include', headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { const error = new Error(data.error || data.message || 'Upload file gagal.'); error.status = response.status; throw error; }
+      if (!response.ok) { const error = new Error(data.error || data.message || 'File belum berhasil diunggah. Periksa koneksi dan coba kembali.'); error.status = response.status; throw error; }
       return data;
     };
     useEffect(() => {
@@ -2200,7 +2205,7 @@ function App() {
         return; const timer = setInterval(() => setSlide(s => (s + 1) % banners.length), 8000); return () => clearInterval(timer); }, [banners.length]);
     const filmSearchIndex = useMemo(() => films.map(f => ({
       film:f,
-      text:[f.title,f.creator,f.studio,f.note,f.category,f.festival,f.trailer,f.source,yearOf(f),f.aliases,f.alternative_titles,f.director,f.animator,f.technique,f.platform].filter(Boolean).join(' ').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+      text:[f.title,f.creator,f.studio,f.note,f.category,f.archiveCategory,f.festival,f.trailer,f.source,yearOf(f),f.aliases,f.alternative_titles,f.director,f.animator,f.technique,f.platform].filter(Boolean).join(' ').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
     })),[films, archiveSyncRevision]);
     const deferredSearchQuery=React.useDeferredValue(query);
     const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
@@ -2208,11 +2213,14 @@ function App() {
         const f=entry.film;
         const match = !normalizedFilmQuery || normalizedFilmQuery.split(/\\s+/).filter(Boolean).every(token => entry.text.includes(token));
         const cat = filmCategory === 'Semua' || (filmCategory === 'Studio' && f.category === 'Studio / Tim') || (filmCategory === 'Kampus' && f.category === 'Kampus') || (filmCategory === 'Sekolah' && f.category === 'Sekolah') || (filmCategory === 'Belum Terverifikasi' && String(f.category || '').toLowerCase() === 'belum terverifikasi');
+        const archiveValues = [f.archiveCategory, ...(Array.isArray(f.archiveCategories) ? f.archiveCategories : [])].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
+        const selectedArchive = ARCHIVE_CATEGORIES.find(c => c.code === archiveCategory);
+        const archiveCat = archiveCategory === 'Semua' || archiveValues.includes(archiveCategory.toLowerCase()) || (!!selectedArchive && archiveValues.includes(selectedArchive.label.toLowerCase()));
         const y = yearOf(f);
         const yn = Number(y) || 0;
         const yr = period === 'Semua tahun' || (period === 'Sebelum 2000' && y && yn < 2000) || (period === '2000–2019' && y && yn >= 2000 && yn <= 2019) || (period === '2020 ke atas' && y && yn >= 2020) || (period === 'Tahun belum diketahui' && !y);
-        return match && cat && yr;
-    }).map(entry=>entry.film), [filmSearchIndex, normalizedFilmQuery, filmCategory, period]);
+        return match && cat && archiveCat && yr;
+    }).map(entry=>entry.film), [filmSearchIndex, normalizedFilmQuery, filmCategory, archiveCategory, period]);
     const shown = useMemo(() => [...filtered].sort((a, b) => sort === 'Terbaru' ? ((Number(yearOf(b)) || 0) - (Number(yearOf(a)) || 0)) : sort === 'A–Z' ? a.title.localeCompare(b.title, 'id') : sort === 'Populer' ? ((popCount[fkey(b.title)] || 0) - (popCount[fkey(a.title)] || 0)) : ((Number(yearOf(a)) || 9999) - (Number(yearOf(b)) || 9999))), [filtered, sort, popCount]);
     const visibleFilmCards=useMemo(()=>shown.slice(0,filmVisibleCount),[shown,filmVisibleCount]);
     useEffect(()=>{setFilmVisibleCount(48);},[normalizedFilmQuery,filmCategory,period,sort]);
@@ -2249,6 +2257,11 @@ function App() {
         })
         .sort((a, b) => (a.status === b.status ? String(a.start_date || '9999-12-31').localeCompare(String(b.start_date || '9999-12-31')) : a.status === 'ongoing' ? -1 : 1));
     }, [archiveSyncRevision]);
+    const verifiedFestivalEvents = useMemo(() => Array.isArray(DB.verifiedFestivalEvents) ? DB.verifiedFestivalEvents : [], [archiveSyncRevision]);
+    const verifiedFestivalNames = new Set(verifiedFestivalEvents.map(event => norm(event.event_name || event['Nama Festival / Platform'])));
+    const festivalDirectoryCandidates = DB.festivals.filter(event => !verifiedFestivalNames.has(norm(event['Nama Festival / Platform'])));
+    const todayJakarta = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+    const pastFestivalEvents = verifiedFestivalEvents.filter(event => event.end_date && String(event.end_date).slice(0,10) < todayJakarta);
     const go = (p,options={}) => {
       const nextQuery=options.query!==undefined?String(options.query):query;
       const nextUrl=appPageUrl(p,nextQuery),currentUrl=window.location.pathname+window.location.search;
@@ -2317,7 +2330,7 @@ function App() {
         if(creditsData?.ok){
           setFilmCredits(old=>({...old,[film.id]:Array.isArray(creditsData.results)?creditsData.results:[]}));
         }
-      }catch(error){console.warn('Gagal memuat diskusi film',error);}
+      }catch(error){console.warn('Diskusi film belum dapat dimuat',error);}
     };
     const writeOverlayAddress = (parameter, value, replace=false) => {
       const url=new URL(window.location.href);
@@ -2351,7 +2364,7 @@ function App() {
       setHistory(old => [f.id, ...old.filter(id => id !== f.id)].slice(0, 18));
       setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 }));
     };
-    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
+    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setArchiveCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
     const findOrg = (name,organizationId=null,profileSlug=null) => {
       const linked=organizationId?directory.find(x=>String(x.organizationId||'')===String(organizationId)):null;
       if(linked)return {...linked,profileSlug:profileSlug||linked.profileSlug||null};
@@ -2446,8 +2459,11 @@ function App() {
                 React.createElement("i", { className: 'presence ' + presence(c.name) }))),
         React.createElement("span", { className: "creatorname" }, c.name),
         React.createElement("span", { className: "creatorrole" }, "Sutradara / Kreator"));
-    const orgSections = [{ id: 'studio', title: 'Studio & rumah produksi', subtitle: 'Studio dan tim produksi yang tercatat dalam arsip.', items: studios }, { id: 'community', title: 'Komunitas & asosiasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Sekolah & kampus', subtitle: 'Institusi pendidikan yang muncul pada arsip.', items: campuses }];
-    const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || (orgFilter === 'Studio' && x.type === 'Studio') || (orgFilter === 'Komunitas' && x.type === 'Komunitas') || (orgFilter === 'Sekolah' && x.type === 'Sekolah') || (orgFilter === 'Kampus' && x.type === 'Kampus'));
+    studios.forEach(x => { x.classCode = inferEntityClass(x.category || x.note || x.name, 'STU'); });
+    communities.forEach(x => { x.classCode = inferEntityClass(x.category || x.name, 'COM'); });
+    campuses.forEach(x => { x.classCode = inferEntityClass(x.category || x.type || x.name, /SMK|Sekolah/i.test(x.category || x.type || '') ? 'SMK' : 'UNI'); });
+    const orgSections = [{ id: 'studio', title: 'Studio, rumah produksi & independen', subtitle: 'Unit produksi dan pelaku yang tercatat pada sumber arsip.', items: studios }, { id: 'community', title: 'Komunitas & organisasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Pendidikan & institusi', subtitle: 'Sekolah, perguruan tinggi, dan institut yang muncul pada arsip.', items: campuses }];
+    const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || x.classCode === orgFilter);
     const directoryTile = org => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name }, logoButton(org));
     const festCard = x => React.createElement("button", { className: "festival-card", key: x['Nama Festival / Platform'], onClick: () => setSelectedFestival(x) },
         React.createElement("div", { className: "festival-poster", style: { '--f1': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][1] } },
@@ -2466,7 +2482,7 @@ function App() {
           event['Poster URL'] ? React.createElement("img", { className: "festival-photo", src: event['Poster URL'], alt: 'Poster ' + name, loading: "lazy" }) : React.createElement(React.Fragment, null,
             React.createElement("span", { className: "fest-artline" }),
             React.createElement("span", { className: "fest-name" }, name)),
-          React.createElement("span", { className: "home-festival-status " + (event.status === 'ongoing' ? 'is-live' : 'is-upcoming') }, event.status === 'ongoing' ? 'Sedang berlangsung' : 'Coming Soon')),
+          React.createElement("span", { className: "home-festival-status " + (event.status === 'ongoing' ? 'is-live' : 'is-upcoming') }, event.status === 'ongoing' ? 'Sedang berlangsung' : event.status === 'archive' ? 'Telah selesai' : 'Coming Soon')),
         React.createElement("span", { className: "festmeta" },
           React.createElement("b", null, name),
           React.createElement("small", null, event.dateLabel || 'Tanggal belum tercatat'),
@@ -2623,7 +2639,7 @@ function App() {
       }
       try{
         const response=await fetch(API+'/api/v1/profiles/@'+encodeURIComponent(key),{credentials:'include',headers:{'X-Device-ID':deviceId}});
-        const data=await response.json();if(!response.ok)throw new Error(data.error||'Profil tidak ditemukan.');setProfileView(data);
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'Profil yang dicari belum tersedia.');setProfileView(data);
       }catch(error){setProfileView({error:error.message});}
       window.scrollTo({top:0,behavior:'smooth'});
     };
@@ -2979,7 +2995,7 @@ function App() {
         player=React.createElement("div",{className:"film-video-empty"},
           React.createElement("span",{className:"film-video-empty-icon"},"▶"),
           React.createElement("b",null,"Belum ada video yang tercatat"),
-          React.createElement("small",null,"Trailer, teaser, atau tautan Vimeo/YouTube akan ditampilkan di area ini setelah terverifikasi."));
+          React.createElement("small",null,"Tautan trailer atau video akan muncul di sini setelah sumbernya dapat dipastikan."));
       }
       const providerLabel=String(activeVideo?.provider||"").toLowerCase()==="vimeo"?"Vimeo"
         :String(activeVideo?.provider||"").toLowerCase()==="youtube"?"YouTube"
@@ -3109,7 +3125,7 @@ function App() {
             React.createElement("button", { className: "brand", onClick: () => go('home') },
                 "Anima",
                 React.createElement("span", null, "Sipar")),
-            React.createElement("nav", { className: "topnav" }, [['films', 'Film'], ['studios', 'Studio'], ['festivals', 'Festival']].map(([p, t]) => React.createElement("button", { key: p, className: page === p ? 'active' : '', onClick: () => go(p) }, t))),
+            React.createElement("nav", { className: "topnav" }, [['films', 'Karya'], ['studios', 'Ekosistem'], ['festivals', 'Festival'], ['knowledge', 'Prinsip']].map(([p, t]) => React.createElement("button", { key: p, className: page === p ? 'active' : '', onClick: () => go(p) }, t))),
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
@@ -3168,8 +3184,8 @@ function App() {
                                 React.createElement("b", null, films.length),
                                 React.createElement("small", null, "Judul terarsip")),
                             React.createElement("div", null,
-                                React.createElement("b", null, DB.studios.length),
-                                React.createElement("small", null, "Studio tercatat")),
+                                React.createElement("b", null, directory.length),
+                                React.createElement("small", null, "Entitas ekosistem")),
                             React.createElement("div", null,
                                 React.createElement("b", null, DB.festivals.length),
                                 React.createElement("small", null, "Festival & platform")))),
@@ -3207,8 +3223,8 @@ function App() {
                             ["Karya & arsip", "Jelajahi katalog karya animasi dan telusuri berdasarkan judul, nama pembuat, sumber, serta periode.", "films", "▤", "Buka katalog"],
                             ["Studio & industri", "Kenali studio, rumah produksi, dan organisasi yang tercatat dalam ekosistem animasi.", "studios", "▦", "Jelajahi direktori"],
                             ["Festival & acara", "Temukan festival, agenda, dan jejak penayangan yang terdokumentasi.", "festivals", "▧", "Lihat acara"],
-                            ["Sejarah & linimasa", "Susuri catatan perjalanan animasi Indonesia dari berbagai periode.", "history", "◷", "Jelajahi sejarah"],
-                            ["Pengetahuan & dokumentasi", "Kenali misi, prinsip pengarsipan, sumber, dan dokumentasi AnimaSipar.", "about", "▤", "Baca dokumentasi"],
+                            ["Riwayat pribadi", "Lihat karya yang pernah dibuka pada perangkat ini.", "history", "◷", "Buka riwayat"],
+                            ["Prinsip & cakupan arsip", "Pelajari delapan kategori karya, sumber, dan standar dokumentasi.", "knowledge", "▤", "Baca prinsip"],
                             ["Bantu melengkapi arsip", "Kirim koreksi atau informasi bersumber agar catatan arsip semakin akurat.", "contribute", "+", "Berkontribusi"]
                         ].map(([title, description, destination, symbol, action]) =>
                             React.createElement("button", {
@@ -3309,15 +3325,18 @@ function App() {
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
                         React.createElement("div", { className: "eyebrow ink" }, "KATALOG KARYA"),
-                        React.createElement("h1", null, "Film animasi Indonesia"),
-                        React.createElement("p", null, "Temukan judul berdasarkan tahun, kategori produksi, kreator, studio, dan catatan arsip.")),
+                        React.createElement("h1", null, "Karya animasi Indonesia"),
+                        React.createElement("p", null, "Arsip lintas format, media, periode, teknik, dan jalur produksi. Popularitas bukan syarat pencatatan.")),
                     React.createElement("span", { className: "resultcount" },
                         shown.length.toLocaleString('id-ID'),
                         " judul")),
                 React.createElement("div", { className: "filter-panel" },
                     React.createElement("div", { className: "filter-line" },
-                        React.createElement("div", { className: "filter-label" }, "Kategori"),
+                        React.createElement("div", { className: "filter-label" }, "Konteks produksi"),
                         React.createElement("div", { className: "chips" }, ['Semua', 'Studio', 'Kampus', 'Sekolah', 'Belum Terverifikasi'].map(t => React.createElement("button", { className: 'chip ' + (filmCategory === t ? 'active' : ''), key: t, onClick: () => setFilmCategory(t) }, t)))),
+                    React.createElement("div", { className: "filter-line archive-category-filter" },
+                        React.createElement("div", { className: "filter-label" }, "Jenis arsip"),
+                        React.createElement("div", { className: "chips" }, [React.createElement("button", { className: 'chip ' + (archiveCategory === 'Semua' ? 'active' : ''), key: 'all', onClick: () => setArchiveCategory('Semua') }, 'Semua jenis'), ...ARCHIVE_CATEGORIES.map(c => React.createElement("button", { className: 'chip ' + (archiveCategory === c.code ? 'active' : ''), key: c.code, onClick: () => setArchiveCategory(c.code) }, c.label))])),
                     React.createElement("div", { className: "filter-line" },
                         React.createElement("div", { className: "filter-label" }, "Periode"),
                         React.createElement("div", { className: "chips" }, ['Semua tahun', 'Sebelum 2000', '2000–2019', '2020 ke atas', 'Tahun belum diketahui'].map(t => React.createElement("button", { className: 'chip ' + (period === t ? 'active' : ''), key: t, onClick: () => setPeriod(t) }, t))),
@@ -3329,8 +3348,8 @@ function App() {
                                 React.createElement("option", null, "Populer"),
                                 React.createElement("option", null, "A\u2013Z")))),
                     React.createElement("div", { className: "filter-bottom" },
-                        React.createElement("span", null, query ? `Pencarian: “${query}”` : 'Cari dapat mencakup catatan, deskripsi arsip, dan kredit produksi.'),
-                        React.createElement("button", { onClick: () => { setFilmCategory('Semua'); setPeriod('Semua tahun'); setSort('Terlama'); go('films',{query:''}); } }, "Reset filter \u21BA"))),
+                        React.createElement("span", null, query ? `Pencarian: “${query}”` : 'Pencarian mencakup catatan, sumber, deskripsi, dan kredit. Filter jenis arsip hanya cocok dengan metadata kategori arsip yang tercatat.'),
+                        React.createElement("button", { onClick: () => { setFilmCategory('Semua'); setArchiveCategory('Semua'); setPeriod('Semua tahun'); setSort('Terlama'); go('films',{query:''}); } }, "Reset filter \u21BA"))),
                 shown.length ? React.createElement(React.Fragment, null, React.createElement("div", { className: "grid" }, visibleFilmCards.map(filmCard)), visibleFilmCards.length < shown.length && React.createElement("div", { ref: filmLoadMoreRef, className: "film-load-sentinel", "aria-hidden": true, style: { height: '1px' } })) : React.createElement("div", { className: "empty-state" },
                     React.createElement("b", null, "Tidak ada judul yang cocok."),
                     React.createElement("p", null, "Ubah kata pencarian atau longgarkan filter yang sedang aktif."),
@@ -3339,66 +3358,65 @@ function App() {
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
                         React.createElement("div", { className: "eyebrow ink" }, "EKOSISTEM ANIMASI"),
-                        React.createElement("h1", null, "Studio & institusi"),
-                        React.createElement("p", null, "Direktori identitas studio, komunitas, sekolah, dan kampus yang tercatat dalam arsip.")),
+                        React.createElement("h1", null, "Direktori ekosistem animasi"),
+                        React.createElement("p", null, "Studio, rumah produksi, pelaku independen, komunitas, organisasi, pendidikan, riset, lembaga publik, dan pendukung industri.")),
                     React.createElement("span", { className: "resultcount" },
                         filteredDirectory.length,
                         " identitas")),
                 React.createElement("div", { className: "filter-panel directory-filter" },
-                    React.createElement("div", { className: "chips" }, ['Semua', 'Studio', 'Komunitas', 'Sekolah', 'Kampus'].map(t => React.createElement("button", { className: 'chip ' + (orgFilter === t ? 'active' : ''), key: t, onClick: () => setOrgFilter(t) }, t)))),
-                orgSections.map(sec => { const items = orgFilter === 'Semua' ? sec.items : sec.items.filter(x => x.type === orgFilter); return items.length ? React.createElement("section", { className: "directory-section", key: sec.id },
+                    React.createElement("div", { className: "chips" }, [React.createElement("button", { className: 'chip ' + (orgFilter === 'Semua' ? 'active' : ''), key: 'all', onClick: () => setOrgFilter('Semua') }, 'Semua kelas'), ...ENTITY_CLASSES.map(c => React.createElement("button", { className: 'chip ' + (orgFilter === c.code ? 'active' : ''), key: c.code, onClick: () => setOrgFilter(c.code) }, c.label))])),
+                filteredDirectory.length === 0 && orgFilter !== 'Semua' && React.createElement("p", { className: "directory-note" }, "Kami belum menemukan profil yang sesuai untuk kategori ini. Jika Anda mengenal studio, komunitas, lembaga, atau pelaku yang belum tercantum, bantu kami mengenalkannya."),
+                orgSections.map(sec => { const items = orgFilter === 'Semua' ? sec.items : sec.items.filter(x => x.classCode === orgFilter); return items.length ? React.createElement("section", { className: "directory-section", key: sec.id },
                     React.createElement("div", { className: "sectionhead" },
                         React.createElement("div", null,
                             React.createElement("h2", null, sec.title),
                             React.createElement("p", null, sec.subtitle)),
                         React.createElement("span", { className: "resultcount" },
                             items.length,
-                            " logo")),
+                            " entitas")),
                     React.createElement("div", { className: "directory-grid studio-logo-grid" }, items.map(directoryTile))) : null; }),
-                React.createElement("p", { className: "directory-note" }, "Logo resmi belum tersedia pada workbook sumber. Monogram di atas hanya placeholder netral, bukan identitas resmi. Arahkan kursor selama 0,8 detik untuk melihat nama dan domisili, atau tekan logonya untuk membuka profil.")),
+                React.createElement("p", { className: "directory-note" }, "Direktori ini terus berkembang. Kami hanya menampilkan profil yang memiliki rujukan yang dapat ditelusuri. Jika logo belum tersedia, nama tetap kami tampilkan agar identitasnya tidak tertukar.")),
             page === 'festivals' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
-                        React.createElement("div", { className: "eyebrow ink" }, "AGENDA & EKOSISTEM"),
-                        React.createElement("h1", null, "Festival dan acara"),
-                        React.createElement("p", null, "Festival, market, screening, podcast, event kampus, dan kegiatan komunitas.")),
+                        React.createElement("div", { className: "eyebrow ink" }, "AGENDA & JEJAK DISTRIBUSI"),
+                        React.createElement("h1", null, "Festival, pemutaran & peristiwa"),
+                        React.createElement("p", null, "Dokumentasi festival, market, screening, pameran, acara pendidikan, komunitas, dan jalur distribusi animasi.")),
                     React.createElement("button", { className: "action", onClick: () => setModal('event') }, "+ Usulkan acara")),
-                React.createElement("div", { className: "festival-tabs" }, [['Semua', 'Semua status'], ['ongoing', 'Terbaru / Populer'], ['soon', 'Coming Soon'], ['archive', 'Arsip'], ['verify', 'Perlu verifikasi']].map(([v, t]) => React.createElement("button", { className: festivalTab === v ? 'active' : '', key: v, onClick: () => setFestivalTab(v) }, t))),
+                React.createElement("div", { className: "festival-tabs" }, [['Semua', 'Semua'], ['ongoing', 'Sedang berlangsung'], ['soon', 'Akan datang'], ['archive', 'Riwayat terverifikasi'], ['verify', 'Direktori / perlu verifikasi']].map(([v, t]) => React.createElement("button", { className: festivalTab === v ? 'active' : '', key: v, onClick: () => setFestivalTab(v) }, t))),
                 (festivalTab === 'Semua' || festivalTab === 'ongoing') && React.createElement("section", { className: "festival-section", id: "ongoing" },
                     React.createElement("div", { className: "sectionhead" },
-                        React.createElement("div", null,
-                            React.createElement("h2", null, "Terbaru / Populer"),
-                            React.createElement("p", null, "Acara yang sedang berlangsung dan aktif diperbarui.")),
-                        React.createElement("span", { className: "status-note live" }, "\u25CF Berlangsung")),
-                    React.createElement("div", { className: "section-empty compact-empty" },
-                        React.createElement("div", { className: "empty-mark" }, "\u25C9"),
-                        React.createElement("div", null,
-                            React.createElement("b", null, "Belum ada acara dengan periode berlangsung yang terverifikasi."),
-                            React.createElement("p", null, "Entri tanpa tanggal mulai dan selesai tidak dimasukkan ke bagian ini.")),
-                        React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Tambahkan informasi"))),
+                        React.createElement("div", null, React.createElement("h2", null, "Sedang berlangsung"),
+                            React.createElement("p", null, "Hanya acara dengan status dan periode yang telah diverifikasi.")),
+                        React.createElement("span", { className: "status-note live" }, "● Berlangsung")),
+                    homeFestivalEvents.some(event => event.status === 'ongoing') ? React.createElement("div", { className: "festival-grid" }, homeFestivalEvents.filter(event => event.status === 'ongoing').map(homeFestivalCard)) : React.createElement("div", { className: "section-empty compact-empty" },
+                        React.createElement("div", { className: "empty-mark" }, "◉"),
+                        React.createElement("div", null, React.createElement("b", null, "Belum ada acara yang dapat kami pastikan sedang berlangsung."),
+                            React.createElement("p", null, "Tanggal dan sumber resmi diperlukan untuk menampilkan status berlangsung.")),
+                        React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Usulkan informasi"))),
                 (festivalTab === 'Semua' || festivalTab === 'soon') && React.createElement("section", { className: "festival-section", id: "soon" },
                     React.createElement("div", { className: "sectionhead" },
-                        React.createElement("div", null,
-                            React.createElement("h2", null, "Coming Soon"),
-                            React.createElement("p", null, "Acara mendatang dengan tanggal penyelenggaraan yang sudah dipastikan.")),
-                        React.createElement("span", { className: "status-note upcoming" }, "\u25F7 Akan datang")),
-                    React.createElement("div", { className: "section-empty compact-empty" },
-                        React.createElement("div", { className: "empty-mark" }, "\u25F7"),
-                        React.createElement("div", null,
-                            React.createElement("b", null, "Belum ada jadwal mendatang yang terverifikasi."),
-                            React.createElement("p", null, "Kirim tanggal dan sumber resmi agar festival dapat ditampilkan di sini.")),
+                        React.createElement("div", null, React.createElement("h2", null, "Akan datang"),
+                            React.createElement("p", null, "Jadwal mendatang dengan sumber dan tanggal terverifikasi.")),
+                        React.createElement("span", { className: "status-note upcoming" }, "◷ Akan datang")),
+                    homeFestivalEvents.some(event => event.status === 'upcoming') ? React.createElement("div", { className: "festival-grid" }, homeFestivalEvents.filter(event => event.status === 'upcoming').map(homeFestivalCard)) : React.createElement("div", { className: "section-empty compact-empty" },
+                        React.createElement("div", { className: "empty-mark" }, "◷"),
+                        React.createElement("div", null, React.createElement("b", null, "Jadwal acara mendatang belum tersedia."),
+                            React.createElement("p", null, "Kirim tanggal dan sumber resmi agar acara dapat ditampilkan.")),
                         React.createElement("button", { className: "empty-action", onClick: () => setModal('event') }, "Usulkan jadwal"))),
-                festivalTab === 'archive' && React.createElement("p", { className: "festival-empty-inline" }, "Belum ada festival yang dapat dipastikan sudah selesai dan tidak aktif dari data arsip saat ini."),
-                (festivalTab === 'Semua' || festivalTab === 'verify') && React.createElement("section", { className: "festival-section", id: "verify" },
+                (festivalTab === 'Semua' || festivalTab === 'archive') && React.createElement("section", { className: "festival-section", id: "archive" },
                     React.createElement("div", { className: "sectionhead" },
-                        React.createElement("div", null,
-                            React.createElement("h2", null, "Menunggu verifikasi jadwal"),
-                            React.createElement("p", null, "Nama, jenis, dan domisili yang tercatat pada rekap Excel. Status belum diasumsikan.")),
-                        React.createElement("span", { className: "resultcount" },
-                            DB.festivals.length,
-                            " entri")),
-                    React.createElement("div", { className: "festival-grid" }, DB.festivals.map(festCard))),
-                React.createElement("p", { className: "directory-note" }, "Workbook belum menyediakan tanggal mulai/selesai, status aktif, harga tiket, poster resmi, dan mitra untuk setiap entri. Informasi yang belum tersedia tidak ditampilkan sebagai status acara.")),
+                        React.createElement("div", null, React.createElement("h2", null, "Riwayat terverifikasi"),
+                            React.createElement("p", null, "Acara yang tanggal akhirnya telah lewat, bukan sekadar entri lama tanpa tanggal.")),
+                        React.createElement("span", { className: "resultcount" }, pastFestivalEvents.length, " acara")),
+                    pastFestivalEvents.length ? React.createElement("div", { className: "festival-grid" }, pastFestivalEvents.map(event => homeFestivalCard({ ...event, status: 'archive', dateLabel: [event.start_date, event.end_date].filter(Boolean).join(' – ') }))) : React.createElement("p", { className: "festival-empty-inline" }, "Riwayat acara akan tampil di sini setelah tanggal penyelenggaraannya dapat dipastikan.")),
+                (festivalTab === 'Semua' || festivalTab === 'verify') && React.createElement("section", { className: "festival-section", id: "directory" },
+                    React.createElement("div", { className: "sectionhead" },
+                        React.createElement("div", null, React.createElement("h2", null, "Jelajahi penyelenggara dan acara"),
+                            React.createElement("p", null, "Kami sedang melengkapi informasi penyelenggara dan jadwal dari berbagai sumber.")),
+                        React.createElement("span", { className: "resultcount" }, festivalDirectoryCandidates.length, " entri")),
+                    festivalDirectoryCandidates.length ? React.createElement("div", { className: "festival-grid" }, festivalDirectoryCandidates.map(festCard)) : React.createElement("p", { className: "festival-empty-inline" }, "Belum ada catatan acara lain untuk ditampilkan.")),
+                React.createElement("p", { className: "directory-note" }, "Popularitas tidak menentukan kelayakan arsip. Status berlangsung, akan datang, dan riwayat hanya ditampilkan jika tanggal serta verifikasi mendukungnya. Entri tanpa jadwal tetap disimpan sebagai direktori, bukan diberi status acara.")),
             page === 'history' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
@@ -3411,6 +3429,29 @@ function App() {
                     React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
             page === 'profile' && renderProfilePage(),
+            page === 'knowledge' && React.createElement(React.Fragment, null,
+                React.createElement("div", { className: "page-intro" },
+                    React.createElement("div", null,
+                        React.createElement("div", { className: "eyebrow ink" }, "PRINSIP & METODE"),
+                        React.createElement("h1", null, "Cakupan arsip AnimaSipar"),
+                        React.createElement("p", null, "Ruang dokumentasi terbuka untuk karya, pelaku, lembaga, peristiwa, dan pengetahuan animasi yang memiliki hubungan terdokumentasi dengan Indonesia."))),
+                React.createElement("section", { className: "section about-copy" },
+                    React.createElement("h2", null, "Apa yang dapat diarsipkan?"),
+                    React.createElement("p", null, "Karya tidak harus populer, berdurasi panjang, diproduksi secara komersial, atau masih dapat ditonton. Karya lama, eksperimental, independen, tugas pendidikan, karya yang tidak lagi dapat diakses, dan jejak produksi tetap dapat didokumentasikan dengan status serta sumber yang jujur."),
+                    React.createElement("h2", null, "Delapan kategori utama karya"),
+                    React.createElement("div", { className: "archive-category-reference" }, ARCHIVE_CATEGORIES.map((c, i) => React.createElement("div", { className: "mission-vision-item", key: c.code },
+                        React.createElement("small", null, String(i + 1).padStart(2, '0') + " · " + c.code),
+                        React.createElement("p", null, c.label)))),
+                    React.createElement("h2", null, "Dimensi metadata dipisahkan"),
+                    React.createElement("p", null, "Kategori karya, teknik produksi, hubungan dengan Indonesia, platform distribusi, peran kreator, status verifikasi, dan hak penggunaan adalah dimensi berbeda. Satu karya dapat memiliki beberapa teknik, platform, atau hubungan produksi."),
+                    React.createElement("h2", null, "Prinsip keterbukaan dan kehati-hatian"),
+                    React.createElement("p", null, "AnimaSipar mengutamakan sumber yang dapat ditelusuri, mencatat ketidakpastian, menjaga riwayat koreksi, serta tidak menyamakan kreator dengan pemegang hak cipta atau pengelola profil dengan pemilik karya."),
+                    React.createElement("h2", null, "Bagaimana berkontribusi?"),
+                    React.createElement("p", null, "Kirim informasi beserta sumbernya. Data baru diperiksa kelengkapan, duplikasi, asal-usul, hak penggunaan media, dan status verifikasinya sebelum dipublikasikan."),
+                    React.createElement("div", { className: "hero-actions" },
+                        React.createElement("button", { className: "primary", onClick: () => go('films') }, "Jelajahi karya"),
+                        React.createElement("button", { className: "ghost", onClick: () => go('studios') }, "Jelajahi ekosistem"),
+                        React.createElement("button", { className: "ghost", onClick: () => setModal('feedback') }, "Kontribusi arsip")))),
             page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
                     React.createElement("div", { className: "hero-copy" },
@@ -3419,7 +3460,7 @@ function App() {
                             "Merawat jejak.",
                             React.createElement("br", null),
                             "Menghubungkan cerita."),
-                        React.createElement("p", null, "AnimaSipar adalah ruang arsip, apresiasi, dan jejaring untuk karya serta pelaku animasi Indonesia."),
+                        React.createElement("p", null, "AnimaSipar merawat perjalanan animasi Indonesia. Di sini, karya, pembuat, studio, komunitas, dan berbagai jejak di baliknya saling terhubung agar lebih mudah ditemukan dan dikenal."),
                         React.createElement("div", { className: "hero-actions" },
                             React.createElement("button", { className: "primary", onClick: () => go('films') }, "Jelajahi arsip \u2197"))),
                     React.createElement("div", { className: "about-seal" },
@@ -3430,30 +3471,24 @@ function App() {
                             "ANIMASI",
                             React.createElement("br", null),
                             "INDONESIA"),
-                        React.createElement("small", null, "EST. 2026 \u00B7 DIGITAL ARCHIVE"))),
+                        React.createElement("small", null, "SEJAK 2026 · ARSIP TERBUKA"))),
                 React.createElement("section", { className: "section about-copy" },
                     React.createElement("h2", null, "Visi"),
-                    React.createElement("p", null, "Menjadi pintu masuk yang terhubung untuk mengenal, menemukan, dan merawat sejarah animasi Indonesia beserta orang-orang yang membangunnya."),
+                    React.createElement("p", null, "Membuka jalan bagi siapa pun untuk menemukan karya animasi Indonesia, mengenal para pembuatnya, dan memahami perjalanan yang membentuknya dari masa ke masa."),
                     React.createElement("h2", null, "Misi"),
-                    React.createElement("p", null, "Mengumpulkan jejak karya lintas zaman, menghubungkan judul dengan kreator dan institusi, membuka ruang dokumentasi proses produksi, serta menyediakan kalender kegiatan animasi yang dapat diperbarui oleh komunitas.")),
+                    React.createElement("p", null, "Kami menghimpun karya dari berbagai zaman dan latar, menghubungkannya dengan orang serta organisasi di balik proses kreatif, mendokumentasikan perjalanan produksinya, dan merawat kabar kegiatan animasi bersama komunitas.")),
                 React.createElement("section", { className: "section about-copy" },
-                    React.createElement("h2", null, "Basis data arsip"),
+                    React.createElement("h2", null, "Koleksi yang terus bertumbuh"),
                     React.createElement("p", null,
-                        "Katalog ditransfer dari workbook ",
-                        React.createElement("b", null, "Arsip Animasi Indonesia \u2014 Tahap 3: Trailer & Telusuran"),
-                        ", sheet ",
-                        React.createElement("b", null, "Tabel Final - Tahun Tayang"),
-                        ", pembaruan 17 Desember 2026. Rekap studio, festival, kampus/sekolah, dan komunitas dibaca berdasarkan baris header masing-masing sheet. Jumlah katalog: ",
-                        films.length,
-                        " entri."),
-                    React.createElement("p", null, "Data yang kosong dan tanda \u201C\u2014\u201D tetap dipertahankan. Logo, foto profil, poster resmi, jadwal festival dan bioskop, rating publik, serta tautan streaming tidak dibuat sebagai fakta ketika tidak tersedia pada sumber.")))),
+                        "Koleksi AnimaSipar tumbuh melalui penelusuran sumber, catatan sejarah, dokumentasi kreator, dan kontribusi komunitas. Kami merawat karya dari berbagai masa dan latar agar yang dikenal luas maupun yang jarang terdengar tetap mendapat tempat dalam perjalanan animasi Indonesia."),
+                    React.createElement("p", null, "Kami mengutamakan informasi yang dapat ditelusuri. Jika suatu detail belum ditemukan atau masih perlu dipastikan, kami menyatakannya dengan terbuka. Setiap catatan dapat terus dilengkapi tanpa mengaburkan apa yang sudah diketahui.")))),
         React.createElement("footer", { className: "footer" },
             React.createElement("div", { className: "footer-inner" },
                 React.createElement("div", { className: "footer-about" },
                     React.createElement("button", { className: "footer-brand", onClick: () => go('home') },
                         "Anima",
                         React.createElement("span", null, "Sipar")),
-                    React.createElement("p", null, "Arsip, apresiasi, dan jejaring untuk karya serta pelaku animasi Indonesia."),
+                    React.createElement("p", null, "Tempat menemukan karya, mengenal para pembuat, dan merawat perjalanan animasi Indonesia."),
                     React.createElement("small", null, "Menemukan karya. Mengenal pembuatnya. Merawat sejarahnya.")),
                 React.createElement("div", null,
                     React.createElement("h4", null, "Jelajahi"),
@@ -3537,7 +3572,7 @@ function App() {
                                         React.createElement("small", null, credit.role_label)))),
                                 !clean(selectedFilm.creator)&&!(filmCredits[selectedFilm.id]||[]).length&&React.createElement("small", { className:"muted" }, "Belum ada kredit yang tercatat.")),
                             creditRequestNotice && React.createElement("p", { className:"muted small-note", role:"status" }, creditRequestNotice),
-                            authUser?.account_type==='creator' && !selectedFilm.serverFilmId && React.createElement("small", { className:"muted small-note" }, "Pengusulan kredit belum tersedia karena ID arsip film belum terhubung."),
+                            authUser?.account_type==='creator' && !selectedFilm.serverFilmId && React.createElement("small", { className:"muted small-note" }, "Pengajuan kredit untuk karya ini belum dapat dibuka. Silakan hubungi pengelola arsip agar keterkaitannya dapat diperiksa."),
                             !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit.")),
                         React.createElement("aside", { className: "production-info" },
                             React.createElement("h3", null, "Informasi produksi"),
@@ -3619,7 +3654,7 @@ function App() {
                 React.createElement("div", { className: "related-list" }, films.filter(f => norm(f.studio).includes(norm(selectedOrg.name)) || norm(selectedOrg.name).includes(norm(f.studio))).slice(0, 12).map(f => React.createElement("button", { key: f.id, onClick: () => { setSelectedOrg(null); openFilm(f); } },
                     f.title,
                     React.createElement("small", null, yearOf(f) || '—')))),
-                React.createElement("p", { className: "muted small-note" }, "Logo resmi, tahun berdiri, dan alamat kantor perlu dilengkapi atau diverifikasi oleh pemilik profil."),
+                React.createElement("p", { className: "muted small-note" }, "Informasi profil ini dapat dilengkapi oleh pengelolanya, termasuk logo, tahun berdiri, dan alamat."),
                 React.createElement("button", { className: "action", onClick: () => setModal('profile-correction') }, "Koreksi profil"))),
         selectedCreator && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "creator:" + String(selectedCreator.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
@@ -3643,12 +3678,12 @@ function App() {
                 React.createElement("p", null,
                     React.createElement("b", null, "Status"),
                     React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, presence(selectedCreator.name) === 'connected' ? 'Biru · Akun dengan nama yang cocok tersimpan di perangkat ini' : 'Abu-abu · Profil arsip; status server belum tersedia')),
+                    React.createElement("span", { className: "muted" }, presence(selectedCreator.name) === 'connected' ? 'Nama akun ini cocok dengan nama pada profil arsip.' : 'Profil arsip ini belum terhubung dengan akun pengelola.')),
                 React.createElement("h3", null, "Judul yang pernah dikontribusikan"),
                 React.createElement("div", { className: "related-list" }, selectedCreator.films.slice(0, 30).map(f => React.createElement("button", { key: f.id, onClick: () => { setSelectedCreator(null); openFilm(f); } },
                     f.title,
                     React.createElement("small", null, yearOf(f) || '—')))),
-                React.createElement("p", { className: "muted small-note" }, "Foto profil asli, role terverifikasi, serta status hijau/kuning/biru real-time memerlukan akun dan layanan server. Avatar inisial hanya placeholder."))),
+                React.createElement("p", { className: "muted small-note" }, "Foto dan informasi pengelola akan tampil setelah profil terhubung dan dikonfirmasi. Untuk sementara, kami menampilkan inisial sebagai penanda."))),
         selectedFestival && React.createElement("div", { className: "overlay" },
             React.createElement("article", { className: "detail festival-detail", "data-ani-entity": "festival:" + String(selectedFestival.event_id || selectedFestival['Nama Festival / Platform']).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedFestival(null) }, "\u00D7"),
@@ -4052,7 +4087,7 @@ Promise.resolve(window.ANIMASIPAR_SYNC_PROMISE).then(mountAnimaSipar,mountAnimaS
   window.__ANIMASIPAR_VISUAL_EDIT_RUNTIME={makeKey,find,applyAll,setEdits(next){edits=Array.isArray(next)?next:[];applyAll();},getEdits(){return edits.slice();}};
 })();</script>
 <script>
-window.ANIMASIPAR_SYSTEM_V0 = { name: 'AnimaSipar - Sistem v1', api: 'https://animasipar-api.augies270.workers.dev' };
+window.ANIMASIPAR_SYSTEM_V0 = { name: 'AnimaSipar', api: 'https://animasipar-api.augies270.workers.dev' };
 window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('animasipar-editor')==='1' ? Promise.resolve(null) : fetch(window.ANIMASIPAR_SYSTEM_V0.api + '/api/v1/system/status', { cache: 'no-store' })
   .then(r => r.ok ? r.json() : null)
   .then(data => { window.ANIMASIPAR_SYSTEM_STATUS_DATA = data; return data; })
