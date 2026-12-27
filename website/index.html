@@ -1184,69 +1184,23 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 .principle-step p{font-size:12px;margin:0}
 </style>
 <style>
-/* Shared page entrance for the public AnimaSipar experience. Admin/editor surfaces are excluded. */
-#root main.wrap.page-transition-enter{
-  animation:animasipar-page-enter 520ms cubic-bezier(.2,.72,.24,1) both;
-  transform-origin:50% 0;
-  will-change:opacity,transform;
-}
-@keyframes animasipar-page-enter{
-  from{opacity:0;transform:translate3d(0,16px,0);filter:blur(2px)}
-  to{opacity:1;transform:translate3d(0,0,0);filter:blur(0)}
-}
+/* Animasi global "flow": satu-satunya sumber. Reveal memakai animation, jadi efek hover kartu tidak tertimpa. */
+#root main.wrap.page-transition-enter{animation:ani-page .45s ease-out backwards}
+@keyframes ani-page{from{opacity:0}}
+#root main.wrap .flow-reveal{opacity:0}
+#root main.wrap .flow-reveal.flow-revealed{opacity:1;animation:ani-rise .85s cubic-bezier(.16,1,.3,1) var(--flow-delay,0ms) backwards}
+#root main.wrap .flow-reveal-left.flow-revealed{animation-name:ani-wipe}
+#root main.wrap .flow-reveal-right.flow-revealed{animation-name:ani-tilt}
+#root main.wrap .flow-reveal-scale.flow-revealed{animation-name:ani-pop}
+@keyframes ani-rise{from{opacity:0;translate:0 48px;clip-path:inset(0 0 35% 0 round 18px)}to{clip-path:inset(-40px round 18px)}}
+@keyframes ani-wipe{from{opacity:0;translate:-28px 24px;clip-path:inset(0 45% 0 0 round 18px)}to{clip-path:inset(-40px round 18px)}}
+@keyframes ani-tilt{from{opacity:0;translate:40px 32px;rotate:2.5deg;scale:.94}}
+@keyframes ani-pop{0%{opacity:0;scale:.8}65%{opacity:1;scale:1.03}}
+#root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card){transition:translate .35s cubic-bezier(.16,1,.3,1),scale .35s cubic-bezier(.16,1,.3,1),border-color .25s,box-shadow .35s}
+@media(hover:hover){#root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card):hover{translate:0 -7px;scale:1.015}}
 @media(prefers-reduced-motion:reduce){
-  #root main.wrap.page-transition-enter{animation:none!important;filter:none!important;transform:none!important}
-}
-/* Global public-page flow: content reveals in reading order, then continues as the visitor scrolls. */
-#root main.wrap .flow-reveal{
-  opacity:0;
-  transform:translate3d(0,24px,0);
-  filter:blur(3px);
-  transition:opacity .72s cubic-bezier(.2,.7,.2,1),transform .82s cubic-bezier(.18,.72,.22,1),filter .78s ease;
-  transition-delay:var(--flow-delay,0ms);
-  will-change:opacity,transform,filter;
-}
-#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-24px,12px,0)}
-#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(24px,12px,0)}
-#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,18px,0) scale(.975)}
-#root main.wrap .flow-reveal.flow-revealed{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
-@media(prefers-reduced-motion:reduce){
- #root main.wrap .flow-reveal,#root main.wrap .flow-reveal.flow-reveal-left,#root main.wrap .flow-reveal.flow-reveal-right,#root main.wrap .flow-reveal.flow-reveal-scale{
-  opacity:1!important;transform:none!important;filter:none!important;transition:none!important;will-change:auto
- }
-}
-<style id="animasipar-no-blur-and-scroll-rail">
-#root main.wrap.page-transition-enter{animation:animasipar-page-enter-clean 280ms ease-out both!important;filter:none!important;will-change:opacity,transform!important}
-@keyframes animasipar-page-enter-clean{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
-#root main.wrap .flow-reveal{
- filter:none!important;will-change:opacity,transform!important;
- transition:opacity .3s ease,transform .3s ease!important;
-}
-#root main.wrap .flow-reveal.flow-revealed{filter:none!important}
-#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-12px,7px,0)}
-#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(12px,7px,0)}
-#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,8px,0) scale(.99)}
-#root main.wrap .flow-reveal.flow-revealed{transform:translate3d(0,0,0) scale(1)}
-#animasipar-scroll-rail{
- position:fixed;z-index:100000;left:50%;bottom:9px;transform:translateX(-50%);
- width:min(280px,42vw);height:12px;padding:4px 0;cursor:pointer;
- touch-action:none;opacity:.8;transition:opacity .2s ease
-}
-#animasipar-scroll-rail:hover{opacity:1}
-#animasipar-scroll-rail .scroll-rail-track{
- position:absolute;left:0;right:0;top:5px;height:3px;border-radius:8px;
- background:var(--line);overflow:visible
-}
-#animasipar-scroll-rail .scroll-rail-thumb{
- position:absolute;left:0;top:-2px;height:7px;min-width:24px;border-radius:8px;
- background:var(--red2);border:1px solid var(--bg);cursor:grab
-}
-#animasipar-scroll-rail .scroll-rail-thumb:active{cursor:grabbing}
-@media(max-width:760px){
- #animasipar-scroll-rail{bottom:64px;width:min(220px,45vw)}
-}
-@media(prefers-reduced-motion:reduce){
- #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{animation:none!important;transition:none!important;filter:none!important}
+ #root main.wrap.page-transition-enter,#root main.wrap .flow-reveal{opacity:1!important;animation:none!important}
+ #root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card){transition:none;translate:none;scale:none}
 }
 </style>
 </style><style id="kilas-balik">
@@ -1262,30 +1216,32 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
 .kb-rope,.kb-rope-fill{position:absolute;left:50%;top:0;width:3px;margin-left:-1.5px;border-radius:3px}
 .kb-rope{bottom:0;background:var(--line)}
 .kb-rope-fill{height:0;background:var(--red2)}
-.kb-item{position:relative;width:calc(50% - 64px);margin:0 0 30px}
-.kb-item.kb-right{margin-left:calc(50% + 64px)}
-.kb-dot,.kb-link,.kb-year{position:absolute;top:50%}
-.kb-dot{width:13px;height:13px;margin-top:-6.5px;border-radius:50%;background:var(--bg);border:2px solid var(--line);z-index:2;transition:background .2s,border-color .2s,transform .3s}
-.kb-left .kb-dot{right:-70.5px}
-.kb-right .kb-dot{left:-70.5px}
-.kb-item.is-on .kb-dot{background:var(--red2);border-color:var(--red2);transform:scale(1.2)}
-.kb-link{height:2px;margin-top:-1px;width:64px;background:var(--red2);transform:scaleX(0);transition:transform .3s ease}
-.kb-left .kb-link{right:-64px;transform-origin:right}
-.kb-right .kb-link{left:-64px;transform-origin:left}
+.kb-group{position:relative;padding-top:52px;margin-bottom:36px}
+.kb-dot{position:absolute;left:50%;top:14px;width:15px;height:15px;margin:-7.5px 0 0 -7.5px;border-radius:50%;background:var(--bg);border:2px solid var(--line);z-index:2;transition:background .2s,border-color .2s,transform .3s}
+.kb-group.is-on .kb-dot{background:var(--red2);border-color:var(--red2);transform:scale(1.2)}
+.kb-year{position:absolute;top:14px;transform:translateY(-50%);font-size:clamp(24px,2.6vw,36px);font-weight:900;letter-spacing:-.04em;line-height:1;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .25s}
+.kb-group:nth-of-type(odd) .kb-year{right:calc(50% + 22px)}
+.kb-group:nth-of-type(even) .kb-year{left:calc(50% + 22px)}
+.kb-group.is-on .kb-year{color:var(--red2)}
+.kb-item{position:relative;width:calc(50% - 34px);margin-top:-46px}
+.kb-item:first-of-type{margin-top:0}
+.kb-item.kb-right{margin-left:calc(50% + 34px)}
+.kb-link{position:absolute;top:50%;width:34px;height:2px;margin-top:-1px;background:var(--red2);transform:scaleX(0);transition:transform .25s ease}
+.kb-left .kb-link{right:-34px;transform-origin:right}
+.kb-right .kb-link{left:-34px;transform-origin:left}
 .kb-item.is-on .kb-link{transform:scaleX(1)}
-.kb-year{transform:translateY(-50%);font-size:clamp(20px,2.2vw,30px);font-weight:900;letter-spacing:-.04em;color:var(--muted);font-variant-numeric:tabular-nums;transition:color .25s}
-.kb-left .kb-year{left:calc(100% + 86px)}
-.kb-right .kb-year{right:calc(100% + 86px)}
-.kb-item.is-on .kb-year{color:var(--red2)}
-.kb-card{position:relative;overflow:hidden;isolation:isolate;min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;padding:26px 28px;border-radius:20px;border:1px solid var(--line);background:linear-gradient(135deg,#3a2029,#171316);color:#fff;opacity:0;transform:translateY(22px);transition:opacity .45s ease,transform .5s cubic-bezier(.2,.7,.2,1)}
-.kb-item.is-on .kb-card{opacity:1;transform:none;transition-delay:.3s}
+.kb-card{position:relative;overflow:hidden;isolation:isolate;min-height:108px;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:14px 18px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(135deg,#3a2029,#171316);color:#fff;opacity:0;transform:translateY(16px);transition:opacity .4s ease,transform .45s cubic-bezier(.2,.7,.2,1)}
+.kb-item.is-on .kb-card{opacity:1;transform:none;transition-delay:.2s}
+.kb-item.kb-seen .kb-card,.kb-item.kb-seen .kb-link{transition:none}
 .kb-poster{position:absolute;inset:-16px;z-index:-2;background-size:cover;background-position:center;filter:blur(6px);opacity:.7}
 .kb-card:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(18,12,14,.85),rgba(18,12,14,.25))}
 .kb-left .kb-card{text-align:right;align-items:flex-end}
 .kb-right .kb-card{text-align:left;align-items:flex-start}
-.kb-card b{font-size:clamp(26px,3vw,40px);line-height:1.08;letter-spacing:-.035em;overflow-wrap:anywhere}
-.kb-card span{font-size:12px;font-weight:800;color:#ff9aaa}
-.kb-card small{font-size:12px;color:rgba(255,255,255,.8)}
+.kb-date{font-size:11px;font-weight:800;color:#ff9aaa}
+.kb-card b{font-size:clamp(18px,1.9vw,25px);line-height:1.12;letter-spacing:-.025em;overflow-wrap:anywhere}
+.kb-meta{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.82)}
+.kb-left .kb-meta{flex-direction:row-reverse}
+.kb-logo{flex:0 0 22px;width:22px;height:22px;border-radius:50%;object-fit:contain;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:9px;font-weight:900}
 .kb-rail{position:fixed;z-index:40;left:14px;top:96px;bottom:24px;display:flex;gap:10px}
 .kb-track{position:relative;width:18px;cursor:pointer;touch-action:none}
 .kb-track:before{content:"";position:absolute;left:8px;top:0;bottom:0;width:2px;background:var(--line)}
@@ -1300,12 +1256,14 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
  .kb-years button{width:36px;font-size:9px}
  .kb-timeline{width:auto;margin:0 12px 0 66px}
  .kb-rope,.kb-rope-fill{left:8px}
- .kb-item,.kb-item.kb-right{width:auto;margin:0 0 22px;padding:26px 0 0 30px}
- .kb-item .kb-dot{left:1.5px;right:auto}
- .kb-item .kb-link{left:14px;right:auto;width:16px;transform-origin:left}
- .kb-item .kb-year{left:30px;right:auto;top:10px;font-size:15px}
+ .kb-group{padding-top:40px;margin-bottom:26px}
+ .kb-dot{left:8px}
+ .kb-group .kb-year{left:30px!important;right:auto!important;font-size:22px}
+ .kb-item,.kb-item.kb-right,.kb-item:first-of-type{width:auto;margin:0 0 10px;padding-left:30px}
+ .kb-item .kb-link{left:9px;right:auto;width:21px;transform-origin:left}
  .kb-left .kb-card{text-align:left;align-items:flex-start}
- .kb-card{min-height:160px;padding:18px}
+ .kb-left .kb-meta{flex-direction:row}
+ .kb-card{min-height:92px;padding:12px 14px}
 }
 @media(prefers-reduced-motion:reduce){.kb-card,.kb-link,.kb-dot,.kb-years button{transition:none!important}}
 </style></head><body><div id="root"></div><script>
@@ -2257,7 +2215,7 @@ function App() {
         ':scope > section',
         '.hero-copy','.hero-visual','.hero-art',
         '.section-head','.section-title','.page-heading',
-        '.film-card','.directory-card','.studio-card','.creator-card','.festival-card','.knowledge-card',
+        '.poster','.film-card','.directory-card','.studio-card','.creator-card','.festival-card','.knowledge-card',
         '.principle-story-section','.principle-category-card','.principle-step',
         '.mission-vision-item','.stat-card','.feature-card',
         '[data-flow-reveal]'
@@ -2309,23 +2267,36 @@ function App() {
       const ball=document.querySelector('#root .kb-ball');
       const years=document.querySelector('#root .kb-years');
       const calm=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      let points=[],frame=0,tip=0,current=null;
-      const measure=()=>{points=[...line.querySelectorAll('.kb-item')].map(el=>({el,y:el.offsetTop+el.querySelector('.kb-dot').offsetTop+6,year:Number(el.dataset.year)}));};
+      // Yang sudah tampil disimpan di memori: baru hilang kalau halaman di-reload.
+      const seen=window.__kbSeen||(window.__kbSeen=new Set());
+      let points=[],cards=[],frame=0,tip=0,current=null;
+      const dotY=group=>group.offsetTop+14;
+      const measure=()=>{
+        points=[...line.querySelectorAll('.kb-group')].map(el=>({el,y:dotY(el),year:Number(el.dataset.year)}));
+        cards=[...line.querySelectorAll('.kb-item')].map(el=>({el,y:el.parentElement.offsetTop+el.offsetTop+el.offsetHeight/2,id:el.dataset.id}));
+        cards.forEach(c=>{if(seen.has(c.id)){c.el.classList.add('is-on','kb-seen');tip=Math.max(tip,c.y);}});
+        points.forEach(p=>{if(seen.has('year:'+p.year)){p.el.classList.add('is-on');tip=Math.max(tip,p.y);}});
+      };
       const paint=()=>{
         frame=0;
-        // Ujung tali selalu mengejar garis tengah layar.
         const goal=Math.max(0,Math.min(line.offsetHeight,window.innerHeight*.5-line.getBoundingClientRect().top));
-        tip+=(goal-tip)*(calm?1:.16);
-        if(Math.abs(goal-tip)<.5)tip=goal;
+        // Tali hanya bertambah panjang, tidak pernah mundur.
+        const target=Math.max(tip,goal);
+        tip+=(target-tip)*(calm?1:.16);
+        if(Math.abs(target-tip)<.5)tip=target;
         fill.style.height=tip+'px';
+        cards.forEach(c=>{if(tip>=c.y-1){c.el.classList.add('is-on');seen.add(c.id);}});
         let active=points[0];
-        points.forEach(p=>{const on=tip>=p.y-1;p.el.classList.toggle('is-on',on);if(on)active=p;});
+        points.forEach(p=>{
+          if(tip>=p.y-1){p.el.classList.add('is-on');seen.add('year:'+p.year);}
+          if(goal>=p.y-1)active=p;
+        });
         if(active){
           if(active.year!==current){current=active.year;setActiveFlashbackYear(current);}
           const button=years.querySelector('[data-year="'+active.year+'"]');
           if(button)ball.style.top=(button.offsetTop+button.offsetHeight/2)+'px';
         }
-        if(tip!==goal)frame=requestAnimationFrame(paint);
+        if(tip!==target)frame=requestAnimationFrame(paint);
       };
       const update=()=>{if(!frame)frame=requestAnimationFrame(paint);};
       const resize=()=>{measure();update();};
@@ -2337,11 +2308,11 @@ function App() {
       return ()=>{cancelAnimationFrame(frame);sizes?.disconnect();window.removeEventListener('scroll',update);window.removeEventListener('resize',resize);};
     },[page]);
     const jumpToFlashbackYear=(year,instant)=>{
-      const dot=document.querySelector('#root .kb-item[data-year="'+year+'"] .kb-dot');
+      const dot=document.querySelector('#root .kb-group[data-year="'+year+'"] .kb-dot');
       if(!dot)return;
       const calm=instant||window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      // +8px agar tali benar-benar melewati titik tahun yang dituju.
-      window.scrollTo({top:window.scrollY+dot.getBoundingClientRect().top+14-window.innerHeight*.5,behavior:calm?'auto':'smooth'});
+      // Tali berhenti 130px di bawah titik tahun, jadi kartu pertama tahun itu langsung muncul.
+      window.scrollTo({top:window.scrollY+dot.getBoundingClientRect().top+130-window.innerHeight*.5,behavior:calm?'auto':'smooth'});
     };
     const dragFlashbackRail=event=>{
       if(event.type==='pointerdown')event.currentTarget.setPointerCapture(event.pointerId);
@@ -3834,20 +3805,28 @@ page === 'flashback' && React.createElement(React.Fragment,null,
  flashbackFilms.length ? React.createElement("div",{className:"kb-timeline"},
   React.createElement("div",{className:"kb-rope"}),
   React.createElement("div",{className:"kb-rope-fill"}),
-  flashbackFilms.map((f,i)=>{
-   const year=Number(f.year);
-   const exactDate=f.releaseDate||f.release_date||f.premiereDate||f.premiere_date||f.releaseDateText||'';
-   const poster=String(f.bannerUrl||f.posterUrl||posterSrcForFilm(f)||'').trim();
-   return React.createElement("article",{id:"kilas-film-"+i,className:"kb-item "+(i%2===0?"kb-left":"kb-right"),"data-year":year,key:f.id||f.title},
-    React.createElement("span",{className:"kb-year"},String(year)),
-    React.createElement("span",{className:"kb-link"}),
-    React.createElement("span",{className:"kb-dot"}),
-    React.createElement("div",{className:"kb-card"},
-     poster?React.createElement("div",{className:"kb-poster",style:{backgroundImage:'url("'+poster.replace(/"/g,'%22')+'")'}}):null,
-     exactDate?React.createElement("span",null,String(exactDate)):null,
-     React.createElement("b",null,f.title),
-     React.createElement("small",null,[f.studio&&f.studio!=='—'?f.studio:'',f.creator&&f.creator!=='—'?f.creator:''].filter(Boolean).join(' · ')||'Kredit belum tercatat')));
-  })
+  flashbackYears.map(year=>React.createElement("section",{className:"kb-group","data-year":year,key:year},
+   React.createElement("span",{className:"kb-dot"}),
+   React.createElement("h2",{className:"kb-year",style:{margin:0}},String(year)),
+   flashbackFilms.map((f,i)=>({f,i})).filter(x=>Number(x.f.year)===year).map(({f,i},n)=>{
+    const rawDate=String(f.releaseDate||f.release_date||f.premiereDate||f.premiere_date||f.releaseDateText||'');
+    const iso=/^(\d{4})-(\d{2})-(\d{2})/.exec(rawDate);
+    const date=iso?new Date(+iso[1],+iso[2]-1,+iso[3]).toLocaleDateString('id-ID',{day:'numeric',month:'long'}):rawDate;
+    const category=String(f.category||'').toLowerCase()==='belum terverifikasi'?'':f.category;
+    const genre=[].concat(f.genres||f.genre||category||[]).filter(Boolean).join(', ');
+    const studio=f.studio&&f.studio!=='—'?f.studio:'';
+    const org=studio?findOrg(studio):null;
+    const poster=String(f.bannerUrl||f.posterUrl||posterSrcForFilm(f)||'').trim();
+    return React.createElement("article",{id:"kilas-film-"+i,className:"kb-item "+(n%2===0?"kb-left":"kb-right"),"data-id":String(f.id||f.title),key:f.id||f.title},
+     React.createElement("span",{className:"kb-link"}),
+     React.createElement("div",{className:"kb-card"},
+      poster?React.createElement("div",{className:"kb-poster",style:{backgroundImage:'url("'+poster.replace(/"/g,'%22')+'")'}}):null,
+      date?React.createElement("span",{className:"kb-date"},date):null,
+      React.createElement("b",null,f.title),
+      studio||genre?React.createElement("div",{className:"kb-meta"},
+       studio?(org&&org.logoUrl?React.createElement("img",{className:"kb-logo",src:org.logoUrl,alt:studio,title:studio,loading:"lazy"}):React.createElement("span",{className:"kb-logo",title:studio,role:"img","aria-label":studio},studio.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase())):null,
+       genre?React.createElement("span",null,genre):null):null));
+   })))
  ) : React.createElement("div",{className:"kb-empty"},"Belum ada karya dengan tahun rilis yang tercatat. Data tanpa tahun tetap tersimpan di katalog dan tidak diberi tanggal perkiraan.")),
             page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
