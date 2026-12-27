@@ -1496,6 +1496,15 @@ body:has(#root main.wrap .flashback-head) #animasipar-scroll-rail{display:none!i
  #kilas-balik-year-scroll{right:6px;height:34vh;width:12px}
 }
 @media(prefers-reduced-motion:reduce){#root main.wrap:has(.flashback-head) .flashback-node,#root main.wrap:has(.flashback-head) .flashback-node:after,#root main.wrap:has(.flashback-head):after{transition:none!important}}
+</style><style id="kilas-balik-card-layer-fix">
+#root main.wrap:has(.flashback-head) .flashback-node{background:linear-gradient(100deg,rgba(25,17,20,.88),rgba(25,17,20,.68)),var(--flashback-poster,linear-gradient(120deg,#281b20,#171316))!important;background-size:cover!important;background-position:center!important}
+#root main.wrap:has(.flashback-head) .flashback-node:before{content:none!important;display:none!important}
+#root main.wrap:has(.flashback-head) .flashback-node:after{z-index:4!important;inset:auto!important;top:50%!important;height:2px!important;width:15%!important;background:var(--red2)!important;opacity:.9!important;transform:scaleX(0);transform-origin:center;transition:transform .55s cubic-bezier(.2,.7,.2,1)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after{left:auto!important;right:-15%!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-15%!important;right:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left.is-visible:after,#root main.wrap:has(.flashback-head) .flashback-card-right.is-visible:after{transform:scaleX(1)}
+#root main.wrap:has(.flashback-head) .flashback-node-copy{z-index:5!important}
+#kilas-balik-year-scroll .kby-thumb{left:1px!important;width:12px!important}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2529,7 +2538,7 @@ function App() {
       rail.tabIndex=0;
       rail.innerHTML='<div class="kby-track"><div class="kby-thumb"></div></div>';
       document.body.appendChild(rail);
-      const thumb=rail.querySelector('.scroll-rail-thumb');
+      const thumb=rail.querySelector('.kby-thumb');
       let dragging=false;
       const updateRail=()=>{
         const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
@@ -2551,7 +2560,7 @@ function App() {
         window.scrollTo({top:progress*max,behavior:'auto'});
       };
       rail.addEventListener('pointerdown',event=>{dragging=true;rail.setPointerCapture(event.pointerId);seekRail(event.clientY);});
-      rail.addEventListener('pointermove',event=>{if(dragging)seekRail(event.clientX);});
+      rail.addEventListener('pointermove',event=>{if(dragging)seekRail(event.clientY);});
       rail.addEventListener('pointerup',()=>{dragging=false;});
       rail.addEventListener('pointercancel',()=>{dragging=false;});
       rail.addEventListener('keydown',event=>{
