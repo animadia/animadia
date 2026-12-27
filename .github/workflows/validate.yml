@@ -51,3 +51,6 @@ jobs:
 
       - name: Test public diagnostics access control
         run: python scripts/check_public_diagnostics.py
+
+      - name: Test 14-day Popular eligibility policy
+        run: python scripts/check_popular_policy.py
