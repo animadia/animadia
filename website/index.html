@@ -3596,7 +3596,7 @@ function App() {
                                 React.createElement("h3", null, "Kreator & kredit yang tercatat"),
                                 authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
                             React.createElement("div", { className: "creator-credit-list" },
-                                creators.filter(c => splitCreatorNames(selectedFilm.creator).some(name => norm(name) === norm(c.name))).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => selectedFilm.creatorProfileUsername ? openProfile(selectedFilm.creatorProfileUsername) : selectedFilm.creatorPersonId ? openProfile(profileSlugForName(selectedFilm.creator)) : setSelectedCreator(c) },
+                                creators.filter(c => splitCreatorNames(selectedFilm.creator).some(name => norm(name) === norm(c.name))).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => setSelectedCreator(c) },
                                     React.createElement("span", { className: "avatar small-avatar" },
                                         initials(c.name),
                                         React.createElement("i", { className: 'presence ' + presence(c.name) })),
