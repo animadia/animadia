@@ -60,6 +60,8 @@ Kode perangkat lunak dan dokumentasi teknis dalam repositori ini dirilis di bawa
 
 *Catatan Hak Cipta:* Lisensi MIT hanya berlaku untuk kode aplikasi. Seluruh judul film, poster, trailer, logo studio, dan materi audio-visual yang tercatat di dalam database tetap menjadi hak cipta penuh milik masing-masing kreator, mahasiswa, institusi, atau studio pembuatnya.
 - [AnimaSipar Master Improvement Plan](docs/ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md)
+- [Layer Two: Trusted Archive Acceptance Register](docs/LAYER_TWO_ACCEPTANCE_REGISTER.md)
+- [D1 Backup and Restore Runbook](docs/D1_BACKUP_RESTORE_RUNBOOK.md)
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
