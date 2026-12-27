@@ -2364,7 +2364,7 @@ function App() {
       setHistory(old => [f.id, ...old.filter(id => id !== f.id)].slice(0, 18));
       setViews(old => ({ ...old, [f.id]: (old[f.id] || 0) + 1 }));
     };
-    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
+    const openFilmList = (nextSort = 'Terlama') => { setSort(nextSort); setFilmCategory('Semua'); setArchiveCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); };
     const findOrg = (name,organizationId=null,profileSlug=null) => {
       const linked=organizationId?directory.find(x=>String(x.organizationId||'')===String(organizationId)):null;
       if(linked)return {...linked,profileSlug:profileSlug||linked.profileSlug||null};
@@ -2460,7 +2460,7 @@ function App() {
         React.createElement("span", { className: "creatorname" }, c.name),
         React.createElement("span", { className: "creatorrole" }, "Sutradara / Kreator"));
     studios.forEach(x => { x.classCode = inferEntityClass(x.category || x.note || x.name, 'STU'); });
-    communities.forEach(x => { x.classCode = 'COM'; });
+    communities.forEach(x => { x.classCode = inferEntityClass(x.category || x.name, 'COM'); });
     campuses.forEach(x => { x.classCode = inferEntityClass(x.category || x.type || x.name, /SMK|Sekolah/i.test(x.category || x.type || '') ? 'SMK' : 'UNI'); });
     const orgSections = [{ id: 'studio', title: 'Studio, rumah produksi & independen', subtitle: 'Unit produksi dan pelaku yang tercatat pada sumber arsip.', items: studios }, { id: 'community', title: 'Komunitas & organisasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Pendidikan & institusi', subtitle: 'Sekolah, perguruan tinggi, dan institut yang muncul pada arsip.', items: campuses }];
     const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || x.classCode === orgFilter);
@@ -3349,7 +3349,7 @@ function App() {
                                 React.createElement("option", null, "A\u2013Z")))),
                     React.createElement("div", { className: "filter-bottom" },
                         React.createElement("span", null, query ? `Pencarian: “${query}”` : 'Cari dapat mencakup catatan, deskripsi arsip, dan kredit produksi.'),
-                        React.createElement("button", { onClick: () => { setFilmCategory('Semua'); setPeriod('Semua tahun'); setSort('Terlama'); go('films',{query:''}); } }, "Reset filter \u21BA"))),
+                        React.createElement("button", { onClick: () => { setFilmCategory('Semua'); setArchiveCategory('Semua'); setPeriod('Semua tahun'); setSort('Terlama'); go('films',{query:''}); } }, "Reset filter \u21BA"))),
                 shown.length ? React.createElement(React.Fragment, null, React.createElement("div", { className: "grid" }, visibleFilmCards.map(filmCard)), visibleFilmCards.length < shown.length && React.createElement("div", { ref: filmLoadMoreRef, className: "film-load-sentinel", "aria-hidden": true, style: { height: '1px' } })) : React.createElement("div", { className: "empty-state" },
                     React.createElement("b", null, "Tidak ada judul yang cocok."),
                     React.createElement("p", null, "Ubah kata pencarian atau longgarkan filter yang sedang aktif."),
