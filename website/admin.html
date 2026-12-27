@@ -952,9 +952,7 @@ async function checkV6Schema(){
  const box=$('v6SchemaStatus'); if(!box)return;
  box.textContent='Memeriksa migrasi D1 v6 dan metadata v10…';
  try{
-  const res=await fetch(API+'/api/v1/system/status',{cache:'no-store'});
-  const data=await res.json();
-  if(!res.ok)throw Error(data.error||'HTTP '+res.status);
+  const data=await request('/api/v1/admin/system-status');
   const m=data.migration_v6||{},v10=data.migration_v10||{};
   const v6Text='D1 v6: '+(m.status||'belum diperiksa')+' ('+(m.present??0)+'/'+(m.required??23)+' tabel)';
   const v10Text='Metadata dokumentasi/video v10: '+(v10.status||'belum diperiksa')+' ('+(v10.present??0)+'/'+(v10.required??16)+' kolom)';

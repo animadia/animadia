@@ -48,3 +48,6 @@ jobs:
 
       - name: Test append-only provenance migration
         run: python scripts/check_archive_provenance.py
+
+      - name: Test public diagnostics access control
+        run: python scripts/check_public_diagnostics.py
