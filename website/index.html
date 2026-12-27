@@ -1074,7 +1074,47 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 @media(max-width:900px){.archive-pathways-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.archive-pathways{padding:16px;margin-top:22px}.archive-pathways-grid{grid-template-columns:1fr;gap:8px}.archive-pathway-card{padding:13px}.archive-pathways-heading{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.archive-pathway-card{transition:none}.archive-pathway-card:hover{transform:none}}
-</style></head><body><div id="root"></div><script>
+</style><style>
+/* Directory logos: show approved artwork without a decorative tile background. */
+.directory-item:has(.directory-logo img){
+  min-height:90px;
+  background:transparent!important;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.directory-item:has(.directory-logo img):hover{
+  transform:none;
+  border-color:transparent!important;
+  box-shadow:none!important;
+}
+.directory-item:has(.directory-logo img) .directory-logo{
+  width:100%;
+  height:90px;
+  min-height:90px;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  padding:0;
+}
+.directory-item:has(.directory-logo img) .directory-logo img{
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:100%;
+  max-height:100%;
+  object-fit:contain;
+  border-radius:0;
+}
+@media(max-width:720px){
+  .directory-item:has(.directory-logo img){min-height:75px}
+  .directory-item:has(.directory-logo img) .directory-logo{
+    height:75px;
+    min-height:75px;
+  }
+}
+</style>
+</head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
   screen.className='asipar-loading-screen';
