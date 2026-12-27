@@ -36,7 +36,7 @@ This register is an acceptance contract, not a claim that every feature is compl
 
 ### T2.1 - Database safety and recoverability (blocking)
 
-- [ ] Read-only inventory of the live D1 schema, indexes, foreign keys, and migration ledger.
+- [ ] Read-only inventory of the live D1 schema, indexes, foreign keys, and migration ledger. A SELECT-only capture bundle is available at [07_LIVE_D1_SCHEMA_INVENTORY.sql](../database/checks/07_LIVE_D1_SCHEMA_INVENTORY.sql); production capture remains pending.
 - [ ] Export a backup before any production schema or data change.
 - [ ] Store a protected copy outside the production D1 database.
 - [ ] Restore the export into a separate staging D1 database.
@@ -44,7 +44,7 @@ This register is an acceptance contract, not a claim that every feature is compl
 - [ ] Record backup timestamp, database identifier, export checksum, restore result, and operator.
 - [ ] Document recovery steps and the explicit point at which a production change may proceed.
 
-**Acceptance evidence:** dated backup manifest, checksum, staging restore log, schema comparison, and reviewer sign-off.
+**Preflight:** [D1 Schema Preflight](D1_SCHEMA_PREFLIGHT.md). **Acceptance evidence:** dated live schema capture, backup manifest, checksum, staging restore log, schema comparison, and reviewer sign-off.
 
 ### T2.2 - Provenance and evidence lifecycle
 

@@ -8,6 +8,9 @@
 
 ## Current work-control baseline
 
+- T2.1 has a read-only D1 schema inventory bundle and automated SELECT-only guard in branch `d1-readonly-schema-preflight`. The SQL has not been run against production; live schema capture, backup export, and staging restore remain pending.
+- Source review identified that migration 0010 contains 16 unguarded `ALTER TABLE ... ADD COLUMN` operations and migration 0011 is explicitly one-time. Neither may be rerun without checking live column existence.
+
 - The repository now has a formal acceptance register for the trusted-archive layer and a guarded D1 backup/restore runbook.
 - The API source contains account sessions, CSRF checks, identity-claim and permission-request routes, film-credit requests, media-rights metadata, and a conditional provenance helper. These are source-level capabilities, not end-to-end certification.
 - Provenance migration 0012 and its isolated SQLite regression test exist. Production application of migration 0012 is **not confirmed**.
