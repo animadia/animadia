@@ -2218,9 +2218,22 @@ function App() {
       }, [films, archiveSyncRevision]);
     const communities = useMemo(() => DB.communities.map(x => ({ name: x['Nama'], organizationId: x.organizationId || null, profileSlug: x.profileSlug || null, logoUrl: clean(x.logoUrl || x.logo_url), logoAltText: clean(x.logoAltText || x.logo_alt_text), type: 'Komunitas', category: x['Jenis'] || 'Komunitas', city: /^@/.test(x['Akun / Basis'] || '') ? 'Belum tercatat' : (clean(x['Akun / Basis']) || 'Belum tercatat'), social: /^@/.test(x['Akun / Basis'] || '') ? x['Akun / Basis'] : '', note: clean(x['Catatan']), source: 'Arsip Asosiasi & Komunitas' })).filter(x => x.name), [archiveSyncRevision]);
     const directory = [...studios, ...communities, ...campuses];
+    const splitCreatorNames = value => {
+        const raw = clean(value);
+        if (!raw || raw === '—' || raw === '-') return [];
+        // Pisahkan daftar nama legacy menjadi entri orang; jangan menampilkan label "(tim)" sebagai nama.
+        return [...new Set(raw.replace(/\s*\(tim\)\s*/ig, '')
+          .split(/\s*(?:,|&|\+|\bdan\b|\n|;)\s*/i)
+          .map(name => clean(name).replace(/^["'“”]+|["'“”]+$/g, ''))
+          .filter(name => name && !/^tim$/i.test(name)))];
+    };
     const creators = useMemo(() => {
-        const names = [...new Set(films.map(f => clean(f.creator)).filter(Boolean))];
-        return names.map(name => ({ name, films: films.filter(f => norm(f.creator) === norm(name)), role: 'Sutradara / Kreator (sesuai arsip)' })).sort((a, b) => a.name.localeCompare(b.name, 'id'));
+        const names = [...new Set(films.flatMap(f => splitCreatorNames(f.creator)))];
+        return names.map(name => ({
+          name,
+          films: films.filter(f => splitCreatorNames(f.creator).some(person => norm(person) === norm(name))),
+          role: 'Kredit sesuai arsip'
+        })).sort((a, b) => a.name.localeCompare(b.name, 'id'));
     }, [films, archiveSyncRevision]);
     const latest = useMemo(() => [...films].filter(f => yearOf(f)).sort((a, b) => (Number(yearOf(b)) || 0) - (Number(yearOf(a)) || 0)).slice(0, 12), [films, archiveSyncRevision]);
     const curatedBanner = srv.home?.banner ? films.find(f => String(f.serverFilmId || '') === String(srv.home.banner.film_id) || norm(f.title) === norm(srv.home.banner.title)) : null;
@@ -3583,7 +3596,7 @@ function App() {
                                 React.createElement("h3", null, "Kreator & kredit yang tercatat"),
                                 authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
                             React.createElement("div", { className: "creator-credit-list" },
-                                creators.filter(c => norm(c.name) === norm(selectedFilm.creator)).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => selectedFilm.creatorProfileUsername ? openProfile(selectedFilm.creatorProfileUsername) : selectedFilm.creatorPersonId ? openProfile(profileSlugForName(selectedFilm.creator)) : setSelectedCreator(c) },
+                                creators.filter(c => splitCreatorNames(selectedFilm.creator).some(name => norm(name) === norm(c.name))).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => selectedFilm.creatorProfileUsername ? openProfile(selectedFilm.creatorProfileUsername) : selectedFilm.creatorPersonId ? openProfile(profileSlugForName(selectedFilm.creator)) : setSelectedCreator(c) },
                                     React.createElement("span", { className: "avatar small-avatar" },
                                         initials(c.name),
                                         React.createElement("i", { className: 'presence ' + presence(c.name) })),
