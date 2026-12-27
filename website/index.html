@@ -1505,6 +1505,13 @@ body:has(#root main.wrap .flashback-head) #animasipar-scroll-rail{display:none!i
 #root main.wrap:has(.flashback-head) .flashback-card-left.is-visible:after,#root main.wrap:has(.flashback-head) .flashback-card-right.is-visible:after{transform:scaleX(1)}
 #root main.wrap:has(.flashback-head) .flashback-node-copy{z-index:5!important}
 #kilas-balik-year-scroll .kby-thumb{left:1px!important;width:12px!important}
+</style><style id="kilas-balik-flow-timing-and-year-position">
+#root main.wrap:has(.flashback-head):after{transform:translateX(-50%) scaleY(1)!important;opacity:.92!important;transition:none!important}
+#root main.wrap:has(.flashback-head) .flashback-node{transition:opacity .38s ease .48s,transform .42s cubic-bezier(.2,.7,.2,1) .48s,border-color .25s ease!important}
+#root main.wrap:has(.flashback-head) .flashback-node:after{transition:transform .48s cubic-bezier(.2,.7,.2,1) 0s!important}
+#root main.wrap:has(.flashback-head) .flashback-node.is-visible{transition:opacity .38s ease .48s,transform .42s cubic-bezier(.2,.7,.2,1) .48s!important}
+#kilas-balik-year-scroll{left:calc(50% + 54px)!important;right:auto!important}
+@media(max-width:760px){#kilas-balik-year-scroll{left:auto!important;right:8px!important}}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2515,7 +2522,7 @@ function App() {
         root.style.setProperty('--flashback-spine-top',spineTop+'px');
         const viewportAnchor=window.scrollY+window.innerHeight*.5;
         const total=Math.max(1,root.offsetTop+root.offsetHeight-viewportAnchor);
-        const progress=Math.max(0,Math.min(1,(viewportAnchor-(root.offsetTop+spineTop))/total));
+        const progress=1;
         root.style.setProperty('--flashback-progress',String(progress));
       };
       const yearObserver='IntersectionObserver' in window?new IntersectionObserver(entries=>{
