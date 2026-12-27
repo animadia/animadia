@@ -31,7 +31,7 @@ def main() -> None:
                      "d1_migrations", "schema_migrations"):
         require(required in clean, f"Inventory is missing {required}.")
     doc = DOC_PATH.read_text(encoding="utf-8")
-    for required in ("not been run against production D1", "0010_documentation_video_metadata.sql",
+    for required in ("production D1 has not been queried", "0010_documentation_video_metadata.sql",
                      "0011_repair_search_query_event_columns.sql", "0012_archive_provenance_ledger.sql",
                      "separate staging database"):
         require(required in doc, f"Preflight documentation is missing {required}.")
