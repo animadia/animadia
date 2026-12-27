@@ -2039,7 +2039,7 @@ function App() {
     }, []);
     const popCount = useMemo(() => Object.fromEntries(srv.pop.map(x => [x.film_key, x.views])), [srv.pop]);
     const suggList = useMemo(() => { const q = norm(query); const local = q.length > 1 ? DB.films.filter(f => norm(f.title).startsWith(q)).slice(0, 4).map(f => f.title) : []; return [...new Set([...sugg, ...local])].slice(0, 8); }, [sugg, query, archiveSyncRevision]);
-    useEffect(() => { if(EDITOR_PREVIEW) return; let on = true; const g = p => fetch(API + p).then(r => r.json()); const load = () => Promise.all([g('/api/v1/popular?limit=12'), g('/api/v1/ratings'), g('/api/v1/media-map')]).then(([p, r, m]) => { if (on) setSrv({ pop: p.results || [], rat: r.ratings || {}, media: m.media || {} }); }).catch(() => { }); load(); const t = setInterval(load, 300000); return () => { on = false; clearInterval(t); }; }, []);
+    useEffect(() => { if(EDITOR_PREVIEW) return; let on = true; const g = p => fetch(API + p).then(r => r.json()); const load = () => Promise.all([g('/api/v1/popular?limit=6'), g('/api/v1/ratings'), g('/api/v1/media-map')]).then(([p, r, m]) => { if (on) setSrv({ pop: p.results || [], rat: r.ratings || {}, media: m.media || {} }); }).catch(() => { }); load(); const t = setInterval(load, 300000); return () => { on = false; clearInterval(t); }; }, []);
     useEffect(() => {
       const q=query.trim();
       if(EDITOR_PREVIEW||!showSugg||q.length<2){setSugg([]);return;}
@@ -3134,15 +3134,15 @@ function App() {
                                 React.createElement("small", null, range),
                                 React.createElement("b", null, label),
                                 React.createElement("span", null, "Buka arsip ↗"))))),
-                React.createElement("section", { className: "section" },
+                popular.length > 0 && React.createElement("section", { className: "section" },
                     React.createElement("div", { className: "sectionhead" },
                         React.createElement("div", null,
                             React.createElement("h2", null, "Populer"),
-                            React.createElement("p", null, "Judul yang paling sering dibuka pengunjung dalam 2 jam terakhir.")),
+                            React.createElement("p", null, "Enam judul dengan pengunjung unik terbanyak sepanjang riwayat AnimaSipar.")),
                         React.createElement("button", { className: "linkbtn", onClick: () => openFilmList('Populer') },
                             "Lihat semua ",
                             React.createElement("span", null, "\u2192"))),
-                    popular.length > 0 && React.createElement("div", { className: "grid" }, popular.map(filmCard))),
+                    React.createElement("div", { className: "grid" }, popular.map(filmCard))),
                 React.createElement("div", { className: "home-agenda-layout " + (homeFestivalEvents.length ? "has-festivals" : "no-festivals") },
                     React.createElement("section", { className: "section home-agenda-cinema" },
                         React.createElement("div", { className: "sectionhead" },
