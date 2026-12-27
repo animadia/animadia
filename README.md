@@ -62,6 +62,7 @@ Kode perangkat lunak dan dokumentasi teknis dalam repositori ini dirilis di bawa
 - [AnimaSipar Master Improvement Plan](docs/ANIMASIPAR_MASTER_IMPROVEMENT_PLAN.md)
 - [Layer Two: Trusted Archive Acceptance Register](docs/LAYER_TWO_ACCEPTANCE_REGISTER.md)
 - [D1 Backup and Restore Runbook](docs/D1_BACKUP_RESTORE_RUNBOOK.md)
+- [D1 Read-only Schema Preflight](docs/D1_SCHEMA_PREFLIGHT.md)
 - [Archive reconciliation](docs/ARCHIVE_RECONCILIATION.md)
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
