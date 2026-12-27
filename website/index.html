@@ -1160,6 +1160,71 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   box-shadow:0 3px 10px #1e060b66;
 }
 </style>
+<style>
+/* AnimaSipar editorial principles and winding historical timeline */
+.principle-story{overflow:hidden}
+.principle-cover{position:relative;min-height:440px;padding:clamp(30px,6vw,76px);display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(125deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:24px;overflow:hidden}
+.principle-cover:after{content:"";position:absolute;width:min(48vw,540px);height:min(48vw,540px);right:-10%;top:-18%;border:1px solid var(--line);border-radius:50%;box-shadow:0 0 0 34px color-mix(in srgb,var(--line) 30%,transparent),0 0 0 70px color-mix(in srgb,var(--line) 18%,transparent);pointer-events:none}
+.principle-cover>*{position:relative;z-index:1}
+.principle-cover h1{font-size:clamp(42px,7.5vw,92px);line-height:.98;letter-spacing:-.065em;max-width:900px;margin:30px 0 18px}
+.principle-cover p{max-width:600px;font-size:clamp(15px,1.5vw,19px);line-height:1.8;color:var(--muted)}
+.principle-kicker,.story-index{font-size:11px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;color:var(--red)}
+.principle-story-section{display:grid;grid-template-columns:minmax(100px,.7fr) minmax(0,2fr);gap:clamp(24px,6vw,90px);padding:clamp(42px,7vw,88px) 0;border-bottom:1px solid var(--line);align-items:start}
+.principle-story-section h2{font-size:clamp(27px,4vw,48px);line-height:1.08;letter-spacing:-.045em;margin:8px 0 18px;max-width:720px}
+.principle-story-section p{font-size:15px;line-height:1.9;color:var(--muted);max-width:760px}
+.principle-story-section .story-copy{min-width:0}
+.principle-statement{font-size:clamp(20px,2.5vw,31px)!important;line-height:1.55!important;color:var(--ink)!important;max-width:850px!important}
+.principle-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:24px}
+.principle-category{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.principle-category small{display:block;color:var(--red);font-weight:850;font-size:10px;letter-spacing:.12em;margin-bottom:10px}
+.principle-category b{font-size:14px;line-height:1.5}
+.principle-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.principle-step{padding:18px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.principle-step b{display:block;margin-bottom:8px}
+.principle-step p{font-size:12px;margin:0}
+.flashback-head{padding:36px 0 26px}
+.flashback-head h1{font-size:clamp(42px,7vw,76px);letter-spacing:-.06em;line-height:1;margin:12px 0}
+.flashback-head p{max-width:650px;line-height:1.8;color:var(--muted)}
+.flashback-years{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 34px}
+.flashback-years a{font-size:12px;font-weight:800;color:var(--ink);text-decoration:none;border:1px solid var(--line);padding:8px 12px;border-radius:30px;background:var(--panel)}
+.flashback-years a:hover{border-color:var(--red);color:var(--red)}
+.flashback-year{padding:28px 0 42px;border-top:1px solid var(--line);scroll-margin-top:90px}
+.flashback-year-title{display:flex;align-items:baseline;gap:14px;margin-bottom:24px}
+.flashback-year-title strong{font-size:clamp(32px,5vw,56px);letter-spacing:-.06em}
+.flashback-year-title span{font-size:11px;color:var(--muted)}
+.flashback-snake{position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 9%;padding:8px 0}
+.flashback-snake:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:linear-gradient(var(--red),var(--line),var(--red));transform:translateX(-50%);opacity:.55}
+.flashback-node{position:relative;min-height:106px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel);display:flex;gap:14px;align-items:center;box-shadow:var(--shadow)}
+.flashback-node:nth-child(odd){grid-column:1;margin-right:2px}
+.flashback-node:nth-child(even){grid-column:2;margin-left:2px}
+.flashback-node:after{content:"";position:absolute;top:50%;width:calc(9% + 2px);height:1px;background:var(--red);opacity:.55}
+.flashback-node:nth-child(odd):after{right:calc(-9% - 2px)}
+.flashback-node:nth-child(even):after{left:calc(-9% - 2px)}
+.flashback-node:before{content:"";position:absolute;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg);z-index:2}
+.flashback-node:nth-child(odd):before{right:calc(-9% - 7px)}
+.flashback-node:nth-child(even):before{left:calc(-9% - 7px)}
+.flashback-mark{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:900;color:var(--red)}
+.flashback-mark img{width:100%;height:100%;object-fit:contain}
+.flashback-node-copy{min-width:0}
+.flashback-node-copy b{display:block;font-size:14px;line-height:1.4}
+.flashback-node-copy small{display:block;font-size:10px;color:var(--muted);margin-top:5px;line-height:1.5}
+.flashback-date{font-size:10px;font-weight:850;color:var(--red);letter-spacing:.05em}
+.flashback-empty{padding:24px;border:1px dashed var(--line);border-radius:16px;color:var(--muted);line-height:1.7}
+@media(max-width:700px){
+ .principle-cover{min-height:390px;border-radius:18px}
+ .principle-story-section{grid-template-columns:1fr;gap:12px;padding:42px 0}
+ .principle-category-grid,.principle-steps{grid-template-columns:1fr}
+ .flashback-snake{grid-template-columns:1fr;gap:12px;padding-left:25px}
+ .flashback-snake:before{left:7px}
+ .flashback-node:nth-child(odd),.flashback-node:nth-child(even){grid-column:1;margin:0}
+ .flashback-node:after{left:-19px!important;right:auto!important;width:19px}
+ .flashback-node:nth-child(odd):before,.flashback-node:nth-child(even):before{left:-25px;right:auto}
+}
+@media(prefers-reduced-motion:no-preference){
+ .principle-story-section,.flashback-node{animation:story-arrive .55s ease both}
+ @keyframes story-arrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+}
+</style>
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2011,7 +2076,7 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
       React.createElement("span",{className:"calendar-icon","aria-hidden":"true"},"▦")),
     popover);
 }
-const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',knowledge:'/knowledge',about:'/about'};
+const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',flashback:'/kilas-balik',knowledge:'/knowledge',about:'/about'};
 function readAppRoute(){
   const url=new URL(window.location.href);
   const legacyProfile=url.searchParams.get('profile');
@@ -2214,6 +2279,8 @@ function App() {
         hoverTimers.current.hide = window.setTimeout(() => setHoverTip(null), 120);
     };
     const films = DB.films;
+    const flashbackFilms = films.filter(f => Number.isFinite(Number(f.year)) && Number(f.year) > 0).slice().sort((a,b) => Number(a.year)-Number(b.year) || String(a.releaseDate||a.release_date||a.premiereDate||'').localeCompare(String(b.releaseDate||b.release_date||b.premiereDate||'')) || String(a.title||'').localeCompare(String(b.title||''),'id'));
+    const flashbackYears = [...new Set(flashbackFilms.map(f => Number(f.year)))];
     const posterSrcForFilm = film => String(film?.posterUrl || "").trim();
     const posterAltForFilm = film => String(film?.posterAlt || ("Poster " + (film?.title || "film")));
     const currentAccount = authUser ? { ...authUser, name: authUser.display_name || authUser.full_name, role: authUser.account_type } : null;
@@ -3210,7 +3277,7 @@ function App() {
                 React.createElement("img", { className: "brand-mark", src: "/animasipar-logo.svg", alt: "", width: 27, height: 27 }),
                 "Anima",
                 React.createElement("span", null, "Sipar")),
-            React.createElement("nav", { className: "topnav" }, [['films', 'Karya'], ['studios', 'Ekosistem'], ['festivals', 'Festival'], ['knowledge', 'Prinsip']].map(([p, t]) => React.createElement("button", { key: p, className: page === p ? 'active' : '', onClick: () => go(p) }, t))),
+            React.createElement("nav", { className: "topnav" }, [['films', 'Karya'], ['flashback', 'Kilas Balik'], ['studios', 'Ekosistem'], ['festivals', 'Festival'], ['knowledge', 'Prinsip']].map(([p, t]) => React.createElement("button", { key: p, className: page === p ? 'active' : '', onClick: () => go(p) }, t))),
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
@@ -3515,28 +3582,72 @@ function App() {
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
             page === 'profile' && renderProfilePage(),
             page === 'knowledge' && React.createElement(React.Fragment, null,
-                React.createElement("div", { className: "page-intro" },
-                    React.createElement("div", null,
-                        React.createElement("div", { className: "eyebrow ink" }, "PRINSIP & METODE"),
-                        React.createElement("h1", null, "Cakupan arsip AnimaSipar"),
-                        React.createElement("p", null, "Ruang dokumentasi terbuka untuk karya, pelaku, lembaga, peristiwa, dan pengetahuan animasi yang memiliki hubungan terdokumentasi dengan Indonesia."))),
-                React.createElement("section", { className: "section about-copy" },
-                    React.createElement("h2", null, "Apa yang dapat diarsipkan?"),
-                    React.createElement("p", null, "Karya tidak harus populer, berdurasi panjang, diproduksi secara komersial, atau masih dapat ditonton. Karya lama, eksperimental, independen, tugas pendidikan, karya yang tidak lagi dapat diakses, dan jejak produksi tetap dapat didokumentasikan dengan status serta sumber yang jujur."),
-                    React.createElement("h2", null, "Delapan kategori utama karya"),
-                    React.createElement("div", { className: "archive-category-reference" }, ARCHIVE_CATEGORIES.map((c, i) => React.createElement("div", { className: "mission-vision-item", key: c.code },
-                        React.createElement("small", null, String(i + 1).padStart(2, '0') + " · " + c.code),
-                        React.createElement("p", null, c.label)))),
-                    React.createElement("h2", null, "Dimensi metadata dipisahkan"),
-                    React.createElement("p", null, "Kategori karya, teknik produksi, hubungan dengan Indonesia, platform distribusi, peran kreator, status verifikasi, dan hak penggunaan adalah dimensi berbeda. Satu karya dapat memiliki beberapa teknik, platform, atau hubungan produksi."),
-                    React.createElement("h2", null, "Prinsip keterbukaan dan kehati-hatian"),
-                    React.createElement("p", null, "AnimaSipar mengutamakan sumber yang dapat ditelusuri, mencatat ketidakpastian, menjaga riwayat koreksi, serta tidak menyamakan kreator dengan pemegang hak cipta atau pengelola profil dengan pemilik karya."),
-                    React.createElement("h2", null, "Bagaimana berkontribusi?"),
-                    React.createElement("p", null, "Kirim informasi beserta sumbernya. Data baru diperiksa kelengkapan, duplikasi, asal-usul, hak penggunaan media, dan status verifikasinya sebelum dipublikasikan."),
-                    React.createElement("div", { className: "hero-actions" },
-                        React.createElement("button", { className: "primary", onClick: () => go('films') }, "Jelajahi karya"),
-                        React.createElement("button", { className: "ghost", onClick: () => go('studios') }, "Jelajahi ekosistem"),
-                        React.createElement("button", { className: "ghost", onClick: () => setModal('feedback') }, "Kontribusi arsip")))),
+ React.createElement("section",{className:"principle-story"},
+  React.createElement("div",{className:"principle-cover"},
+   React.createElement("div",{className:"principle-kicker"},"ANIMASIPAR · PRINSIP ARSIP"),
+   React.createElement("div",null,
+    React.createElement("h1",null,"Setiap karya punya tempat dalam cerita."),
+    React.createElement("p",null,"Arsip animasi bukan hanya daftar judul. Ia adalah cara merawat jejak, mengenali orang-orang di baliknya, dan menghubungkan cerita yang tersebar di berbagai masa.")),
+   React.createElement("div",{className:"hero-actions"},
+    React.createElement("button",{className:"primary",onClick:()=>go('films')},"Jelajahi arsip"),
+    React.createElement("button",{className:"ghost",onClick:()=>go('flashback')},"Lihat Kilas Balik")))),
+ React.createElement("section",{className:"principle-story-section"},
+  React.createElement("div",null,React.createElement("div",{className:"story-index"},"01 / CAKUPAN")),
+  React.createElement("div",{className:"story-copy"},
+   React.createElement("h2",null,"Yang layak diingat, tidak harus terkenal."),
+   React.createElement("p",{className:"principle-statement"},"Karya lama, independen, eksperimental, pendidikan, komersial, tradisional, hingga karya yang sudah tidak dapat ditonton tetap punya tempat di dalam arsip."),
+   React.createElement("p",null,"Kelayakan arsip tidak ditentukan oleh popularitas, durasi, skala produksi, atau ketersediaan tayangan. Yang penting adalah hubungan dengan Indonesia dapat dijelaskan dan sumbernya dicatat."))),
+ React.createElement("section",{className:"principle-story-section"},
+  React.createElement("div",null,React.createElement("div",{className:"story-index"},"02 / KATEGORI")),
+  React.createElement("div",{className:"story-copy"},
+   React.createElement("h2",null,"Ragam bentuk. Satu ruang dokumentasi."),
+   React.createElement("p",null,"Delapan kategori membantu penelusuran, bukan membatasi bentuk karya. Satu karya dapat memiliki beberapa teknik, platform, dan konteks produksi."),
+   React.createElement("div",{className:"principle-category-grid"},ARCHIVE_CATEGORIES.map((c,i)=>React.createElement("div",{className:"principle-category",key:c.code},
+    React.createElement("small",null,String(i+1).padStart(2,'0')+" · "+c.code),React.createElement("b",null,c.label)))))),
+ React.createElement("section",{className:"principle-story-section"},
+  React.createElement("div",null,React.createElement("div",{className:"story-index"},"03 / KETERHUBUNGAN")),
+  React.createElement("div",{className:"story-copy"},
+   React.createElement("h2",null,"Karya tidak berdiri sendirian."),
+   React.createElement("p",{className:"principle-statement"},"Satu film dapat membuka jalan menuju kreator, studio, sekolah, komunitas, festival, sumber, dan karya lain."),
+   React.createElement("p",null,"Relasi dicatat sesuai perannya. Kontributor tidak otomatis menjadi pemegang hak. Studio produksi tidak otomatis menjadi pemilik karya. Profil arsip juga tidak sama dengan akun pengelola."))),
+ React.createElement("section",{className:"principle-story-section"},
+  React.createElement("div",null,React.createElement("div",{className:"story-index"},"04 / KEPERCAYAAN")),
+  React.createElement("div",{className:"story-copy"},
+   React.createElement("h2",null,"Jujur pada yang diketahui, terbuka pada yang belum."),
+   React.createElement("p",null,"Setiap klaim perlu sumber dan status yang dapat ditelusuri. Ketidakpastian ditampilkan, bukan ditutup dengan tebakan. Koreksi menambah riwayat, bukan menghapus jejak sebelumnya."),
+   React.createElement("div",{className:"principle-steps"},
+    React.createElement("div",{className:"principle-step"},React.createElement("b",null,"Temukan"),React.createElement("p",null,"Catat sumber, tanggal pemeriksaan, dan bukti.")),
+    React.createElement("div",{className:"principle-step"},React.createElement("b",null,"Periksa"),React.createElement("p",null,"Cocokkan identitas, relasi, hak, dan kemungkinan duplikasi.")),
+    React.createElement("div",{className:"principle-step"},React.createElement("b",null,"Rawat"),React.createElement("p",null,"Terbitkan sesuai status, simpan koreksi, dan jaga konteks."))))),
+ React.createElement("section",{className:"principle-story-section"},
+  React.createElement("div",null,React.createElement("div",{className:"story-index"},"05 / IKUT MERAWAT")),
+  React.createElement("div",{className:"story-copy"},
+   React.createElement("h2",null,"Arsip tumbuh ketika jejak dibagikan."),
+   React.createElement("p",null,"Kirim informasi beserta sumbernya. Tim arsip akan memeriksa kelengkapan, duplikasi, asal-usul, dan hak penggunaan media sebelum publikasi."),
+   React.createElement("div",{className:"hero-actions"},
+    React.createElement("button",{className:"primary",onClick:()=>setModal('feedback')},"Kontribusi arsip"),
+    React.createElement("button",{className:"ghost",onClick:()=>go('studios')},"Jelajahi ekosistem")))))),
+page === 'flashback' && React.createElement(React.Fragment,null,
+ React.createElement("section",{className:"flashback-head"},
+  React.createElement("div",{className:"eyebrow ink"},"LINIMASA · ARSIP ANIMASI INDONESIA"),
+  React.createElement("h1",null,"Kilas Balik"),
+  React.createElement("p",null,"Menelusuri jejak karya dari tahun ke tahun. Setiap titik adalah judul yang tercatat di arsip. Tanggal hanya ditampilkan jika memang tersedia pada data, tanpa menebak hari atau bulan."),
+  React.createElement("div",{className:"flashback-years"},flashbackYears.map(y=>React.createElement("a",{key:y,href:"#kilas-"+y},String(y))))),
+ flashbackFilms.length ? flashbackYears.map(year=>{
+  const items=flashbackFilms.filter(f=>Number(f.year)===year);
+  return React.createElement("section",{className:"flashback-year",id:"kilas-"+year,key:year},
+   React.createElement("div",{className:"flashback-year-title"},React.createElement("strong",null,String(year)),React.createElement("span",null,items.length+" judul dalam arsip")),
+   React.createElement("div",{className:"flashback-snake"},items.map((f,i)=>{
+    const exactDate=f.releaseDate||f.release_date||f.premiereDate||f.premiere_date||f.releaseDateText||'';
+    const org=findOrg(f.studio);
+    return React.createElement("article",{className:"flashback-node",key:f.id||f.title},
+     React.createElement("div",{className:"flashback-mark"},org&&org.logoUrl?React.createElement("img",{src:org.logoUrl,alt:org.logoAltText||org.name,loading:"lazy"}):String(i+1).padStart(2,'0')),
+     React.createElement("div",{className:"flashback-node-copy"},
+      React.createElement("span",{className:"flashback-date"},exactDate?String(exactDate):String(year)),
+      React.createElement("b",null,f.title),
+      React.createElement("small",null,[f.studio&&f.studio!=='—'?f.studio:'',f.creator&&f.creator!=='—'?f.creator:''].filter(Boolean).join(' · ')||'Kredit belum tercatat')));
+   })));
+ }) : React.createElement("div",{className:"flashback-empty"},"Belum ada karya dengan tahun rilis yang tercatat. Data tanpa tahun tetap tersimpan di katalog dan tidak diberi tanggal perkiraan.")),
             page === 'about' && React.createElement(React.Fragment, null,
                 React.createElement("section", { className: "hero about-hero" },
                     React.createElement("div", { className: "hero-copy" },
