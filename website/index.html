@@ -2083,7 +2083,7 @@ function App() {
       const headers = { 'Content-Type': 'application/json', 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}), ...(options.headers || {}) };
       const response = await fetch(API + path, { ...options, credentials: 'include', headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { const error = new Error(data.error || data.message || 'Permintaan akun gagal.'); error.data = data; error.status = response.status; throw error; }
+      if (!response.ok) { const error = new Error(data.error || data.message || 'Kami belum dapat memproses permintaan ini. Silakan coba kembali.'); error.data = data; error.status = response.status; throw error; }
       return data;
     };
     const authUpload = async (path, formData) => {
@@ -2091,7 +2091,7 @@ function App() {
       const headers = { 'X-Device-ID': deviceId, ...(authCsrf ? { 'X-CSRF-Token': authCsrf } : {}) };
       const response = await fetch(API + path, { method: 'POST', body: formData, credentials: 'include', headers });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) { const error = new Error(data.error || data.message || 'Upload file gagal.'); error.status = response.status; throw error; }
+      if (!response.ok) { const error = new Error(data.error || data.message || 'File belum berhasil diunggah. Periksa koneksi dan coba kembali.'); error.status = response.status; throw error; }
       return data;
     };
     useEffect(() => {
@@ -2330,7 +2330,7 @@ function App() {
         if(creditsData?.ok){
           setFilmCredits(old=>({...old,[film.id]:Array.isArray(creditsData.results)?creditsData.results:[]}));
         }
-      }catch(error){console.warn('Gagal memuat diskusi film',error);}
+      }catch(error){console.warn('Diskusi film belum dapat dimuat',error);}
     };
     const writeOverlayAddress = (parameter, value, replace=false) => {
       const url=new URL(window.location.href);
@@ -2639,7 +2639,7 @@ function App() {
       }
       try{
         const response=await fetch(API+'/api/v1/profiles/@'+encodeURIComponent(key),{credentials:'include',headers:{'X-Device-ID':deviceId}});
-        const data=await response.json();if(!response.ok)throw new Error(data.error||'Profil tidak ditemukan.');setProfileView(data);
+        const data=await response.json();if(!response.ok)throw new Error(data.error||'Profil yang dicari belum tersedia.');setProfileView(data);
       }catch(error){setProfileView({error:error.message});}
       window.scrollTo({top:0,behavior:'smooth'});
     };
@@ -3678,7 +3678,7 @@ function App() {
                 React.createElement("p", null,
                     React.createElement("b", null, "Status"),
                     React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, presence(selectedCreator.name) === 'connected' ? 'Biru · Akun dengan nama yang cocok tersimpan di perangkat ini' : 'Abu-abu · Profil arsip; status server belum tersedia')),
+                    React.createElement("span", { className: "muted" }, presence(selectedCreator.name) === 'connected' ? 'Nama akun ini cocok dengan nama pada profil arsip.' : 'Profil arsip ini belum terhubung dengan akun pengelola.')),
                 React.createElement("h3", null, "Judul yang pernah dikontribusikan"),
                 React.createElement("div", { className: "related-list" }, selectedCreator.films.slice(0, 30).map(f => React.createElement("button", { key: f.id, onClick: () => { setSelectedCreator(null); openFilm(f); } },
                     f.title,
@@ -4087,7 +4087,7 @@ Promise.resolve(window.ANIMASIPAR_SYNC_PROMISE).then(mountAnimaSipar,mountAnimaS
   window.__ANIMASIPAR_VISUAL_EDIT_RUNTIME={makeKey,find,applyAll,setEdits(next){edits=Array.isArray(next)?next:[];applyAll();},getEdits(){return edits.slice();}};
 })();</script>
 <script>
-window.ANIMASIPAR_SYSTEM_V0 = { name: 'AnimaSipar - Sistem v1', api: 'https://animasipar-api.augies270.workers.dev' };
+window.ANIMASIPAR_SYSTEM_V0 = { name: 'AnimaSipar', api: 'https://animasipar-api.augies270.workers.dev' };
 window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('animasipar-editor')==='1' ? Promise.resolve(null) : fetch(window.ANIMASIPAR_SYSTEM_V0.api + '/api/v1/system/status', { cache: 'no-store' })
   .then(r => r.ok ? r.json() : null)
   .then(data => { window.ANIMASIPAR_SYSTEM_STATUS_DATA = data; return data; })
