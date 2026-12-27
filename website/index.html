@@ -1539,6 +1539,16 @@ body:has(#root main.wrap .flashback-head) #animasipar-scroll-rail{display:none!i
 #root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:-25px!important;right:auto!important;width:25px!important;transform-origin:left center!important}
 }
 @media(prefers-reduced-motion:reduce){#root main.wrap:has(.flashback-head):after,#root main.wrap:has(.flashback-head) .flashback-node,#root main.wrap:has(.flashback-head) .flashback-node:after{transition:none!important}}
+</style><style id="kilas-balik-spine-dot-alignment">
+#root main.wrap:has(.flashback-head) .flashback-card-left{justify-self:end!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right{justify-self:start!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after,#root main.wrap:has(.flashback-head) .flashback-card-right:after{width:clamp(23px,4vw,58px)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:after{right:calc(clamp(23px,4vw,58px) * -1)!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:after{left:calc(clamp(23px,4vw,58px) * -1)!important}
+#root main.wrap:has(.flashback-head) .flashback-node:before{content:""!important;display:block!important;position:absolute!important;top:50%!important;width:9px!important;height:9px!important;margin-top:-4.5px!important;border-radius:50%!important;background:var(--red2)!important;box-shadow:0 0 0 4px color-mix(in srgb,var(--red2) 18%,transparent)!important;opacity:0!important;transform:scale(.4)!important;transition:opacity .28s ease,transform .42s cubic-bezier(.2,.7,.2,1)!important;z-index:5!important}
+#root main.wrap:has(.flashback-head) .flashback-card-left:before{right:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;left:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-card-right:before{left:calc(clamp(23px,4vw,58px) * -1 - 4px)!important;right:auto!important}
+#root main.wrap:has(.flashback-head) .flashback-node.connector-connected:before{opacity:1!important;transform:scale(1)!important}
 </style></head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2548,6 +2558,7 @@ function App() {
         cancelAnimationFrame(frame);
         frame=requestAnimationFrame(()=>{
           const head=root.querySelector('.flashback-head');
+          root.style.setProperty('--flashback-spine-start',(head?head.offsetTop+head.offsetHeight+34:310)+'px');
           const startY=root.getBoundingClientRect().top+window.scrollY+(head?head.offsetTop+head.offsetHeight:0);
           const endY=root.getBoundingClientRect().top+window.scrollY+root.offsetHeight-window.innerHeight*.35;
           const progress=Math.max(0,Math.min(1,(window.scrollY+window.innerHeight*.56-startY)/Math.max(1,endY-startY)));
