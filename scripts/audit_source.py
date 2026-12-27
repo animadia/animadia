@@ -641,7 +641,7 @@ if public_html.count('React.createElement("span", null, "Sipar")') < 2:
 
 # Verify the public-facing document titles use the current product name.
 title_expectations = {
-    "website/index.html": "<title>AnimaSipar - Sistem v1 | Arsip Animasi Indonesia</title>",
+    "website/index.html": "<title>AnimaSipar | Arsip Animasi Indonesia</title>",
     "website/admin.html": "<title>Admin AnimaSipar - Sistem v1</title>",
     "website/editor.html": "<title>Editor Website · AnimaSipar</title>",
 }
