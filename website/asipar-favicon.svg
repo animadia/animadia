@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <rect width="128" height="128" rx="28" fill="#812b3f"/>
-  <text x="64" y="77" fill="#fffaf8" text-anchor="middle"
-        font-family="Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif"
-        font-size="30" font-weight="950" letter-spacing="-1.5"
-        textLength="104" lengthAdjust="spacingAndGlyphs">ASipar</text>
+
+<rect width="128" height="128" rx="27" fill="#76283d"/>
+<g fill="none" stroke="#f3e7df" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M36 31h56a7 7 0 0 1 7 7v52a7 7 0 0 1-7 7H36a7 7 0 0 1-7-7V38a7 7 0 0 1 7-7Z"/>
+<path d="M42 46h44M42 82h44"/>
+</g>
+<circle cx="64" cy="64" r="10" fill="#d58a86"/>
 </svg>
