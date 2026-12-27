@@ -1250,7 +1250,24 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 @media(prefers-reduced-motion:reduce){
   #root main.wrap.page-transition-enter{animation:none!important;filter:none!important;transform:none!important}
 }
-</style>
+/* Global public-page flow: content reveals in reading order, then continues as the visitor scrolls. */
+#root main.wrap .flow-reveal{
+  opacity:0;
+  transform:translate3d(0,24px,0);
+  filter:blur(3px);
+  transition:opacity .72s cubic-bezier(.2,.7,.2,1),transform .82s cubic-bezier(.18,.72,.22,1),filter .78s ease;
+  transition-delay:var(--flow-delay,0ms);
+  will-change:opacity,transform,filter;
+}
+#root main.wrap .flow-reveal.flow-reveal-left{transform:translate3d(-24px,12px,0)}
+#root main.wrap .flow-reveal.flow-reveal-right{transform:translate3d(24px,12px,0)}
+#root main.wrap .flow-reveal.flow-reveal-scale{transform:translate3d(0,18px,0) scale(.975)}
+#root main.wrap .flow-reveal.flow-revealed{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+@media(prefers-reduced-motion:reduce){
+ #root main.wrap .flow-reveal,#root main.wrap .flow-reveal.flow-reveal-left,#root main.wrap .flow-reveal.flow-reveal-right,#root main.wrap .flow-reveal.flow-reveal-scale{
+  opacity:1!important;transform:none!important;filter:none!important;transition:none!important;will-change:auto
+ }
+}
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
@@ -2190,6 +2207,61 @@ function App() {
       main.classList.add('page-transition-enter');
       return () => main.classList.remove('page-transition-enter');
     }, [page, EDITOR_PREVIEW]);
+    useEffect(() => {
+      if(EDITOR_PREVIEW || document.body.classList.contains('admin-page') || document.body.classList.contains('editor-page')) return;
+      if(page==='admin'||page==='editor'||location.pathname.startsWith('/admin')||location.pathname.startsWith('/editor')) return;
+      const main=document.querySelector('#root main.wrap');
+      if(!main) return;
+      const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const selector=[
+        ':scope > section',
+        '.hero-copy','.hero-visual','.hero-art',
+        '.section-head','.section-title','.page-heading',
+        '.film-card','.directory-card','.studio-card','.creator-card','.festival-card','.knowledge-card',
+        '.principle-story-section','.principle-category-card','.principle-step',
+        '.flashback-year-title','.flashback-node',
+        '.mission-vision-item','.stat-card','.feature-card',
+        '[data-flow-reveal]'
+      ].join(',');
+      const observed=new WeakSet();
+      let revealObserver=null;
+      const prepare=()=>{
+        const fresh=[...main.querySelectorAll(selector)].filter(el=>!observed.has(el)&&!el.closest('[data-flow-ignore]'));
+        if(!fresh.length)return;
+        fresh.forEach((el,index)=>{
+          observed.add(el);
+          if(reduced){el.classList.add('flow-revealed');return;}
+          const classes=['flow-reveal'];
+          if(el.matches('.hero-visual,.hero-art,.creator-card,.flashback-node:nth-child(even)'))classes.push('flow-reveal-right');
+          else if(el.matches('.hero-copy,.section-head,.film-card,.flashback-node:nth-child(odd)'))classes.push('flow-reveal-left');
+          else if(el.matches('.stat-card,.mission-vision-item,.principle-category-card'))classes.push('flow-reveal-scale');
+          el.classList.add(...classes);
+        });
+        if(reduced)return;
+        const groups=new Map();
+        fresh.forEach(el=>{
+          const top=Math.round(el.getBoundingClientRect().top/110);
+          const key=top+':'+(el.parentElement?.className||'');
+          if(!groups.has(key))groups.set(key,[]);
+          groups.get(key).push(el);
+        });
+        groups.forEach(group=>group.forEach((el,index)=>el.style.setProperty('--flow-delay',Math.min(index*75,300)+'ms')));
+        fresh.forEach(el=>revealObserver.observe(el));
+      };
+      revealObserver=new IntersectionObserver(entries=>{
+        entries.forEach(entry=>{
+          if(!entry.isIntersecting)return;
+          entry.target.classList.add('flow-revealed');
+          revealObserver.unobserve(entry.target);
+        });
+      },{root:null,rootMargin:'0px 0px -7% 0px',threshold:.06});
+      prepare();
+      const mutationObserver=new MutationObserver(records=>{
+        if(records.some(record=>record.addedNodes.length))prepare();
+      });
+      mutationObserver.observe(main,{childList:true,subtree:true});
+      return ()=>{mutationObserver.disconnect();revealObserver.disconnect();main.querySelectorAll('.flow-reveal').forEach(el=>{el.classList.remove('flow-reveal','flow-reveal-left','flow-reveal-right','flow-reveal-scale','flow-revealed');el.style.removeProperty('--flow-delay');});};
+    },[page,EDITOR_PREVIEW]);
     useEffect(() => {
       if(page!=='flashback') return;
       const root=document.querySelector('#root main.wrap');
