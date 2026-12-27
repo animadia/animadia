@@ -1114,6 +1114,35 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   }
 }
 </style>
+<style>
+/* Keep studio marks compact in film cards. Real logo artwork must not look like an avatar badge. */
+.film-org .directory-logo.logo-small{
+  width:27px;
+  height:27px;
+  min-width:27px;
+  min-height:27px;
+  flex:0 0 27px;
+  padding:0;
+}
+.film-org .directory-logo.logo-small:has(img){
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.film-org .directory-logo.logo-small img{
+  display:block;
+  width:27px;
+  height:27px;
+  max-width:27px;
+  max-height:27px;
+  object-fit:contain;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
+</style>
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
