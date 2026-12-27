@@ -2295,6 +2295,7 @@ async function ensureHomeCuration(db) {
 }
 async function readHomeCuration(db) {
   await ensureHomeCuration(db);
+  await ensureV7(db);
   const row=await db.prepare("SELECT payload_json,updated_at FROM home_curation WHERE curation_key='main'").first();
   let config={banner_film_id:null,featured_film_ids:[]};
   if(row){try{config={...config,...JSON.parse(row.payload_json||"{}")};}catch{}}
