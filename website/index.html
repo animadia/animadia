@@ -1075,43 +1075,56 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 @media(max-width:560px){.archive-pathways{padding:16px;margin-top:22px}.archive-pathways-grid{grid-template-columns:1fr;gap:8px}.archive-pathway-card{padding:13px}.archive-pathways-heading{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.archive-pathway-card{transition:none}.archive-pathway-card:hover{transform:none}}
 </style><style>
-/* Directory logos: show approved artwork without a decorative tile background. */
-.directory-item:has(.directory-logo img){
-  min-height:90px;
-  background:transparent!important;
-  border-color:transparent!important;
-  box-shadow:none!important;
-}
-.directory-item:has(.directory-logo img):hover{
-  transform:none;
-  border-color:transparent!important;
-  box-shadow:none!important;
-}
-.directory-item:has(.directory-logo img) .directory-logo{
+/* Directory logos: constrain the actual image and its inline wrapper to one grid cell. */
+.directory-item.has-logo-image{
   width:100%;
-  height:90px;
-  min-height:90px;
+  max-width:82px;
+  min-width:0;
+  min-height:0;
+  padding:0;
+  overflow:hidden;
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.directory-item.has-logo-image:hover{
+  transform:none;
+  border:0!important;
+  box-shadow:none!important;
+}
+.directory-item.has-logo-image .org-tool{
+  display:block;
+  width:100%;
+  max-width:82px;
+  min-width:0;
+}
+.directory-item.has-logo-image .directory-logo.logo-image{
+  display:flex;
+  box-sizing:border-box;
+  width:100%!important;
+  max-width:82px!important;
+  min-width:0!important;
+  height:auto!important;
+  min-height:0!important;
+  padding:0!important;
+  overflow:hidden;
+  justify-content:center;
+  align-items:center;
   border:0!important;
   border-radius:0!important;
   background:transparent!important;
   box-shadow:none!important;
-  padding:0;
 }
-.directory-item:has(.directory-logo img) .directory-logo img{
+.directory-item.has-logo-image .directory-logo.logo-image img{
   display:block;
-  width:100%;
-  height:100%;
-  max-width:100%;
-  max-height:100%;
+  box-sizing:border-box;
+  width:100%!important;
+  max-width:100%!important;
+  height:auto!important;
+  max-height:none!important;
   object-fit:contain;
   border-radius:0;
-}
-@media(max-width:720px){
-  .directory-item:has(.directory-logo img){min-height:75px}
-  .directory-item:has(.directory-logo img) .directory-logo{
-    height:75px;
-    min-height:75px;
-  }
 }
 </style>
 </head><body><div id="root"></div><script>
@@ -2412,7 +2425,7 @@ function App() {
             return null;
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
-            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
+            React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small' : '') + (org.logoUrl ? ' logo-image' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
                 React.createElement(React.Fragment, null, org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.logoAltText || org.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling; if (fallback) fallback.style.display = "grid"; } }) : null, React.createElement("span", { style: org.logoUrl ? { display: "none" } : undefined }, initials(org.name)))));
     };
     const filmLogo = f => {
@@ -2448,7 +2461,7 @@ function App() {
         React.createElement("span", { className: "creatorrole" }, "Sutradara / Kreator"));
     const orgSections = [{ id: 'studio', title: 'Studio & rumah produksi', subtitle: 'Studio dan tim produksi yang tercatat dalam arsip.', items: studios }, { id: 'community', title: 'Komunitas & asosiasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Sekolah & kampus', subtitle: 'Institusi pendidikan yang muncul pada arsip.', items: campuses }];
     const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || (orgFilter === 'Studio' && x.type === 'Studio') || (orgFilter === 'Komunitas' && x.type === 'Komunitas') || (orgFilter === 'Sekolah' && x.type === 'Sekolah') || (orgFilter === 'Kampus' && x.type === 'Kampus'));
-    const directoryTile = org => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name }, logoButton(org));
+    const directoryTile = org => React.createElement("div", { className: 'directory-item' + (org.logoUrl ? ' has-logo-image' : ''), key: org.type + '-' + org.name }, logoButton(org));
     const festCard = x => React.createElement("button", { className: "festival-card", key: x['Nama Festival / Platform'], onClick: () => setSelectedFestival(x) },
         React.createElement("div", { className: "festival-poster", style: { '--f1': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][1] } },
             x['Poster URL'] ? React.createElement("img", { className: "festival-photo", src: x['Poster URL'], alt: 'Poster ' + x['Nama Festival / Platform'], loading: "lazy" }) : React.createElement(React.Fragment, null, React.createElement("span", { className: "fest-artline" }),
