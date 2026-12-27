@@ -13,8 +13,8 @@ def require(ok: bool, message: str) -> None:
         raise AssertionError(message)
 
 def strip_comments(sql: str) -> str:
-    sql = re.sub(r"/\\*.*?\\*/", "", sql, flags=re.S)
-    return re.sub(r"--[^\\n]*", "", sql)
+    sql = re.sub(r"/\*.*?\*/", "", sql, flags=re.S)
+    return re.sub(r"--[^\n]*", "", sql)
 
 def main() -> None:
     sql = SQL_PATH.read_text(encoding="utf-8")
@@ -22,9 +22,9 @@ def main() -> None:
     statements = [part.strip() for part in clean.split(";") if part.strip()]
     require(len(statements) == 5, f"Expected five independent read-only statements, got {len(statements)}.")
     for index, statement in enumerate(statements, 1):
-        require(re.match(r"^SELECT\\b", statement, re.I) is not None,
+        require(re.match(r"^SELECT\b", statement, re.I) is not None,
                 f"Statement {index} is not a SELECT.")
-        require(not re.search(r"\\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|REINDEX)\\b", statement, re.I),
+        require(not re.search(r"\b(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|CREATE|ATTACH|DETACH|VACUUM|REINDEX)\b", statement, re.I),
                 f"Statement {index} contains a write/DDL keyword.")
     for required in ("sqlite_master", "pragma_table_info", "pragma_index_list",
                      "pragma_index_info", "pragma_foreign_key_list",
