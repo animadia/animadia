@@ -40,7 +40,7 @@ SELECT
   ii.coll AS collation
 FROM sqlite_master AS t
 JOIN pragma_index_list(t.name) AS il ON 1 = 1
-LEFT JOIN pragma_index_info(il.name) AS ii ON 1 = 1
+LEFT JOIN pragma_index_xinfo(il.name) AS ii ON 1 = 1
 WHERE t.type = 'table'
   AND t.name NOT LIKE 'sqlite_%'
 ORDER BY t.name, il.name, ii.seqno;
