@@ -1268,6 +1268,76 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   opacity:1!important;transform:none!important;filter:none!important;transition:none!important;will-change:auto
  }
 }
+<style id="kilas-balik-layout-override">
+/* Kilas Balik layout correction: force the year rail to stay vertical on desktop. */
+#root nav.flashback-years{
+ position:fixed!important;z-index:100!important;
+ left:18px!important;right:auto!important;top:50%!important;bottom:auto!important;
+ transform:translateY(-50%)!important;
+ display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;
+ align-items:stretch!important;justify-content:flex-start!important;
+ width:66px!important;max-height:min(76vh,720px)!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ gap:5px!important;padding:8px 6px!important;
+ border:1px solid var(--line)!important;border-radius:14px!important;
+ background:color-mix(in srgb,var(--bg) 94%,transparent)!important;
+ backdrop-filter:blur(14px)!important;box-shadow:var(--shadow)!important;
+ scrollbar-width:none!important;
+}
+#root nav.flashback-years::-webkit-scrollbar{display:none!important}
+#root nav.flashback-years button{
+ display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;
+ padding:8px 3px!important;margin:0!important;text-align:center!important;
+ white-space:nowrap!important;line-height:1.1!important;
+}
+#root nav.flashback-years button.active{color:var(--bg)!important;background:var(--red)!important;border-color:var(--red)!important}
+#root main.wrap:has(.flashback-head){
+ width:min(100% - 150px,1500px)!important;max-width:1500px!important;
+ margin-left:auto!important;margin-right:clamp(28px,5vw,84px)!important;
+ padding-left:0!important;padding-right:0!important;
+}
+#root main.wrap:has(.flashback-head) .flashback-head{max-width:760px}
+#root main.wrap:has(.flashback-head) .flashback-year,
+#root main.wrap:has(.flashback-head) .flashback-year+ .flashback-year{
+ border:0!important;border-top:0!important;border-bottom:0!important;
+}
+#root main.wrap:has(.flashback-head) .flashback-year:before,
+#root main.wrap:has(.flashback-head) .flashback-year:after{border:0!important;box-shadow:none!important}
+#root main.wrap:has(.flashback-head) .flashback-snake{
+ width:100%!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+ column-gap:14%!important;row-gap:26px!important;
+}
+#root main.wrap:has(.flashback-head) .flashback-snake:before{
+ left:50%!important;top:-46px!important;bottom:-54px!important;
+ width:3px!important;background:linear-gradient(to bottom,transparent,var(--red) 4%,var(--red) 96%,transparent)!important;
+ opacity:.72!important;transform:translateX(-50%)!important;
+ scale:1 var(--flashback-progress,1)!important;
+}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd){grid-column:1!important}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even){grid-column:2!important}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd):after{right:calc(-14% - 2px)!important;width:calc(14% + 2px)!important}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even):after{left:calc(-14% - 2px)!important;width:calc(14% + 2px)!important}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd):before{right:calc(-14% - 7px)!important}
+#root main.wrap:has(.flashback-head) .flashback-node:nth-child(even):before{left:calc(-14% - 7px)!important}
+@media(max-width:760px){
+ #root nav.flashback-years{
+  left:8px!important;right:8px!important;top:auto!important;bottom:10px!important;
+  transform:none!important;width:auto!important;max-height:none!important;
+  flex-direction:row!important;align-items:center!important;overflow-x:auto!important;overflow-y:hidden!important;
+ }
+ #root nav.flashback-years button{width:auto!important;min-width:53px!important;padding:9px 7px!important}
+ #root main.wrap:has(.flashback-head){width:auto!important;max-width:none!important;margin:0 auto!important;padding-left:16px!important;padding-right:16px!important}
+ #root main.wrap:has(.flashback-head) .flashback-snake{grid-template-columns:1fr!important;column-gap:0!important;row-gap:14px!important;padding-left:25px!important}
+ #root main.wrap:has(.flashback-head) .flashback-snake:before{left:7px!important;top:-34px!important;bottom:-28px!important}
+ #root main.wrap:has(.flashback-head) .flashback-node:nth-child(odd),
+ #root main.wrap:has(.flashback-head) .flashback-node:nth-child(even){grid-column:1!important}
+ #root main.wrap:has(.flashback-head) .flashback-node:after{left:-19px!important;right:auto!important;width:19px!important}
+ #root main.wrap:has(.flashback-head) .flashback-node:before{left:-25px!important;right:auto!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #root nav.flashback-years button{transition:none!important}
+}
+</style>
 </head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
