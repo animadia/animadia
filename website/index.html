@@ -2536,50 +2536,7 @@ function App() {
       if(!yearObserver)sections.forEach(section=>{const year=Number(section.id.replace('kilas-',''));if(Number.isFinite(year))setActiveFlashbackYear(year);});
       if(!reveal)nodes.forEach(node=>node.classList.add('is-visible'));
       updateProgress();
-      const rail=document.createElement('div');
-      rail.id='kilas-balik-year-scroll';
-      rail.setAttribute('role','slider');
-      rail.setAttribute('aria-label','Posisi gulir halaman');
-      rail.setAttribute('aria-valuemin','0');
-      rail.setAttribute('aria-valuemax','100');
-      rail.tabIndex=0;
-      rail.innerHTML='<div class="kby-track"><div class="kby-thumb"></div></div>';
-      document.body.appendChild(rail);
-      const thumb=rail.querySelector('.kby-thumb');
-      let dragging=false;
-      const updateRail=()=>{
-        const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
-        const trackWidth=rail.clientWidth;
-        const visibleRatio=window.innerHeight/Math.max(window.innerHeight,document.documentElement.scrollHeight);
-        const thumbWidth=Math.max(24,trackWidth*visibleRatio);
-        const travel=Math.max(0,trackWidth-thumbWidth);
-        const progress=max?window.scrollY/max:0;
-        thumb.style.width=thumbWidth+'px';
-        thumb.style.transform='translateX('+(travel*progress)+'px)';
-        rail.setAttribute('aria-valuenow',String(Math.round(progress*100)));
-      };
-      const seekRail=clientY=>{
-        const rect=rail.getBoundingClientRect();
-        const max=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);
-        const thumbHeight=thumb.getBoundingClientRect().height;
-        const travel=Math.max(1,rect.height-thumbHeight);
-        const progress=Math.max(0,Math.min(1,(clientY-rect.top-thumbHeight/2)/travel));
-        window.scrollTo({top:progress*max,behavior:'auto'});
-      };
-      rail.addEventListener('pointerdown',event=>{dragging=true;rail.setPointerCapture(event.pointerId);seekRail(event.clientY);});
-      rail.addEventListener('pointermove',event=>{if(dragging)seekRail(event.clientY);});
-      rail.addEventListener('pointerup',()=>{dragging=false;});
-      rail.addEventListener('pointercancel',()=>{dragging=false;});
-      rail.addEventListener('keydown',event=>{
-        if(event.key==='ArrowRight'||event.key==='ArrowUp'){event.preventDefault();window.scrollBy({top:window.innerHeight*.2,behavior:'auto'});}
-        if(event.key==='ArrowLeft'||event.key==='ArrowDown'){event.preventDefault();window.scrollBy({top:-window.innerHeight*.2,behavior:'auto'});}
-      });
-      const onScroll=()=>{updateProgress();updateRail();};
-      const onResize=()=>{updateProgress();updateRail();};
-      window.addEventListener('scroll',onScroll,{passive:true});
-      window.addEventListener('resize',onResize,{passive:true});
-      updateRail();
-      return ()=>{yearObserver?.disconnect();reveal?.disconnect();window.removeEventListener('scroll',onScroll);window.removeEventListener('resize',onResize);rail.remove();root.style.removeProperty('--flashback-progress');};
+      return ()=>{yearObserver?.disconnect();reveal?.disconnect();root.style.removeProperty('--flashback-progress');};
     },[page]);
     const jumpToFlashbackYear=year=>{
       const target=document.getElementById('kilas-'+year);
@@ -3714,7 +3671,7 @@ function App() {
                     React.createElement("span", null, "\u2315"),
                     React.createElement("input", { value: query, onChange: e => { if(page==='flashback'){setQuery(e.target.value);setShowSugg(true);}else updateSearchQuery(e.target.value); }, placeholder: page==='flashback'?"Cari judul dalam Kilas Balik...":"Cari karya, kreator, studio, tahun, topik...", "aria-label": page==='flashback'?"Cari judul Kilas Balik":"Cari arsip", onFocus: () => setShowSugg(true), onBlur: () => setTimeout(() => setShowSugg(false), 180), onKeyDown: e => { if(e.key==='Enter' && query.trim().length>0){if(page==='flashback'){const q=norm(query);const found=flashbackFilms.find(f=>norm(f.title).includes(q));if(found){const index=flashbackFilms.findIndex(f=>f===found);document.getElementById('kilas-film-'+index)?.scrollIntoView({behavior:'smooth',block:'center'});setShowSugg(false);} }else if(query.trim().length>1)post('/api/v1/track/search',{q:query});} } }), showSugg && (page==='flashback' ? flashbackFilms.some(f=>query.trim()&&norm(f.title).includes(norm(query))) : (suggList.length > 0 || profileSuggestions.length > 0)) && React.createElement("div", { className: "suggest" },
                       ...(page==='flashback'?flashbackFilms.filter(f=>query.trim()&&norm(f.title).includes(norm(query))).slice(0,8).map(f=>React.createElement("button",{key:'fb-'+(f.id||f.title),type:"button",onMouseDown:e=>e.preventDefault(),onClick:()=>{const index=flashbackFilms.findIndex(item=>item===f);document.getElementById('kilas-film-'+index)?.scrollIntoView({behavior:'smooth',block:'center'});setQuery(f.title);setShowSugg(false);}},"⌕ "+f.title)):suggList.map(t => React.createElement("button", { key: t, type: "button", onMouseDown: e => e.preventDefault(), onClick: () => { go('films',{query:t}); setShowSugg(false); post('/api/v1/track/search', { q: t }); } }, "⌕ " + t))),
-                      profileSuggestions.length > 0 && React.createElement("div", { className: "suggest-profile-group" },
+                      page!=='flashback' && profileSuggestions.length > 0 && React.createElement("div", { className: "suggest-profile-group" },
                         React.createElement("div", { className: "suggest-heading" }, "Profil"),
                         profileSuggestions.map(person => React.createElement("button", { key: 'profile-'+person.username, type: "button", className: "suggest-profile-item", onMouseDown: e => e.preventDefault(), onClick: () => { setShowSugg(false); openProfile(person.username); } },
                           person.avatar_url ? React.createElement("img", { className: "suggest-profile-avatar", src: person.avatar_url, alt: "" }) : React.createElement("span", { className: "suggest-profile-avatar" }, initials(person.display_name || person.full_name)),
