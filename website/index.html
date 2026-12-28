@@ -3804,9 +3804,8 @@ function App() {
                         const scaleEl = cell && cell.querySelector('.directory-logo-scale');
                         if (scaleEl) {
                           scaleEl.style.transition = 'transform .08s';
-                          const current = getComputedStyle(scaleEl).transform;
-                          const match = current.match(/^matrix\\(([^,]+)/);
-                          const currentScale = match ? Number(match[1]) : 1;
+                          const current = scaleEl.style.transform;
+                          const currentScale = current.startsWith('scale(') ? (parseFloat(current.slice(6)) || 1) : 1;
                           scaleEl.style.transform = 'scale(' + (currentScale * .8) + ')';
                         }
                       },
