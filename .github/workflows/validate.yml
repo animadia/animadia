@@ -43,6 +43,9 @@ jobs:
       - name: Check public website and Admin inline scripts
         run: node scripts/check_inline_scripts.mjs
 
+      - name: Test unambiguous archive identity matching
+        run: node scripts/check_archive_identity.mjs
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
 
