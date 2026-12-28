@@ -3652,7 +3652,11 @@ export default {
             if(results.length>=limit)break;
           }
         }
-        return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit)},200,origin),origin,600);
+        // Archived names are returned only as suppression keys so the browser can
+        // remove matching legacy seed rows from its merged directory.
+        const archivedRows=await db.prepare("SELECT organization_name FROM organizations WHERE archived_at IS NOT NULL AND organization_name IS NOT NULL AND trim(organization_name)<>'' ORDER BY organization_name LIMIT 1000").all();
+        const suppressedNames=[...new Set((archivedRows.results||[]).map(row=>String(row.organization_name||'').trim()).filter(Boolean))];
+        return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit),suppressed_names:suppressedNames,complete:true},200,origin),origin,60);
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];

@@ -2089,6 +2089,17 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       db.films = db.films.filter(item => publicFilmIds.has(String(item.serverFilmId || '')));
     }
     const orgs = Array.isArray(orgData?.results) ? orgData.results : [];
+    // Explicitly archived organizations must not survive as static seed entries.
+    // Keep legacy seed entries that have no matching archived database identity.
+    const archivedOrganizationNames = new Set(
+      (Array.isArray(orgData?.suppressed_names) ? orgData.suppressed_names : [])
+        .map(name => norm(name)).filter(Boolean)
+    );
+    if (archivedOrganizationNames.size) {
+      db.studios = (db.studios || []).filter(item => !archivedOrganizationNames.has(norm(item['Nama Studio'] || item.Nama || '')));
+      db.campuses = (db.campuses || []).filter(item => !archivedOrganizationNames.has(norm(item['Nama'] || item['Nama Studio'] || '')));
+      db.communities = (db.communities || []).filter(item => !archivedOrganizationNames.has(norm(item['Nama'] || item['Nama Studio'] || '')));
+    }
     for (const row of orgs) {
       if (!row.organization_name) continue;
       const group = row.organization_group;
