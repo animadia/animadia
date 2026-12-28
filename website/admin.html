@@ -1274,7 +1274,6 @@ function showDashboard(){
  $('paginationBottom').classList.add('hidden');
  $('filmBulkToolbar').classList.add('hidden');
  document.querySelector('.toolbar').classList.add('hidden');
- syncBulkFilmToolbar();
 }
 document.querySelectorAll('[data-dashboard-go]').forEach(button=>button.addEventListener('click',()=>{
  const target=document.querySelector('.tabs .tab[data-kind="'+button.dataset.dashboardGo+'"]');
