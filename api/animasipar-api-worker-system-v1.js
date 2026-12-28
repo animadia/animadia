@@ -1810,11 +1810,22 @@ async function handleAdmin(request, env, db, url, origin) {
       return json({ok:true,account_id:accountId,password_reset:true,sessions_revoked:true,trusted_devices_cleared:true,message:"Password akun berhasil diperbarui. Semua sesi dan perangkat tepercaya lama telah dicabut."},200,origin);
     }
     if (url.pathname === "/api/v1/admin/accounts" && request.method === "GET") {
-      const status = String(url.searchParams.get("status") || "");
-      const where = status ? "WHERE a.verification_status=?" : "";
-      const binds = status ? [status] : [];
-      const rows = await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,a.created_at,c.claim_id,c.entity_type,c.entity_id,c.requested_name AS claim_requested_name,c.requester_note AS claim_requester_note,c.request_status AS claim_status FROM v8_accounts a LEFT JOIN v8_identity_claim_requests c ON c.account_id=a.account_id " + where + " ORDER BY a.created_at DESC LIMIT 250").bind(...binds).all();
-      return json({ok:true,results:rows.results||[],credentials_exposed:false},200,origin);
+      const status = String(url.searchParams.get("status") || "").slice(0,40);
+      const accountStatus = String(url.searchParams.get("account_status") || "").slice(0,40);
+      const query = String(url.searchParams.get("q") || "").trim().slice(0,120);
+      const page = Math.max(1,Math.min(100000,Number.parseInt(url.searchParams.get("page")||"1",10)||1));
+      const limit = Math.max(1,Math.min(100,Number.parseInt(url.searchParams.get("limit")||"20",10)||20));
+      const clauses = [], binds = [];
+      if(status){clauses.push("a.verification_status=?");binds.push(status);}
+      if(accountStatus){clauses.push("a.account_status=?");binds.push(accountStatus);}
+      if(query){
+        clauses.push("(a.full_name LIKE ? OR a.username LIKE ? OR a.display_name LIKE ? OR a.account_type LIKE ? OR a.account_id LIKE ?)");
+        const term="%"+query+"%";binds.push(term,term,term,term,term);
+      }
+      const where=clauses.length?"WHERE "+clauses.join(" AND "):"";
+      const count=await db.prepare("SELECT COUNT(*) AS total FROM v8_accounts a "+where).bind(...binds).first();
+      const rows=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,a.created_at,c.claim_id,c.entity_type,c.entity_id,c.requested_name AS claim_requested_name,c.requester_note AS claim_requester_note,c.request_status AS claim_status FROM v8_accounts a LEFT JOIN v8_identity_claim_requests c ON c.claim_id=(SELECT c2.claim_id FROM v8_identity_claim_requests c2 WHERE c2.account_id=a.account_id ORDER BY CASE WHEN c2.request_status='pending' THEN 0 ELSE 1 END,c2.created_at DESC LIMIT 1) "+where+" ORDER BY a.created_at DESC LIMIT ? OFFSET ?").bind(...binds,limit,(page-1)*limit).all();
+      return json({ok:true,results:rows.results||[],total:Number(count?.total||0),page,limit,credentials_exposed:false},200,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/accounts/") && request.method === "PATCH") {
       const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/accounts/".length));
