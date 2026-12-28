@@ -2032,7 +2032,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';$('adminStatusFilter').value='';await loadReview();await refreshReviewBadge(false);}
- else {loadRowsSequence++;kind=b.dataset.kind;syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
+ else {loadRowsSequence++;kind=b.dataset.kind;syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminStatusFilter').value='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
 const exportSheets=[
