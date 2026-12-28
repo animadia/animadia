@@ -10,7 +10,7 @@
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.65 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 a{color:var(--red);text-decoration:none;font-weight:700}a:hover{text-decoration:underline}
 header{background:linear-gradient(125deg,#321923,#812b3f);color:#fff;padding:24px max(22px,calc((100% - 1100px)/2))}
-header nav{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}header nav a{color:#fff}header .brand{font-size:20px;font-weight:900;letter-spacing:-.5px}
+header nav{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}header nav a{color:#fff}header .brand{display:inline-flex;align-items:center;gap:9px;font-size:20px;font-weight:900;letter-spacing:-.5px}header .brand img{width:30px;height:30px;display:block;object-fit:contain}
 .hero{max-width:1100px;margin:46px auto 34px;padding:0 22px}.eyebrow{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--red);font-weight:900}
 h1{font-size:clamp(34px,6vw,58px);line-height:1.04;letter-spacing:-2px;margin:10px 0 16px;max-width:800px}
 .lead{font-size:18px;color:var(--muted);max-width:760px}
@@ -39,7 +39,7 @@ footer{border-top:1px solid var(--line);padding:22px;text-align:center;color:var
 </style>
 </head>
 <body>
-<header><nav><a class="brand" href="/">AnimaSipar</a><div><a href="/">Katalog</a> &nbsp;·&nbsp; <a href="/admin.html">Admin</a></div></nav></header>
+<header><nav><a class="brand" href="/"><img src="/animasipar-logo.svg" alt="" width="30" height="30">AnimaSipar</a><div><a href="/">Katalog</a> &nbsp;·&nbsp; <a href="/admin.html">Admin</a></div></nav></header>
 <div class="hero"><div class="eyebrow">Tata kelola arsip · Prinsip dan alur</div><h1>Merawat karya, menjaga jejak, menghormati pemiliknya.</h1><p class="lead">AnimaSipar mendokumentasikan karya animasi Indonesia beserta sumber, konteks, pembuat, organisasi, dan riwayat perubahannya. Arsip yang baik bukan sekadar daftar judul, tetapi catatan yang dapat ditelusuri dan dikoreksi.</p><div class="actions"><a class="button" href="/">Jelajahi katalog</a><a class="button secondary" href="/admin.html">Panel pengelolaan</a></div></div>
 <main>
 <section><div class="section-head"><h2>Prinsip dasar pengarsipan</h2><p>Prinsip ini menjadi pagar untuk pengembangan fitur, pengelolaan data, kontribusi, dan keputusan publikasi.</p></div>
