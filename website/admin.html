@@ -603,6 +603,92 @@ main.wrap{
   #workspace .review-grid{grid-template-columns:1fr}
 }
 
+</style><style id="admin-operations-workspace">
+:root{--admin-sidebar:258px;--admin-gap:22px}
+body{font-size:15px;line-height:1.55}
+main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
+.top{min-height:58px;margin:0 0 18px;padding:0 2px 13px;border-bottom:1px solid var(--line)}
+.admin-heading{font-size:24px;font-weight:800;letter-spacing:-.025em}
+#workspace:not(.hidden){display:grid;grid-template-columns:var(--admin-sidebar) minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto auto auto;column-gap:var(--admin-gap);row-gap:0;align-items:start;width:100%;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible}
+#workspace>.tabs{grid-column:1;grid-row:1 / span 8;position:sticky;top:14px;align-self:start;display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:5px;min-height:calc(100vh - 28px);max-height:calc(100vh - 28px);overflow-y:auto;margin:0;padding:14px 11px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+#workspace>.tabs:before{content:"NAVIGASI PENGELOLAAN";display:block;padding:3px 9px 12px;margin-bottom:4px;border-bottom:1px solid var(--line);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em}
+#workspace>.tabs .tab{width:100%;min-height:42px;padding:9px 12px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--ink);text-align:left;font-size:14px;font-weight:650;line-height:1.35}
+#workspace>.tabs .tab:hover{background:var(--surface);border-color:var(--line)}
+#workspace>.tabs .tab.active{background:var(--soft);border-color:var(--line);color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+#workspace>.tabs .nav-group-title{display:block;padding:13px 9px 4px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:.09em}
+#workspace>.tabs .nav-group-title:first-of-type{padding-top:5px}
+#workspace>.dashboard-panel{grid-column:2;grid-row:1;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+#workspace>.toolbar{grid-column:2;grid-row:1;min-width:0;margin:0 0 14px;padding:3px 0 14px;border-bottom:1px solid var(--line)}
+#workspace>.toolbar h2{font-size:22px;letter-spacing:-.02em}
+#workspace>.list-tools{grid-column:2;grid-row:2;min-width:0;margin:12px 0 8px}
+#workspace>#filmBulkToolbar{grid-column:2;grid-row:3;min-width:0}
+#workspace>.list-summary{grid-column:2;grid-row:4;min-width:0}
+#workspace>#rows{grid-column:2;grid-row:5;min-width:0;gap:9px}
+#workspace>#paginationBottom{grid-column:2;grid-row:6;min-width:0}
+#workspace>#reviewPanel{grid-column:2;grid-row:7;min-width:0}
+#workspace .item{min-height:76px;padding:13px 15px;gap:16px;border-radius:10px;background:var(--panel)}
+#workspace .item-title{font-size:14px;line-height:1.4}
+#workspace .item-sub{font-size:12px;line-height:1.5}
+#workspace .row-thumb{width:54px;height:70px}
+#workspace .actions{gap:8px}
+#workspace .actions button{font-size:12px;padding:8px 11px}
+#workspace .admin-search{min-width:min(420px,100%)}
+#workspace .admin-search input{font-size:14px}
+#workspace .review-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+#workspace .review-card{padding:16px;border-radius:12px}
+#workspace .review-card h3{font-size:15px}
+#workspace .review-item{padding:11px}
+#workspace .pagination{gap:6px}
+#workspace .pagination button{min-width:36px;min-height:36px}
+.dashboard-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;padding:5px 0 18px;border-bottom:1px solid var(--line)}
+.dashboard-heading h1{font-size:29px;line-height:1.2;letter-spacing:-.035em;margin:5px 0}
+.dashboard-heading p{margin:0}
+.eyebrow{font-size:10px;font-weight:850;letter-spacing:.12em;color:var(--red)}
+.dashboard-live{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:12px;white-space:nowrap}
+.dashboard-live i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.dashboard-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:18px 0 26px}
+.dashboard-stat{padding:17px 18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);min-width:0}
+.dashboard-stat span{display:block;color:var(--muted);font-size:12px;font-weight:650}
+.dashboard-stat strong{display:block;margin:7px 0 3px;font-size:27px;line-height:1.2;font-weight:800}
+.dashboard-stat small{display:block;color:var(--muted);font-size:11px;line-height:1.45}
+.dashboard-section-head{display:flex;align-items:end;justify-content:space-between;margin:0 0 12px}
+.dashboard-section-head h2{font-size:18px;margin:0 0 3px}
+.dashboard-section-head p{margin:0}
+.dashboard-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.dashboard-shortcut{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:170px;padding:17px;text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);transition:border-color .18s,transform .18s}
+.dashboard-shortcut:hover{border-color:var(--red);transform:translateY(-2px)}
+.shortcut-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:var(--soft);color:var(--red);font-size:20px}
+.dashboard-shortcut b{font-size:14px}
+.dashboard-shortcut small{color:var(--muted);font-size:12px;line-height:1.5}
+.shortcut-action{margin-top:auto;color:var(--red);font-size:12px;font-weight:750}
+.dashboard-bottom{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:15px}
+.dashboard-note{padding:17px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.dashboard-note h3{font-size:14px;margin:0 0 9px}
+.dashboard-note p,.dashboard-note li{font-size:12px;color:var(--muted);line-height:1.65}
+.dashboard-note ol{margin:0;padding-left:19px}
+.dashboard-note p:last-child{margin-bottom:0}
+#workspace .hidden{display:none!important}
+@media(max-width:1100px){:root{--admin-sidebar:220px;--admin-gap:16px}.dashboard-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}.dashboard-stats{gap:9px}.dashboard-stat{padding:14px}}
+@media(max-width:760px){
+ main.wrap{padding:12px 12px 30px}
+ #workspace:not(.hidden){display:flex;flex-direction:column;gap:12px}
+ #workspace>.tabs{position:sticky;top:0;z-index:45;width:100%;min-height:0;max-height:none;flex-direction:row;overflow-x:auto;align-items:center;gap:5px;padding:7px;border-radius:11px}
+ #workspace>.tabs:before{display:none}
+ #workspace>.tabs .nav-group-title{display:none}
+ #workspace>.tabs .tab{width:auto;min-width:max-content;min-height:38px;padding:8px 11px;text-align:center}
+ #workspace>.tabs .tab.active{box-shadow:inset 0 -3px 0 var(--red)}
+ #workspace>.dashboard-panel,#workspace>.toolbar,#workspace>.list-tools,#workspace>#filmBulkToolbar,#workspace>.list-summary,#workspace>#rows,#workspace>#paginationBottom,#workspace>#reviewPanel{width:100%}
+ #workspace>.toolbar{align-items:flex-start;flex-direction:column;padding-bottom:11px}
+ #workspace>.toolbar>.actions{width:100%;flex-wrap:wrap}
+ #workspace>.toolbar>.actions button{flex:1 1 auto}
+ #workspace .review-grid{grid-template-columns:1fr}
+ .dashboard-stats{grid-template-columns:1fr}
+ .dashboard-shortcuts{grid-template-columns:1fr 1fr}
+ .dashboard-bottom{grid-template-columns:1fr}
+ .dashboard-heading{flex-direction:column}
+}
+@media(max-width:460px){.dashboard-shortcuts{grid-template-columns:1fr}.dashboard-shortcut{min-height:140px}}
+@media(prefers-reduced-motion:reduce){.dashboard-shortcut{transition:none}.dashboard-shortcut:hover{transform:none}}
 </style></head>
 <body><main class="wrap">
 <header class="top"><div class="admin-heading">Panel Admin</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
@@ -611,7 +697,28 @@ main.wrap{
 <div class="status" id="v6SchemaStatus" style="margin-top:10px">Skema tambahan D1 v6 belum diperiksa.</div>
 <button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6 + metadata v10</button>
 </section>
-<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="films">Film</button><button class="tab" data-kind="organizations">Organisasi</button><button class="tab" data-kind="events">Festival & acara</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><button class="tab" data-kind="external-ratings">Rating Eksternal</button><button class="tab" data-kind="review">Review Pengguna <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button></div>
+<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="dashboard">Dashboard</button><span class="nav-group-title">ARSIP KARYA</span><button class="tab" data-kind="films">Film</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><span class="nav-group-title">EKOSISTEM</span><button class="tab" data-kind="organizations">Organisasi & studio</button><button class="tab" data-kind="events">Festival & acara</button><span class="nav-group-title">REFERENSI</span><button class="tab" data-kind="external-ratings">Rating Eksternal</button><span class="nav-group-title">MODERASI</span><button class="tab" data-kind="review">Kontribusi & moderasi <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button></div>
+<section id="dashboardPanel" class="dashboard-panel">
+  <div class="dashboard-heading"><div><div class="eyebrow">ANIMASIPAR · PANEL PENGELOLAAN</div><h1>Dashboard</h1><p class="note">Pusat kendali arsip, ekosistem, dan pemeriksaan kontribusi.</p></div><span class="dashboard-live"><i></i> Sesi admin aktif</span></div>
+  <div class="dashboard-stats">
+    <article class="dashboard-stat"><span>Antrean pemeriksaan</span><strong id="dashboardPendingCount">Memuat…</strong><small>Jumlah item menunggu dari ringkasan API admin.</small></article>
+    <article class="dashboard-stat"><span>Koneksi database</span><strong id="dashboardConnectionState">Terhubung</strong><small id="dashboardSchemaState">Status skema dapat diperiksa di panel koneksi.</small></article>
+    <article class="dashboard-stat"><span>Ruang kerja aktif</span><strong>6 modul</strong><small>Arsip, ekosistem, acara, dokumentasi, video, dan rating.</small></article>
+  </div>
+  <div class="dashboard-section-head"><div><h2>Akses cepat</h2><p class="note">Pilih ruang kerja sesuai jenis pekerjaan.</p></div></div>
+  <div class="dashboard-shortcuts">
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="films"><span class="shortcut-icon">▤</span><b>Database film</b><small>Tambah, edit, verifikasi, publikasi, dan arsipkan karya.</small><span class="shortcut-action">Buka modul →</span></button>
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="organizations"><span class="shortcut-icon">⌂</span><b>Organisasi & studio</b><small>Kelola profil, kategori, identitas, logo, dan sumber.</small><span class="shortcut-action">Buka modul →</span></button>
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="events"><span class="shortcut-icon">▦</span><b>Festival & acara</b><small>Kelola penyelenggara, jadwal, lokasi, dan dokumentasi.</small><span class="shortcut-action">Buka modul →</span></button>
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="documents"><span class="shortcut-icon">▧</span><b>Dokumentasi</b><small>Kelola catatan, referensi, dan dokumentasi karya.</small><span class="shortcut-action">Buka modul →</span></button>
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="videos"><span class="shortcut-icon">▷</span><b>Video film</b><small>Kelola tautan dan media video yang terhubung ke arsip.</small><span class="shortcut-action">Buka modul →</span></button>
+    <button type="button" class="dashboard-shortcut" data-dashboard-go="review"><span class="shortcut-icon">✓</span><b>Kontribusi & moderasi</b><small>Periksa usulan, komentar, klaim, media, dan permintaan akses.</small><span class="shortcut-action">Buka antrean →</span></button>
+  </div>
+  <div class="dashboard-bottom">
+    <section class="dashboard-note"><h3>Alur kerja yang disarankan</h3><ol><li>Periksa sumber dan kelengkapan informasi.</li><li>Simpan entri baru sebagai draft atau perlu ditinjau.</li><li>Verifikasi fakta sebelum menerbitkan.</li><li>Periksa hak penggunaan media secara terpisah dari verifikasi data.</li></ol></section>
+    <section class="dashboard-note"><h3>Peralatan database</h3><p>Impor dan ekspor Excel tersedia di setiap modul arsip yang mendukungnya. Gunakan pratinjau impor sebelum menerapkan perubahan.</p><p class="note">Dashboard ini tidak mengarang jumlah total arsip. Angka antrean hanya ditampilkan dari ringkasan API yang berhasil dibaca.</p></section>
+  </div>
+</section>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
 <div class="list-tools" id="listTools"><label class="admin-search"><span>⌕</span><input id="adminSearch" type="search" placeholder="Cari judul, nama, ID, jenis, atau status…"></label><div id="paginationTop" class="pagination"></div></div>
 <div class="film-bulk-toolbar hidden" id="filmBulkToolbar">
@@ -1154,8 +1261,26 @@ async function checkV6Schema(){
   box.style.borderColor=m.status==='ready'&&v10.status==='ready'?'#3c9b70':'#c58b3c';
  }catch(e){box.textContent='Tidak dapat memeriksa skema v6: '+e.message;box.style.borderColor='#c76b6b';}
 }
+function showDashboard(){
+ clearTimeout(adminSearchTimer);
+ closeEditor();
+ reviewIsOpen=false;
+ $('dashboardPanel').classList.remove('hidden');
+ $('reviewPanel').classList.add('hidden');
+ $('rows').classList.add('hidden');
+ $('listTools').classList.add('hidden');
+ $('listSummary').classList.add('hidden');
+ $('paginationTop').classList.add('hidden');
+ $('paginationBottom').classList.add('hidden');
+ $('filmBulkToolbar').classList.add('hidden');
+ document.querySelector('.toolbar').classList.add('hidden');
+}
+document.querySelectorAll('[data-dashboard-go]').forEach(button=>button.addEventListener('click',()=>{
+ const target=document.querySelector('.tabs .tab[data-kind="'+button.dataset.dashboardGo+'"]');
+ if(target)target.click();
+}));
 $('checkV6Btn').onclick=checkV6Schema;
-$('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem(ADMIN_SESSION_KEY,key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');await checkV6Schema();await loadRows();}catch(e){key='';sessionStorage.removeItem(ADMIN_SESSION_KEY);$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
+$('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem(ADMIN_SESSION_KEY,key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');$('dashboardConnectionState').textContent='Terhubung';await checkV6Schema();$('dashboardSchemaState').textContent=$('v6SchemaStatus').textContent;showDashboard();await refreshReviewBadge(false);}catch(e){key='';sessionStorage.removeItem(ADMIN_SESSION_KEY);$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
 $('newBtn').onclick=()=>openEditor();$('cancelBtn').onclick=closeEditor;$('closeEditor').onclick=closeEditor;
 $('editorBackdrop').addEventListener('click',e=>{if(e.target===$('editorBackdrop'))closeEditor();});
 async function uploadAdminFile(file,metadata={}){
@@ -1767,6 +1892,7 @@ async function refreshReviewBadge(refreshOpenList=false){
   badge.classList.toggle('hidden',count===0);
   badge.setAttribute('aria-label',count+' item menunggu review');
   badge.title=count+' usulan atau permintaan menunggu pemeriksaan';
+  const dashboardCount=$('dashboardPendingCount');if(dashboardCount)dashboardCount.textContent=count.toLocaleString('id-ID');
   if(refreshOpenList&&reviewIsOpen)await loadReview(true);
  }catch(error){
   badge.classList.add('hidden');
@@ -1786,15 +1912,18 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
  closeEditor();
+ if(b.dataset.kind==='dashboard'){showDashboard();await refreshReviewBadge(false);return;}
+ $('dashboardPanel').classList.add('hidden');
  if(kind==='films'&&b.dataset.kind!=='films')clearSelectedFilms();
  const review=b.dataset.kind==='review';
  reviewIsOpen=review;
  syncBulkFilmToolbar();
  $('reviewPanel').classList.toggle('hidden',!review);
  $('rows').classList.toggle('hidden',review);
-  $('listTools').classList.toggle('hidden',review);
-  $('listSummary').classList.toggle('hidden',review);
-  $('paginationBottom').classList.toggle('hidden',review);
+ $('listTools').classList.toggle('hidden',review);
+ $('listSummary').classList.toggle('hidden',review);
+ $('paginationTop').classList.toggle('hidden',review);
+ $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';await loadReview();await refreshReviewBadge(false);}
  else {loadRowsSequence++;kind=b.dataset.kind;syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
