@@ -1512,6 +1512,33 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
 .org-profile-backdrop~.overlay{z-index:100020}
 @media(max-width:720px){.overlay .detail.film-panel{width:calc(100vw - 28px)}.film-panel-scroll{padding:24px 16px 20px 28px}.film-panel-banner{inset:-24px -16px -12px -28px;width:calc(100% + 44px);height:calc(100% + 36px)}.film-panel-header{gap:14px}.film-panel-header .detailposter{flex-basis:92px;width:92px;height:138px}.film-panel-footer{padding-left:28px;padding-right:16px}}
 @media(prefers-reduced-motion:reduce){.overlay .detail.film-panel{animation:none}}
+</style><style id="left-drawer-styles">
+.org-profile-backdrop,.overlay.film-backdrop,.overlay.side-left{justify-content:flex-start}
+.org-profile-panel,.overlay .detail.film-panel{box-shadow:22px 0 60px #0005;animation-name:asipar-drawer-left}
+.overlay .detail.film-panel{border-left:0;border-right:1px solid var(--line)}
+.org-profile-panel{overflow:visible}
+.org-profile-scroll{overflow-x:hidden}
+.org-profile-edge-tab{left:auto;right:0;transform:translate(100%,-50%);border:1px solid var(--line);border-left:0;border-radius:0 12px 12px 0}
+.overlay.side-left{align-items:stretch;padding:0;overflow:hidden}
+.overlay.side-left>.profile-modal,.overlay.side-left>.detail{width:min(640px,calc(100% - 28px));max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;border-radius:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;box-shadow:22px 0 60px #0005;animation:asipar-drawer-left .35s ease-out both}
+.overlay.side-left .festival-detail-hero{border-radius:0}
+@keyframes asipar-drawer-left{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@media(prefers-reduced-motion:reduce){.org-profile-panel,.overlay .detail.film-panel,.overlay.side-left>.profile-modal,.overlay.side-left>.detail{animation:none}}
+</style><style id="mobile-fit-styles">
+@media(max-width:620px){
+header .brand{flex:0 0 auto}
+header .headright{flex:1 1 0;min-width:0;width:auto;margin:0 0 0 auto;justify-content:flex-end;gap:6px}
+header .headright .search{flex:1 1 0;min-width:0;width:auto}
+header .headright .search input{width:100%;min-width:0}
+header .account-trigger>span:not(.anonymous-avatar):not(.avatar){display:none}
+.filter-panel .chips{flex-wrap:nowrap;overflow-x:auto;min-width:0;padding-bottom:4px;scrollbar-width:none}
+.filter-panel .chips::-webkit-scrollbar{display:none}
+.filter-panel .chips>.chip{flex:0 0 auto}
+.filter-panel .filter-line{min-width:0}
+.studio-logo-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kb-head{padding-left:72px;padding-right:12px;text-align:left}
+.kb-head h1{font-size:34px}
+}
 </style>
 </head><body><div id="root"></div><script>
 (function(){
@@ -4356,7 +4383,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                 React.createElement("b", null, f.title)))))),
                 React.createElement("footer", { className: "org-profile-footer" },
                     React.createElement("button", { type: "button", className: "org-profile-correction", onClick: () => setModal("profile-correction") }, "Koreksi profil")))),
-        selectedCreator && React.createElement("div", { className: "overlay" },
+        selectedCreator && React.createElement("div", { className: "overlay side-left", onClick: e => { if(e.target===e.currentTarget) setSelectedCreator(null); } },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "creator:" + String(selectedCreator.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedCreator(null) }, "\u00D7"),
                 React.createElement("div", { className: "profile-top" },
@@ -4384,7 +4411,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                     f.title,
                     React.createElement("small", null, yearOf(f) || '—')))),
                 React.createElement("p", { className: "muted small-note" }, "Foto dan informasi pengelola akan tampil setelah profil terhubung dan dikonfirmasi. Untuk sementara, kami menampilkan inisial sebagai penanda."))),
-        selectedFestival && React.createElement("div", { className: "overlay" },
+        selectedFestival && React.createElement("div", { className: "overlay side-left", onClick: e => { if(e.target===e.currentTarget) setSelectedFestival(null); } },
             React.createElement("article", { className: "detail festival-detail", "data-ani-entity": "festival:" + String(selectedFestival.event_id || selectedFestival['Nama Festival / Platform']).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedFestival(null) }, "\u00D7"),
                 React.createElement("div", { className: "festival-detail-hero" },
