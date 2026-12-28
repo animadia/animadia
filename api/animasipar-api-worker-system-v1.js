@@ -2633,17 +2633,22 @@ async function v8ArchiveIdentity(db,fullName) {
     {table:"people",type:"person",ids:["person_id","people_id","id"],names:["full_name","person_name","display_name","name"]},
     {table:"organizations",type:"organization",ids:["organization_id","id"],names:["organization_name","name","display_name"]}
   ];
+  // A name only identifies an archive record when exactly one person or organization carries it.
+  // Ambiguous names and lookup errors bind nothing; a wrong claim could verify someone else's record.
+  const candidates=[];
   for(const spec of specs){
     try{
       const columns=(await db.prepare("PRAGMA table_info("+spec.table+")").all()).results||[];
       const names=new Set(columns.map(x=>x.name));
       const id=spec.ids.find(x=>names.has(x)), name=spec.names.find(x=>names.has(x));
       if(!id||!name) continue;
-      const row=await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name FROM "+spec.table+" WHERE lower(trim("+name+"))=lower(trim(?)) LIMIT 1").bind(fullName).first();
-      if(row?.entity_id) return {entity_type:spec.type,entity_id:String(row.entity_id),name:String(row.entity_name||fullName)};
-    }catch{}
+      const rows=(await db.prepare("SELECT "+id+" AS entity_id,"+name+" AS entity_name FROM "+spec.table+" WHERE lower(trim("+name+"))=lower(trim(?)) LIMIT 2").bind(fullName).all()).results||[];
+      for(const row of rows){
+        if(row?.entity_id) candidates.push({entity_type:spec.type,entity_id:String(row.entity_id),name:String(row.entity_name||fullName)});
+      }
+    }catch{ return null; }
   }
-  return null;
+  return candidates.length===1?candidates[0]:null;
 }
 async function v8PublicAccount(db,accountId) {
   return await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.account_status,a.verification_status,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url,p.cover_url,p.biography,p.location,p.website FROM v8_accounts a LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE a.account_id=?")
