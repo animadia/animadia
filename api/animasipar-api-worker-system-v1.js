@@ -1500,10 +1500,23 @@ async function handleAdmin(request, env, db, url, origin) {
   if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
     const assetId=decodeURIComponent(url.pathname.slice("/api/v1/admin/media/".length));
     const body=await request.json().catch(()=>({}));
+    const asset=await db.prepare("SELECT public_url,source_url,alt_text,license_status,entity_type,asset_role,storage_key,approval_status FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
+    if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
+    const editableKeys=["public_url","source_url","alt_text"];
+    const hasEdits=editableKeys.some(field=>Object.prototype.hasOwnProperty.call(body,field));
+    if(hasEdits){
+      const publicUrl=Object.prototype.hasOwnProperty.call(body,"public_url")?String(body.public_url||"").trim():String(asset.public_url||"");
+      const sourceUrl=Object.prototype.hasOwnProperty.call(body,"source_url")?String(body.source_url||"").trim():String(asset.source_url||"");
+      const altText=Object.prototype.hasOwnProperty.call(body,"alt_text")?String(body.alt_text||"").trim():String(asset.alt_text||"");
+      if(publicUrl&&!validImageUrl(publicUrl)) return json({error:"URL gambar harus HTTPS dan mengarah ke file gambar langsung."},400,origin);
+      if(sourceUrl&&!validHttps(sourceUrl)) return json({error:"URL sumber harus menggunakan HTTPS."},400,origin);
+      if(altText.length>500) return json({error:"Alt text maksimal 500 karakter."},400,origin);
+      const result=await db.prepare("UPDATE media_assets SET public_url=?,source_url=?,alt_text=?,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL")
+        .bind(publicUrl,sourceUrl,altText,assetId).run();
+      return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:"pending",message:"Informasi media diperbarui dan dikembalikan ke antrean review."},200,origin):json({error:"Media tidak ditemukan."},404,origin);
+    }
     const approval=String(body.approval_status||"");
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status penayangan media tidak valid."},400,origin);
-    const asset=await db.prepare("SELECT public_url,source_url,license_status,entity_type,asset_role,storage_key FROM media_assets WHERE asset_id=? AND archived_at IS NULL").bind(assetId).first();
-    if(!asset) return json({error:"Media tidak ditemukan."},404,origin);
     if(approval==="approved"){
       const archivedPoster = asset.entity_type==="film" && asset.asset_role==="poster" &&
         String(asset.storage_key||"").startsWith("github:website/assets/posters/") &&
