@@ -10,6 +10,61 @@
     document.documentElement.dataset.themePreference=preference;
   }catch{}
 })();
+</script><script>
+/* Adaptive Performance Engine: preserves the full visual experience unless device capability or live frame pacing asks for less work. */
+(function(){
+  const root=document.documentElement;
+  const motion=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const memory=Number(navigator.deviceMemory)||0;
+  const cores=Number(navigator.hardwareConcurrency)||0;
+  const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const slowNetwork=!!(connection&&(connection.saveData||/^(slow-2g|2g)$/.test(connection.effectiveType||'')));
+  let level=motion?'reduced':(slowNetwork?'balanced':((memory>0&&memory<=2)||(cores>0&&cores<=2)?'light':((memory>0&&memory<=4)||(cores>0&&cores<=4)?'balanced':'full')));
+  const rank={reduced:0,light:1,balanced:2,full:3};
+  let lowSamples=0,highSamples=0,lastChange=Date.now();
+  const apply=next=>{
+    if(!Object.prototype.hasOwnProperty.call(rank,next)||next===level)return;
+    level=next;root.dataset.performance=level;root.dataset.performanceMode='auto';lastChange=Date.now();
+    window.dispatchEvent(new CustomEvent('animasipar:performancechange',{detail:{level}}));
+  };
+  root.dataset.performance=level;
+  root.dataset.performanceMode='auto';
+  window.ANIMASIPAR_PERFORMANCE={get level(){return level;},get mode(){return 'auto';},get device(){return {memory:memory||null,cores:cores||null,saveData:!!(connection&&connection.saveData)};}};
+  if(motion||document.visibilityState==='hidden'||!('requestAnimationFrame'in window))return;
+  let measuring=false;
+  const measure=()=>{
+    if(measuring||document.visibilityState!=='visible')return;
+    measuring=true;
+    let frames=0,start=0,previous=0;
+    const sample=now=>{
+      if(!start)start=now;
+      if(previous&&now-previous>50)frames+=Math.max(0,Math.round((now-previous)/16.67)-1);
+      previous=now;
+      if(now-start<1200){requestAnimationFrame(sample);return;}
+      const elapsed=now-start;
+      const fps=elapsed>0?Math.max(0,Math.round((elapsed/16.67-frames)/(elapsed/1000))):60;
+      measuring=false;
+      if(fps<34){lowSamples++;highSamples=0;}
+      else if(fps>52){highSamples++;lowSamples=0;}
+      else{lowSamples=0;highSamples=0;}
+      if(lowSamples>=2){
+        if(rank[level]>1)apply('balanced');
+        else if(rank[level]===1)apply('light');
+        lowSamples=0;
+      }else if(highSamples>=4&&Date.now()-lastChange>45000){
+        if(level==='light')apply('balanced');
+        else if(level==='balanced'&&!slowNetwork&&!(memory>0&&memory<=2)&&!(cores>0&&cores<=2))apply('full');
+        highSamples=0;
+      }
+    };
+    requestAnimationFrame(sample);
+  };
+  let schedule;
+  const plan=()=>{if(schedule)clearTimeout(schedule);if(document.visibilityState==='visible')schedule=setTimeout(()=>{measure();plan();},18000);};
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')plan();else if(schedule)clearTimeout(schedule);});
+  window.addEventListener('pageshow',plan,{once:true});
+  plan();
+})();
 </script><style>
 :root{--bg:#f7f3f1;--panel:#fffaf8;--panel2:#f2e9e5;--ink:#281d20;--muted:#89797b;--red:#812b3f;--red2:#a24255;--red3:#c16c78;--soft:#f2e1e1;--line:#e7d8d4;--shadow:0 10px 26px #3e1b2419;--shadow-hover:0 20px 38px #3e1b2430;--radius:18px}
 [data-theme=dark]{--bg:#191315;--panel:#251c1e;--panel2:#302427;--ink:#f5ebea;--muted:#b5a3a3;--red:#b34d5e;--red2:#d06c79;--red3:#e18b91;--soft:#38272b;--line:#49363a;--shadow:0 10px 28px #0005;--shadow-hover:0 20px 40px #0008}
@@ -32,6 +87,31 @@
 @media(max-width:480px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px}.festival-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 11px}.headright .search{width:34vw}.userbtn{max-width:60px}.hero-feature{margin-top:1px}.feature-art{aspect-ratio:1.8/1}.sectionhead{align-items:center}.sectionhead p{max-width:245px}.linkbtn{font-size:9px}.section-empty{flex-wrap:wrap}.empty-action{margin-left:41px}.detailhero{align-items:center}.detailposter{width:82px}.ratingrow{gap:9px}.related-list{grid-template-columns:1fr}.filter-bottom{align-items:center}.sortbox{margin-left:0}}
 @media(max-width:420px){.site-header{gap:6px;padding:8px 8px 0}.brand{font-size:19px;letter-spacing:-1.2px}.headright{gap:4px}.search{width:28vw}.search input{font-size:10px;padding-left:27px}.iconbtn{min-height:34px;padding:6px 8px}.userbtn{min-height:34px;max-width:48px;padding:6px 7px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Adaptive visual workload. Features and layout stay intact; only expensive decorative motion/effects are simplified. */
+html[data-performance="balanced"]{scroll-behavior:auto}
+html[data-performance="balanced"] .ambient,
+html[data-performance="light"] .ambient{animation:none!important}
+html[data-performance="balanced"] .site-header,
+html[data-performance="light"] .site-header,
+html[data-performance="light"] .mobile-bottom-nav,
+html[data-performance="light"] .hero-feature{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html[data-performance="balanced"] .hero-feature{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+html[data-performance="balanced"] .asipar-loading-hexes polygon,
+html[data-performance="balanced"] .asipar-loading-dots circle{animation-duration:2.2s}
+html[data-performance="light"] .asipar-loading-hexes polygon,
+html[data-performance="light"] .asipar-loading-dots circle{animation:none!important;opacity:.85}
+html[data-performance="light"] .feature-art{animation:none!important}
+html[data-performance="light"] #root main.wrap.page-transition-enter,
+html[data-performance="light"] #root main.wrap .flow-reveal.flow-revealed{animation-duration:.18s!important}
+html[data-performance="light"] #root main.wrap :is(.film-card,.studio-card,.creator-card,.festival-card,.knowledge-card,.directory-card),
+html[data-performance="light"] .poster .art,
+html[data-performance="light"] .directory-item{transition-duration:.12s!important}
+html[data-performance="light"] .poster:hover .art,
+html[data-performance="light"] .poster:focus-visible .art,
+html[data-performance="light"] .directory-item:hover{transform:none!important}
+html[data-performance="light"] .poster:hover .art:before,
+html[data-performance="light"] .poster:focus-visible .art:before{transition:none!important}
 
 /* AnimaSipar v4 correction layer */
 .app{overflow:visible}
