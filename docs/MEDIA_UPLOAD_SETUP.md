@@ -30,3 +30,20 @@ Saat siap mengaktifkan upload:
 | Avatar dan cover | PNG, JPG/JPEG, WEBP, GIF | minimal 8 KB, maksimal 10 MB |
 
 Video lokal yang sudah tersimpan akan dirender memakai pemutar HTML5. Video YouTube/Vimeo tetap menggunakan embed. Status hak penggunaan dan verifikasi tetap berlaku sebelum media dokumentasi/video dipublikasikan.
+
+## Backup poster otomatis ke GitHub
+
+API Worker memiliki jadwal Cron harian `0 3 * * *` (10.00 WIB). Backup poster GitHub terjadwal tersedia dalam mode opt-in dan **nonaktif secara default**.
+
+Sebelum mengaktifkannya, pengelola harus memastikan bahwa poster yang akan disalin memang boleh disimpan ulang pada repositori publik. Persetujuan menampilkan poster di katalog (`approval_status=approved`) tidak otomatis berarti izin menyalin file.
+
+Tambahkan konfigurasi berikut pada Worker `animasipar-api` setelah peninjauan hak selesai:
+
+- `POSTER_AUTO_ARCHIVE_ENABLED=true`
+- `POSTER_AUTO_ARCHIVE_RIGHTS_ACKNOWLEDGED=true`
+
+Secret `GITHUB_TOKEN` yang sudah digunakan oleh fitur migrasi manual harus memiliki akses Contents: Read and write ke `animadia/animadia`. Jangan menaruh token di `wrangler.jsonc` atau repository.
+
+Setiap jadwal memindai maksimal 250 kandidat, mencoba maksimal 2 poster, lalu memublikasikan file ke `main` dan memperbarui URL D1 hanya setelah commit GitHub berhasil. Kandidat harus tetap memenuhi syarat yang sama dengan migrasi manual: poster film yang published/verified, media approved, URL gambar langsung yang aman, dan PNG/JPG/WebP maksimal 1 MB. Kegagalan dicatat di log Worker dan akan dicoba kembali pada jadwal berikutnya. Poster yang tidak memenuhi syarat tidak dihapus atau diubah.
+
+Fitur ini tidak mengunduh ulang media yang sudah memakai path arsip GitHub. Nonaktifkan dengan mengubah kedua flag menjadi `false`. Perubahan konfigurasi Worker memerlukan deployment API agar berlaku.
