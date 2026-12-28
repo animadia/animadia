@@ -49,6 +49,9 @@ jobs:
       - name: Test public read cache
         run: node scripts/check_public_read_cache.mjs
 
+      - name: Test scheduled poster backup
+        run: node scripts/check_scheduled_backup.mjs
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
 

@@ -46,4 +46,8 @@ Secret `GITHUB_TOKEN` yang sudah digunakan oleh fitur migrasi manual harus memil
 
 Setiap jadwal memindai maksimal 250 kandidat, mencoba maksimal 2 poster, lalu memublikasikan file ke `main` dan memperbarui URL D1 hanya setelah commit GitHub berhasil. Kandidat harus tetap memenuhi syarat yang sama dengan migrasi manual: poster film yang published/verified, media approved, URL gambar langsung yang aman, dan PNG/JPG/WebP maksimal 1 MB. Kegagalan dicatat di log Worker dan akan dicoba kembali pada jadwal berikutnya. Poster yang tidak memenuhi syarat tidak dihapus atau diubah.
 
+Jika masih ada poster tertinggal di branch `animasipar-poster-staging` (publikasi atau pembaruan D1 gagal), jadwal berikutnya menerbitkannya dulu sebelum mengambil poster baru. Ini termasuk poster yang disiapkan manual lewat Admin tetapi belum dipublikasikan.
+
+Token sebaiknya berupa fine-grained token yang hanya mencakup repositori `animadia/animadia` dengan izin Contents: Read and write, tanpa izin lain.
+
 Fitur ini tidak mengunduh ulang media yang sudah memakai path arsip GitHub. Nonaktifkan dengan mengubah kedua flag menjadi `false`. Perubahan konfigurasi Worker memerlukan deployment API agar berlaku.

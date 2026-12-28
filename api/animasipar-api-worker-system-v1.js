@@ -3553,6 +3553,20 @@ async function archiveEligibleMedia(env,db) {
 
 // Backup poster otomatis berjalan hanya setelah dua konfigurasi opt-in dipasang
 // pada Worker. Persetujuan publik tidak pernah diasumsikan dari approval_status.
+async function publishStagedPosters(env, db) {
+  const request = new Request("https://internal.animasipar/api/v1/admin/poster-migration/publish", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rights_acknowledged: true })
+  });
+  const response = await handlePosterMigrationPublish(request, env, db, "");
+  const result = await response.json();
+  if (!response.ok || result.ok !== true) {
+    throw new Error(result.error || "Poster publish scheduled gagal.");
+  }
+  return result;
+}
+
 async function runScheduledPosterGithubBackup(env, db) {
   if (String(env.POSTER_AUTO_ARCHIVE_ENABLED || "").toLowerCase() !== "true" ||
       String(env.POSTER_AUTO_ARCHIVE_RIGHTS_ACKNOWLEDGED || "").toLowerCase() !== "true") {
@@ -3580,6 +3594,13 @@ async function runScheduledPosterGithubBackup(env, db) {
     if (!scanResponse.ok || scan.ok !== true) {
       throw new Error(scan.error || "Poster scan scheduled gagal.");
     }
+    // Poster yang tertinggal di branch staging (publish atau update D1 gagal pada
+    // jadwal sebelumnya) tidak muncul lagi di hasil scan, jadi terbitkan dulu.
+    if (pageNo === 0 && Number(scan.staged_count || 0) > 0) {
+      const result = await publishStagedPosters(env, db);
+      return { enabled: true, resumed: true, published: Number(result.published_count || 0),
+        skipped: Number(result.skipped_count || 0), remaining_staged: Number(result.remaining_staged_count || 0) };
+    }
     const candidates = (scan.results || []).filter(item => item.can_download).slice(0, 2);
     if (candidates.length) {
       attempted += candidates.length;
@@ -3599,16 +3620,7 @@ async function runScheduledPosterGithubBackup(env, db) {
       staged = Number(stageResult.staged_count || 0);
       skipped += (stageResult.results || []).filter(item => ["failed", "skipped"].includes(item.status)).length;
       if (staged > 0) {
-        const publishRequest = new Request("https://internal.animasipar/api/v1/admin/poster-migration/publish", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ rights_acknowledged: true })
-        });
-        const publishResponse = await handlePosterMigrationPublish(publishRequest, env, db, "");
-        const publishResult = await publishResponse.json();
-        if (!publishResponse.ok || publishResult.ok !== true) {
-          throw new Error(publishResult.error || "Poster publish scheduled gagal.");
-        }
+        const publishResult = await publishStagedPosters(env, db);
         published = Number(publishResult.published_count || 0);
         skipped += Number(publishResult.skipped_count || 0);
         return { enabled: true, attempted, staged, published, skipped, remaining_staged: Number(publishResult.remaining_staged_count || 0) };
@@ -3627,15 +3639,22 @@ export default {
   async scheduled(event, env, ctx) {
     const db = env.DB || env.ID; if (!db) return;
     ctx.waitUntil((async () => {
-      await recomputeRatings(db);
+      // Setiap langkah berdiri sendiri: satu langkah gagal (mis. kuota D1) tidak
+      // boleh membatalkan backup poster pada jadwal yang sama.
+      const step = async (name, task) => {
+        try { await task(); } catch (error) {
+          console.error("AnimaSipar scheduled " + name + " failed:", String(error?.message || error).slice(0, 220));
+        }
+      };
+      await step("ratings", () => recomputeRatings(db));
       try { await ensureV8(db); } catch(error) {
         console.warn("AnimaSipar account/archive migrations are not applied; archive job skipped safely.");
         return;
       }
       // Riwayat kunjungan film dipertahankan sebagai arsip popularitas kumulatif.
       // Data pencarian bersifat operasional dan tetap dibersihkan secara berkala.
-      await db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')").run();
-      await archiveEligibleMedia(env,db);
+      await step("search cleanup", () => db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')").run());
+      await step("media archive", () => archiveEligibleMedia(env,db));
       try {
         const posterBackup = await runScheduledPosterGithubBackup(env, db);
         if (posterBackup.enabled) {
