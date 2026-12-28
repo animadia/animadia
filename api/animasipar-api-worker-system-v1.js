@@ -780,7 +780,8 @@ async function posterMigrationCandidate(db, assetId) {
     "m.license_status,m.approval_status,f.title,f.release_year " +
     "FROM media_assets m JOIN films f ON f.film_id=m.entity_id " +
     "WHERE m.asset_id=? AND " + POSTER_MIGRATION_LINK_SQL +
-    " AND m.approval_status='approved' AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''"
+    " AND m.approval_status='approved' AND COALESCE(m.license_status,'unknown') IN ('permission_granted','licensed','public_domain')" +
+    " AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''"
   ).bind(assetId).first();
 }
 
@@ -809,7 +810,8 @@ async function handlePosterMigrationScan(env, db, url, origin) {
   const baseSql =
     " FROM media_assets m JOIN films f ON f.film_id=m.entity_id WHERE " +
     POSTER_MIGRATION_LINK_SQL +
-    " AND m.approval_status='approved' AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''" +
+    " AND m.approval_status='approved' AND COALESCE(m.license_status,'unknown') IN ('permission_granted','licensed','public_domain')" +
+    " AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''" +
     " AND m.public_url NOT LIKE '/assets/posters/%' AND m.public_url NOT LIKE ?" + skipSql;
   try {
     const sitePattern = SITE_ORIGIN + "/assets/posters/%";
