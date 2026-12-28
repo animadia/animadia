@@ -2811,13 +2811,14 @@ function App() {
         }
       }}));
     };
-    const logoButton = (org, small = false) => {
+    const logoButton = (org, small = false, dock = false, logoIndex = 0) => {
         if (!org)
             return null;
         const idx = Math.abs(org.name.split('').reduce((a, c) => a + c.charCodeAt(0), 0)) % orgColors.length;
         return React.createElement("span", { className: "toolwrap org-tool", onClick: e => e.stopPropagation(), onMouseEnter: e => showHover(e, { title: org.name, kicker: org.type, lines: [org.city || 'Domisili belum tercatat', org.type === 'Sekolah' ? 'Tahun berdiri tidak ditampilkan' : 'Tahun berdiri belum tercatat', 'Klik logo untuk membuka profil'] }), onMouseLeave: hideHover },
             React.createElement("button", { className: 'directory-logo ' + (small ? 'logo-small film-mark' : ''), "data-ani-entity": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), "data-ani-media-key": "organization:" + String(org.name).toLowerCase().replace(/[^a-z0-9]+/g, "-") + ":logo", style: { '--d1': orgColors[idx][0], '--d2': orgColors[idx][1] }, "aria-label": 'Buka profil ' + org.name, onClick: () => openOrg(org) },
-                React.createElement(React.Fragment, null, org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.logoAltText || org.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling; if (fallback) fallback.style.display = "grid"; } }) : null, React.createElement("span", { style: org.logoUrl ? { display: "none" } : undefined }, initials(org.name)))));
+                React.createElement("span", { className: dock ? "directory-logo-scale" : undefined, style: dock ? { '--logo-delay': Math.min(logoIndex * 25, 900) + 'ms' } : undefined },
+                  React.createElement(React.Fragment, null, org.logoUrl ? React.createElement("img", { src: org.logoUrl, alt: org.logoAltText || org.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback = e.currentTarget.nextElementSibling; if (fallback) fallback.style.display = "grid"; } }) : null, React.createElement("span", { style: org.logoUrl ? { display: "none" } : undefined }, initials(org.name))))));
     };
     const filmLogo = f => {
         const unverified = String(f.category || '').toLowerCase() === 'belum terverifikasi' || !clean(f.studio);
@@ -2855,8 +2856,7 @@ function App() {
     campuses.forEach(x => { x.classCode = inferEntityClass(x.category || x.type || x.name, /SMK|Sekolah/i.test(x.category || x.type || '') ? 'SMK' : 'UNI'); });
     const orgSections = [{ id: 'studio', title: 'Studio, rumah produksi & independen', subtitle: 'Unit produksi dan pelaku yang tercatat pada sumber arsip.', items: studios }, { id: 'community', title: 'Komunitas & organisasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Pendidikan & institusi', subtitle: 'Sekolah, perguruan tinggi, dan institut yang muncul pada arsip.', items: campuses }];
     const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || x.classCode === orgFilter);
-    const directoryTile = (org, index) => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name },
-      React.createElement("span", { className: "directory-logo-scale", style: { '--logo-delay': Math.min(index * 25, 900) + 'ms' } }, logoButton(org)));
+    const directoryTile = (org, index) => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name }, logoButton(org, false, true, index));
     const festCard = x => React.createElement("button", { className: "festival-card", key: x['Nama Festival / Platform'], onClick: () => setSelectedFestival(x) },
         React.createElement("div", { className: "festival-poster", style: { '--f1': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][1] } },
             x['Poster URL'] ? React.createElement("img", { className: "festival-photo", src: x['Poster URL'], alt: 'Poster ' + x['Nama Festival / Platform'], loading: "lazy" }) : React.createElement(React.Fragment, null, React.createElement("span", { className: "fest-artline" }),
