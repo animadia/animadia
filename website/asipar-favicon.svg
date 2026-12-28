@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-
-<rect width="128" height="128" rx="27" fill="#76283d"/>
-<g fill="none" stroke="#f3e7df" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-<path d="M36 31h56a7 7 0 0 1 7 7v52a7 7 0 0 1-7 7H36a7 7 0 0 1-7-7V38a7 7 0 0 1 7-7Z"/>
-<path d="M42 46h44M42 82h44"/>
-</g>
-<circle cx="64" cy="64" r="10" fill="#d58a86"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+<title id="title">Maskot AnimaSipar</title><desc id="desc">Karakter pita film animasi yang tersenyum dengan kilau kecil.</desc>
+<defs><linearGradient id="body" x1="18" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse"><stop stop-color="#a24255"/><stop offset="1" stop-color="#812b3f"/></linearGradient></defs>
+<path d="M35 17c-7 0-12 5-12 12v13H13v18h10v18H13v18h10v5c0 7 5 12 12 12h43c17 0 30-13 30-30V47c0-17-13-30-30-30H35Z" fill="url(#body)" stroke="#5b2235" stroke-width="3" stroke-linejoin="round"/>
+<g fill="#f7ebe4"><rect x="15.5" y="45" width="5" height="9" rx="2"/><rect x="15.5" y="83" width="5" height="9" rx="2"/><circle cx="49" cy="53" r="4.5"/></g>
+<path d="M42 75c5 9 17 13 27 8 3-1 5-3 7-6" fill="none" stroke="#f7ebe4" stroke-width="5" stroke-linecap="round"/>
+<path d="M91 15l3-8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#d58a86"/><circle cx="74" cy="43" r="3.5" fill="#f7ebe4"/>
 </svg>
