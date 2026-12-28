@@ -132,6 +132,18 @@ body{background:var(--bg);color:var(--ink);color-scheme:inherit}
 :root[data-theme="dark"] .tag.missing{background:#493722;color:#f5d69a}
 :root[data-theme="dark"] .tag.invalid{background:#49262b;color:#ffb8bd}
 
+/* Compact admin login identity in the shared top bar. */
+.admin-heading{color:var(--red);font-size:18px;line-height:1.2;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.top{margin-bottom:18px}
+main.wrap>section.panel:first-of-type{max-width:760px;padding:18px 20px;margin-inline:auto}
+main.wrap>section.panel:first-of-type>.muted{margin:0 0 12px}
+@media(max-width:620px){
+ .top{align-items:center;flex-direction:row;justify-content:space-between;gap:10px;padding-bottom:10px}
+ .top>div:last-child{width:auto;justify-content:flex-end;gap:7px!important}
+ .admin-heading{font-size:16px}
+ main.wrap>section.panel:first-of-type{padding:15px}
+}
+
 /* Admin workspace readability: use desktop space without changing the archive identity. */
 body{
   font-family:Inter,"Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;
@@ -411,8 +423,8 @@ main.wrap>section.panel:first-of-type>#checkV6Btn{
 
 </style></head>
 <body><main class="wrap">
-<header class="top"><div class="brand">AnimaSipar<small>Panel pengelolaan arsip</small></div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
-<section class="panel"><h1>Masuk ke panel admin</h1><p class="muted">Masukkan secret <code>ADMIN_API_KEY</code> yang sudah dibuat di Cloudflare. Kunci hanya disimpan sementara pada tab browser ini.</p>
+<header class="top"><div class="admin-heading">Panel Admin</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
+<section class="panel"><p class="muted">Masukkan secret <code>ADMIN_API_KEY</code> yang sudah dibuat di Cloudflare. Kunci hanya disimpan sementara pada tab browser ini.</p>
 <div class="connect"><div class="field"><label for="apiKey">Admin API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Tempel secret ADMIN_API_KEY"></div><button class="btn" id="connectBtn">Hubungkan</button></div><div id="connection" class="status">Belum terhubung.</div>
 <div class="status" id="v6SchemaStatus" style="margin-top:10px">Skema tambahan D1 v6 belum diperiksa.</div>
 <button class="btn" id="checkV6Btn" type="button" style="margin-top:8px">Periksa skema D1 v6 + metadata v10</button>
