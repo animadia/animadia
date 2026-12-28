@@ -3505,6 +3505,78 @@ async function archiveEligibleMedia(env,db) {
 }
 
 
+// Backup poster otomatis berjalan hanya setelah dua konfigurasi opt-in dipasang
+// pada Worker. Persetujuan publik tidak pernah diasumsikan dari approval_status.
+async function runScheduledPosterGithubBackup(env, db) {
+  if (String(env.POSTER_AUTO_ARCHIVE_ENABLED || "").toLowerCase() !== "true" ||
+      String(env.POSTER_AUTO_ARCHIVE_RIGHTS_ACKNOWLEDGED || "").toLowerCase() !== "true") {
+    return { enabled: false, reason: "explicit_opt_in_required" };
+  }
+  if (String(env.GITHUB_TOKEN || "").trim().length < 20) {
+    return { enabled: false, reason: "github_token_missing" };
+  }
+
+  let attempted = 0;
+  let staged = 0;
+  let published = 0;
+  let skipped = 0;
+  let cursor = null;
+  // Maksimal 5 halaman / 250 kandidat per jadwal. Hanya 2 file diproses
+  // per hari agar unduhan eksternal dan operasi GitHub tetap terkendali.
+  for (let pageNo = 0; pageNo < 5 && staged === 0; pageNo++) {
+    const scanUrl = new URL("https://internal.animasipar/api/v1/admin/poster-migration/scan?limit=50");
+    if (cursor?.created_at && cursor?.asset_id) {
+      scanUrl.searchParams.set("after_created_at", cursor.created_at);
+      scanUrl.searchParams.set("after_asset_id", cursor.asset_id);
+    }
+    const scanResponse = await handlePosterMigrationScan(env, db, scanUrl, "");
+    const scan = await scanResponse.json();
+    if (!scanResponse.ok || scan.ok !== true) {
+      throw new Error(scan.error || "Poster scan scheduled gagal.");
+    }
+    const candidates = (scan.results || []).filter(item => item.can_download).slice(0, 2);
+    if (candidates.length) {
+      attempted += candidates.length;
+      const stageRequest = new Request("https://internal.animasipar/api/v1/admin/poster-migration/stage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          asset_ids: candidates.map(item => item.asset_id),
+          rights_acknowledged: true
+        })
+      });
+      const stageResponse = await handlePosterMigrationStage(stageRequest, env, db, "");
+      const stageResult = await stageResponse.json();
+      if (!stageResponse.ok || stageResult.ok !== true) {
+        throw new Error(stageResult.error || "Poster staging scheduled gagal.");
+      }
+      staged = Number(stageResult.staged_count || 0);
+      skipped += (stageResult.results || []).filter(item => ["failed", "skipped"].includes(item.status)).length;
+      if (staged > 0) {
+        const publishRequest = new Request("https://internal.animasipar/api/v1/admin/poster-migration/publish", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rights_acknowledged: true })
+        });
+        const publishResponse = await handlePosterMigrationPublish(publishRequest, env, db, "");
+        const publishResult = await publishResponse.json();
+        if (!publishResponse.ok || publishResult.ok !== true) {
+          throw new Error(publishResult.error || "Poster publish scheduled gagal.");
+        }
+        published = Number(publishResult.published_count || 0);
+        skipped += Number(publishResult.skipped_count || 0);
+        return { enabled: true, attempted, staged, published, skipped, remaining_staged: Number(publishResult.remaining_staged_count || 0) };
+      }
+    } else {
+      skipped += (scan.results || []).length;
+    }
+    if (!scan.has_more || !scan.next_cursor) break;
+    cursor = scan.next_cursor;
+  }
+  return { enabled: true, attempted, staged, published, skipped, message: "Tidak ada poster baru yang berhasil diproses pada jadwal ini." };
+}
+
+
 export default {
   async scheduled(event, env, ctx) {
     const db = env.DB || env.ID; if (!db) return;
@@ -3518,6 +3590,16 @@ export default {
       // Data pencarian bersifat operasional dan tetap dibersihkan secara berkala.
       await db.prepare("DELETE FROM v7_search_events WHERE searched_at < datetime('now','-3 days')").run();
       await archiveEligibleMedia(env,db);
+      try {
+        const posterBackup = await runScheduledPosterGithubBackup(env, db);
+        if (posterBackup.enabled) {
+          console.log("AnimaSipar scheduled GitHub poster backup:", JSON.stringify(posterBackup));
+        } else if (posterBackup.reason !== "explicit_opt_in_required") {
+          console.warn("AnimaSipar scheduled GitHub poster backup skipped:", posterBackup.reason);
+        }
+      } catch (error) {
+        console.error("AnimaSipar scheduled GitHub poster backup failed:", String(error?.message || error).slice(0, 220));
+      }
     })());
   },
   async fetch(request, env) {
