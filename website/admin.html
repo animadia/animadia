@@ -766,7 +766,7 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
   <div class="dashboard-stats">
     <article class="dashboard-stat"><span>Antrean pemeriksaan</span><strong id="dashboardPendingCount">Memuat…</strong><small>Jumlah item menunggu dari ringkasan API admin.</small></article>
     <article class="dashboard-stat"><span>Koneksi database</span><strong id="dashboardConnectionState">Terhubung</strong><small id="dashboardSchemaState">Status skema dapat diperiksa di panel koneksi.</small></article>
-    <article class="dashboard-stat"><span>Ruang kerja aktif</span><strong>6 modul</strong><small>Arsip, ekosistem, acara, dokumentasi, video, dan rating.</small></article>
+    <article class="dashboard-stat"><span>Ruang kerja aktif</span><strong>7 ruang kerja</strong><small>Arsip, ekosistem, pengguna, moderasi, dan referensi.</small></article>
   </div>
   <div class="dashboard-section-head"><div><h2>Akses cepat</h2><p class="note">Pilih ruang kerja sesuai jenis pekerjaan.</p></div></div>
   <div class="dashboard-shortcuts">
@@ -1079,14 +1079,20 @@ function renderPagination(target,totalPages){
  box.querySelectorAll('[data-admin-page]').forEach(b=>b.onclick=()=>{const n=Number(b.dataset.adminPage);if(n!==adminPage)loadRows(n);});
 }
 function renderRows(){
- const allRows=rows,total=adminTotal,totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
+ const allRows=rows;
+ const query=kind==='accounts'?adminSearchTerm.trim().toLowerCase():'';
+ const statusFilter=$('adminStatusFilter')?.value||'';
+ let accountFiltered=kind==='accounts'?allRows.filter(row=>!query||adminRowSearchText(row).includes(query)):allRows;
+ if(statusFilter)accountFiltered=accountFiltered.filter(row=>{
+  const value=kind==='accounts'&&['active','suspended'].includes(statusFilter)?String(row.account_status||'').toLowerCase():adminStatusValue(row);
+  return value===statusFilter;
+ });
+ const total=kind==='accounts'?accountFiltered.length:adminTotal;
+ const totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
  adminPage=Math.min(Math.max(1,adminPage),totalPages);
  const start=(adminPage-1)*ADMIN_PAGE_SIZE;
- const query=kind==='accounts'?'':adminSearchTerm.trim().toLowerCase();
- const statusFilter=$('adminStatusFilter')?.value||'';
- let visible=kind==='accounts'?allRows.filter(row=>!query||adminRowSearchText(row).includes(query)):allRows;
- if(statusFilter)visible=visible.filter(row=>adminStatusValue(row)===statusFilter);
- if(kind==='accounts')visible=visible.slice(start,start+ADMIN_PAGE_SIZE);
+ let visible=kind==='accounts'?accountFiltered.slice(start,start+ADMIN_PAGE_SIZE):allRows;
+ if(kind!=='accounts'&&statusFilter)visible=visible.filter(row=>adminStatusValue(row)===statusFilter);
  if(kind==='films')allRows.forEach(row=>{const id=String(idOf(row)||'');if(id&&selectedFilms.has(id))selectedFilms.set(id,row);});
  const pageSummary=kind==='accounts'
   ?'Menampilkan '+(visible.length?start+1:0)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' akun yang diterima API (maksimal 250 akun terbaru).'
