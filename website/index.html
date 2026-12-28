@@ -1362,7 +1362,48 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
  .kb-card{min-height:92px;padding:12px 14px}
 }
 @media(prefers-reduced-motion:reduce){.kb-card,.kb-link,.kb-dot,.kb-years button{transition:none!important}}
-</style></head><body><div id="root"></div><script>
+</style><style id="org-profile-drawer-styles">
+.org-profile-backdrop{position:fixed;inset:0;z-index:100010;display:flex;justify-content:flex-end;background:rgba(18,9,13,.72);overscroll-behavior:contain}
+.org-profile-panel{position:relative;display:flex;flex-direction:column;width:max(560px,50vw);max-width:100vw;height:100vh;height:100dvh;min-height:0;overflow:hidden;background:var(--panel);color:var(--ink);box-shadow:-22px 0 60px #0005;animation:org-profile-slide-in .35s ease-out both}
+@keyframes org-profile-slide-in{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.org-profile-edge-tab{position:absolute;left:0;top:50%;z-index:3;transform:translate(-100%,-50%);width:42px;height:64px;border:1px solid var(--line);border-right:0;border-radius:12px 0 0 12px;background:var(--panel);color:var(--muted);font-size:29px;line-height:1;cursor:pointer}
+.org-profile-edge-tab:hover{color:var(--ink);background:var(--panel2)}
+.org-profile-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:34px 36px 24px 42px}
+.org-profile-header{display:flex;align-items:center;gap:20px;margin:0 0 30px}
+.org-profile-avatar{width:96px;height:96px;flex:0 0 96px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line);border-radius:50%;background:var(--panel2);color:var(--red);font-size:25px;font-weight:850}
+.org-profile-avatar img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;object-position:center;border-radius:50%}
+.org-profile-heading{min-width:0}
+.org-profile-heading h2{margin:4px 0 0;font-size:clamp(22px,2.5vw,32px);line-height:1.12;letter-spacing:-.7px;overflow-wrap:anywhere}
+.org-profile-details{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(190px,.85fr);gap:34px;margin-bottom:32px}
+.org-profile-facts{display:grid;gap:17px;min-width:0}
+.org-profile-fact{display:grid;gap:4px;min-width:0}
+.org-profile-fact b,.org-profile-social-copy b{font-size:12px;font-weight:850}
+.org-profile-fact span{font-size:13px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+.org-profile-socials{display:grid;align-content:start;gap:12px}
+.org-profile-social{display:flex;align-items:center;gap:11px;min-width:0}
+.org-profile-social-icon{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;color:var(--red)}
+.org-profile-social-icon svg{display:block;width:17px;height:17px}
+.org-profile-social-copy{display:grid;gap:2px;min-width:0}
+.org-profile-social-copy a,.org-profile-social-copy span{font-size:12px;color:var(--muted);overflow-wrap:anywhere;text-decoration:none}
+.org-profile-social-copy a:hover{color:var(--red);text-decoration:underline}
+.org-profile-related{margin:0 0 26px}
+.org-profile-related h3{margin:0 0 13px;font-size:16px}
+.org-profile-film-row{display:flex;gap:15px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 12px;scroll-snap-type:x proximity}
+.org-profile-film{display:flex;flex:0 0 150px;width:150px;min-width:150px;flex-direction:column;gap:8px;padding:0;border:0;background:none;color:var(--ink);text-align:left;scroll-snap-align:start}
+.org-profile-film-poster{position:relative;display:block;width:150px;height:225px;overflow:hidden;border-radius:9px;background:var(--panel2);box-shadow:0 5px 15px #28101418}
+.org-profile-film-poster>img{display:block;width:100%;height:100%;object-fit:cover}
+.org-profile-film-poster>small{position:absolute;top:8px;right:8px;padding:3px 7px;border:1px solid #ffffff60;border-radius:20px;background:#180c12b8;color:white;font-size:10px}
+.org-profile-film-placeholder{display:grid;place-items:center;width:100%;height:100%;padding:12px;background:linear-gradient(145deg,var(--panel2),var(--soft));color:var(--muted);font-size:10px;font-weight:850;letter-spacing:1.5px}
+.org-profile-film>b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;line-height:1.35}
+.org-profile-film:hover>b{color:var(--red)}
+.org-profile-footer{display:flex;justify-content:flex-end;align-items:center;flex:0 0 auto;padding:12px 36px 24px 42px;border-top:1px solid var(--line);background:var(--panel)}
+.org-profile-correction{padding:0;border:0;background:none;color:var(--muted);font-size:11px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.org-profile-correction:hover{color:var(--ink)}
+@media(max-width:720px){.org-profile-panel{width:calc(100vw - 28px);max-width:calc(100vw - 28px);min-width:0}.org-profile-edge-tab{width:28px}.org-profile-scroll{padding:24px 18px 20px 28px}.org-profile-header{gap:13px;margin-bottom:23px}.org-profile-details{grid-template-columns:1fr;gap:22px;margin-bottom:26px}.org-profile-socials{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.org-profile-footer{padding:12px 18px 20px 28px}}
+@media(max-width:420px){.org-profile-scroll{padding-right:14px;padding-left:22px}.org-profile-socials{grid-template-columns:1fr 1fr}.org-profile-film-row{gap:12px}.org-profile-footer{padding-right:14px;padding-left:22px}}
+@media(prefers-reduced-motion:reduce){.org-profile-panel{animation:none}}
+</style>
+</head><body><div id="root"></div><script>
 (function(){
   const screen=document.createElement('div');
   screen.className='asipar-loading-screen';
@@ -2251,6 +2292,27 @@ function App() {
     const [filmCategory, setFilmCategory] = useState('Semua'), [archiveCategory, setArchiveCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
     const [slide, setSlide] = useState(0), [selectedFilm, setSelectedFilm] = useState(null), [selectedOrg, setSelectedOrg] = useState(null), [selectedCreator, setSelectedCreator] = useState(null), [selectedFestival, setSelectedFestival] = useState(null), [modal, setModal] = useState('');
+    useEffect(() => {
+      if (!selectedOrg) return;
+      const previousBodyOverflow = document.body.style.overflow;
+      const previousHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      const onKeyDown = event => {
+        if (event.key !== 'Escape') return;
+        const url = new URL(window.location.href);
+        url.searchParams.delete('org');
+        window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+        setSelectedOrg(null);
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => {
+        document.body.style.overflow = previousBodyOverflow;
+        document.documentElement.style.overflow = previousHtmlOverflow;
+        window.removeEventListener('keydown', onKeyDown);
+      };
+    }, [selectedOrg]);
+
     const [festivalUpdates, setFestivalUpdates] = useState([]);
     const [accounts, setAccounts] = useState([]), [activeAccount, setActiveAccount] = useState(0);
     const [authUser, setAuthUser] = useState(null), [authCsrf, setAuthCsrf] = useState('');
@@ -2833,6 +2895,25 @@ function App() {
           my_reaction:result.summary?.my_reaction||null
         }
       }}));
+    };
+    const orgSocialItems = org => {
+      const fields = {
+        instagram: ['instagramUrl','instagram_url','instagram'],
+        facebook: ['facebookUrl','facebook_url','facebook'],
+        website: ['websiteUrl','website_url','website','url'],
+        phone: ['phone','phoneNumber','phone_number','telephone','telephone_number']
+      };
+      const links = Array.isArray(org.links) ? org.links : [];
+      return Object.entries(fields).map(([key, names]) => {
+        let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
+        if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
+        value = String(value || '').trim();
+        const label = key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
+        let href = '';
+        if (/^https?:\/\//i.test(value)) href = value;
+        else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
+        return { key, label, value: value || 'Belum tercatat', href };
+      });
     };
     const logoButton = (org, small = false, dock = false, logoIndex = 0) => {
         if (!org)
@@ -4126,43 +4207,43 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                 React.createElement("small", null, currentAccount?.name || 'Mengomentari sebagai Anonim'),
                                 React.createElement("button", { className: "action" }, "Kirim komentar"))),
                         renderComments(comments[selectedFilm.id], selectedFilm.id))))),
-        selectedOrg && React.createElement("div", { className: "overlay", onClick: e => { if(e.target===e.currentTarget) closeOrgOverlay(); } },
-            React.createElement("div", { className: "profile-modal", "data-ani-entity": "organization:" + String(selectedOrg.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
-                React.createElement("button", { className: "close", onClick: closeOrgOverlay }, "\u00D7"),
-                React.createElement("div", { className: "profile-top" },
-                    logoButton(selectedOrg),
-                    React.createElement("div", null,
-                        React.createElement("span", { className: "pill" }, selectedOrg.type),
-                        React.createElement("h2", null, selectedOrg.name))),
-                React.createElement("button", { className: "action", onClick: () => { closeOrgOverlay(); openProfile(selectedOrg.profileSlug || profileSlugForName(selectedOrg.name)); } }, "Lihat Profil"),
-                authUser && selectedOrg.organizationId && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestOrganizationMembership(selectedOrg) }, "Minta bergabung sebagai anggota"),
-                accessNotice && React.createElement("p", { className: "muted" }, accessNotice),
-                React.createElement("p", null,
-                    React.createElement("b", null, "Nama Studio/Sekolah/Komunitas"),
-                    React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, selectedOrg.name)),
-                selectedOrg.type !== 'Sekolah' && React.createElement("p", null,
-                    React.createElement("b", null, "Tahun terbangun / berdiri"),
-                    React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, "Belum tercatat pada arsip")),
-                React.createElement("p", null,
-                    React.createElement("b", null, "Alamat / Domisili Kantor / Studio / Sekolah / Komunitas"),
-                    React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, selectedOrg.city || 'Belum tercatat')),
-                selectedOrg.social && React.createElement("p", null,
-                    React.createElement("b", null, "Akun / basis"),
-                    React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, selectedOrg.social)),
-                React.createElement("p", null,
-                    React.createElement("b", null, "Catatan"),
-                    React.createElement("br", null),
-                    React.createElement("span", { className: "muted" }, selectedOrg.note || 'Belum ada catatan tambahan.')),
-                React.createElement("h3", null, "Judul terkait"),
-                React.createElement("div", { className: "related-list" }, films.filter(f => norm(f.studio).includes(norm(selectedOrg.name)) || norm(selectedOrg.name).includes(norm(f.studio))).slice(0, 12).map(f => React.createElement("button", { key: f.id, onClick: () => { setSelectedOrg(null); openFilm(f); } },
-                    f.title,
-                    React.createElement("small", null, yearOf(f) || '—')))),
-                React.createElement("p", { className: "muted small-note" }, "Informasi profil ini dapat dilengkapi oleh pengelolanya, termasuk logo, tahun berdiri, dan alamat."),
-                React.createElement("button", { className: "action", onClick: () => setModal('profile-correction') }, "Koreksi profil"))),
+        selectedOrg && React.createElement("div", { className: "org-profile-backdrop", role: "presentation", onClick: e => { if(e.target===e.currentTarget) closeOrgOverlay(); } },
+            React.createElement("aside", { className: "org-profile-panel", role: "dialog", "aria-modal": true, "aria-label": "Profil " + selectedOrg.name, "data-ani-entity": "organization:" + String(selectedOrg.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
+                React.createElement("button", { type: "button", className: "org-profile-edge-tab", "aria-label": "Tutup profil", onClick: closeOrgOverlay }, "‹"),
+                React.createElement("div", { className: "org-profile-scroll" },
+                    React.createElement("header", { className: "org-profile-header" },
+                        React.createElement("div", { className: "org-profile-avatar" },
+                            selectedOrg.logoUrl ? React.createElement("img", { src: selectedOrg.logoUrl, alt: selectedOrg.logoAltText || selectedOrg.name, loading: "lazy", decoding: "async", onError: e => { e.currentTarget.style.display = "none"; const fallback=e.currentTarget.nextElementSibling; if(fallback)fallback.style.display="grid"; } }) : null,
+                            React.createElement("span", { style: selectedOrg.logoUrl ? { display: "none" } : undefined }, initials(selectedOrg.name))),
+                        React.createElement("div", { className: "org-profile-heading" },
+                            React.createElement("span", { className: "pill" }, selectedOrg.type || "Organisasi"),
+                            React.createElement("h2", null, selectedOrg.name))),
+                    React.createElement("section", { className: "org-profile-details", "aria-label": "Informasi organisasi" },
+                        React.createElement("div", { className: "org-profile-facts" },
+                            React.createElement("div", { className: "org-profile-fact" }, React.createElement("b", null, "Nama"), React.createElement("span", null, selectedOrg.name || "Belum tercatat")),
+                            React.createElement("div", { className: "org-profile-fact" }, React.createElement("b", null, "Tahun berdiri"), React.createElement("span", null, selectedOrg.foundationYear || selectedOrg.foundation_year || selectedOrg.establishedYear || selectedOrg.yearFounded || selectedOrg["Tahun Berdiri"] || "Belum tercatat")),
+                            React.createElement("div", { className: "org-profile-fact" }, React.createElement("b", null, "Alamat"), React.createElement("span", null, selectedOrg.address || selectedOrg.city || "Belum tercatat")),
+                            React.createElement("div", { className: "org-profile-fact org-profile-note" }, React.createElement("b", null, "Catatan"), React.createElement("span", null, selectedOrg.note || "Belum tercatat"))),
+                        React.createElement("div", { className: "org-profile-socials", "aria-label": "Kontak dan media sosial" },
+                            orgSocialItems(selectedOrg).map(item => React.createElement("div", { className: "org-profile-social", key: item.key },
+                                React.createElement("span", { className: "org-profile-social-icon", "aria-hidden": true },
+                                    item.key === "instagram" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("rect", { x: "3.2", y: "3.2", width: "17.6", height: "17.6", rx: "5", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }), React.createElement("circle", { cx: "12", cy: "12", r: "4", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }), React.createElement("circle", { cx: "17.7", cy: "6.6", r: "1.1", fill: "currentColor" }))
+                                    : item.key === "facebook" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("path", { d: "M14 21v-8h2.8l.4-3.1H14V8c0-.9.3-1.5 1.6-1.5h1.7V3.7c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2H8v3.1h2.6v8H14Z", fill: "currentColor" }))
+                                    : item.key === "website" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("circle", { cx: "12", cy: "12", r: "9", fill: "none", stroke: "currentColor", strokeWidth: "1.7" }), React.createElement("path", { d: "M3.5 12h17M12 3c2.2 2.4 3.2 5.4 3.2 9s-1 6.6-3.2 9c-2.2-2.4-3.2-5.4-3.2-9S9.8 5.4 12 3Z", fill: "none", stroke: "currentColor", strokeWidth: "1.5" }))
+                                    : React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("path", { d: "M7 3.8h3l1.4 4-2 1.6a15 15 0 0 0 5.2 5.2l1.6-2 4 1.4v3c0 1.1-.9 2-2 2A15.5 15.5 0 0 1 5 5.8c0-1.1.9-2 2-2Z", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round" })),
+                                React.createElement("div", { className: "org-profile-social-copy" },
+                                    React.createElement("b", null, item.label),
+                                    item.href ? React.createElement("a", { href: item.href, target: item.href.startsWith("http") ? "_blank" : undefined, rel: item.href.startsWith("http") ? "noopener noreferrer" : undefined }, item.value) : React.createElement("span", null, item.value))))),
+                    React.createElement("section", { className: "org-profile-related" },
+                        React.createElement("h3", null, "Judul terkait"),
+                        React.createElement("div", { className: "org-profile-film-row" },
+                            films.filter(f => norm(f.studio).includes(norm(selectedOrg.name)) || norm(selectedOrg.name).includes(norm(f.studio))).slice(0, 20).map(f => React.createElement("button", { className: "org-profile-film", key: f.id, onClick: () => { closeOrgOverlay(); openFilm(f); } },
+                                React.createElement("span", { className: "org-profile-film-poster" },
+                                    f.posterUrl ? React.createElement("img", { src: f.posterUrl, alt: "Poster " + f.title, loading: "lazy", decoding: "async" }) : React.createElement("span", { className: "org-profile-film-placeholder", "aria-hidden": true }, "ANIMASI"),
+                                    React.createElement("small", null, yearOf(f) || "—")),
+                                React.createElement("b", null, f.title)))))),
+                React.createElement("footer", { className: "org-profile-footer" },
+                    React.createElement("button", { type: "button", className: "org-profile-correction", onClick: () => setModal("profile-correction") }, "Koreksi profil")))))),
         selectedCreator && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "creator:" + String(selectedCreator.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedCreator(null) }, "\u00D7"),
