@@ -1057,7 +1057,7 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   .creator.asipar-proximity-item .avatar,.directory-item.asipar-proximity-item,.home-era-option.asipar-proximity-item{
     filter:none!important;box-shadow:initial;transition:none!important
   }
-}\n/* Studio identity marks sit edge-to-edge; other directory grids keep their existing spacing. */\n.studio-logo-grid{gap:0!important}\n
+}\n/* Studio identity marks sit edge-to-edge; other directory grids keep their existing spacing. */\n\n
 /* AnimaSipar discovery pathways: additive homepage navigation, reusing existing routes and workflows. */
 .archive-pathways{margin:30px 0 8px;padding:24px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(135deg,var(--panel),color-mix(in srgb,var(--panel2) 55%,var(--panel)));box-shadow:var(--shadow)}
 .archive-pathways-heading{display:flex;justify-content:space-between;gap:18px;align-items:end;margin-bottom:18px}
@@ -1075,42 +1075,114 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 @media(max-width:560px){.archive-pathways{padding:16px;margin-top:22px}.archive-pathways-grid{grid-template-columns:1fr;gap:8px}.archive-pathway-card{padding:13px}.archive-pathways-heading{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.archive-pathway-card{transition:none}.archive-pathway-card:hover{transform:none}}
 </style><style>
-/* Directory logos: show approved artwork without a decorative tile background. */
-.directory-item:has(.directory-logo img){
-  min-height:90px;
-  background:transparent!important;
-  border-color:transparent!important;
-  box-shadow:none!important;
+/* Ekosistem logo field: borderless cells and dock-like pointer response. */
+.studio-logo-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(84px,1fr));
+  gap:0!important;
+  justify-content:stretch!important;
+  justify-items:stretch!important;
+  align-items:stretch;
 }
-.directory-item:has(.directory-logo img):hover{
-  transform:none;
-  border-color:transparent!important;
-  box-shadow:none!important;
-}
-.directory-item:has(.directory-logo img) .directory-logo{
+.studio-logo-grid .directory-item{
+  position:relative;
+  display:grid;
+  place-items:center;
   width:100%;
-  height:90px;
-  min-height:90px;
+  max-width:none;
+  min-width:0;
+  min-height:0;
+  aspect-ratio:1;
+  margin:0!important;
+  padding:0!important;
   border:0!important;
   border-radius:0!important;
   background:transparent!important;
   box-shadow:none!important;
-  padding:0;
+  overflow:visible;
+  transition:none!important;
 }
-.directory-item:has(.directory-logo img) .directory-logo img{
+.studio-logo-grid .directory-item:hover{
+  transform:none!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.studio-logo-grid .directory-logo-scale{
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
+  transform:scale(1);
+  transform-origin:center;
+  animation:studio-logo-arrive .6s cubic-bezier(.34,1.56,.64,1) both;
+  animation-delay:var(--logo-delay,0ms);
+  transition:transform .15s ease-out;
+  will-change:transform;
+  pointer-events:none;
+}
+.studio-logo-grid .directory-logo{
+  display:grid;
+  place-items:center;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-width:100%;
+  max-height:100%;
+  aspect-ratio:1;
+  flex:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:inherit;
+  transition:none!important;
+  cursor:pointer;
+  pointer-events:auto;
+}
+.studio-logo-grid .directory-logo:hover,
+.studio-logo-grid .directory-logo:focus-visible{
+  transform:none!important;
+  border:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.studio-logo-grid .directory-logo img{
   display:block;
   width:100%;
   height:100%;
   max-width:100%;
   max-height:100%;
   object-fit:contain;
+  object-position:center;
+  border:0;
   border-radius:0;
+  background:transparent;
 }
-@media(max-width:720px){
-  .directory-item:has(.directory-logo img){min-height:75px}
-  .directory-item:has(.directory-logo img) .directory-logo{
-    height:75px;
-    min-height:75px;
+.studio-logo-grid .directory-logo span{
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:100%;
+  font-size:clamp(13px,2vw,20px);
+  text-shadow:none;
+}
+@keyframes studio-logo-arrive{
+  from{opacity:0;transform:scale(.3) translateY(30px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+@media(prefers-reduced-motion:reduce){
+  .studio-logo-grid .directory-logo-scale{
+    animation:none!important;
+    transition:none!important;
+    transform:none!important;
+    will-change:auto;
   }
 }
 </style>
@@ -2782,7 +2854,8 @@ function App() {
     campuses.forEach(x => { x.classCode = inferEntityClass(x.category || x.type || x.name, /SMK|Sekolah/i.test(x.category || x.type || '') ? 'SMK' : 'UNI'); });
     const orgSections = [{ id: 'studio', title: 'Studio, rumah produksi & independen', subtitle: 'Unit produksi dan pelaku yang tercatat pada sumber arsip.', items: studios }, { id: 'community', title: 'Komunitas & organisasi', subtitle: 'Jejaring, asosiasi, dan komunitas animasi.', items: communities }, { id: 'school', title: 'Pendidikan & institusi', subtitle: 'Sekolah, perguruan tinggi, dan institut yang muncul pada arsip.', items: campuses }];
     const filteredDirectory = directory.filter(x => orgFilter === 'Semua' || x.classCode === orgFilter);
-    const directoryTile = org => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name }, logoButton(org));
+    const directoryTile = (org, index) => React.createElement("div", { className: "directory-item", key: org.type + '-' + org.name },
+      React.createElement("span", { className: "directory-logo-scale", style: { '--logo-delay': Math.min(index * 25, 900) + 'ms' } }, logoButton(org)));
     const festCard = x => React.createElement("button", { className: "festival-card", key: x['Nama Festival / Platform'], onClick: () => setSelectedFestival(x) },
         React.createElement("div", { className: "festival-poster", style: { '--f1': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][0], '--f2': festivalColors[(x['Nama Festival / Platform'] || '').length % 5][1] } },
             x['Poster URL'] ? React.createElement("img", { className: "festival-photo", src: x['Poster URL'], alt: 'Poster ' + x['Nama Festival / Platform'], loading: "lazy" }) : React.createElement(React.Fragment, null, React.createElement("span", { className: "fest-artline" }),
@@ -3693,7 +3766,63 @@ function App() {
                         React.createElement("span", { className: "resultcount" },
                             items.length,
                             " entitas")),
-                    React.createElement("div", { className: "directory-grid studio-logo-grid" }, items.map(directoryTile))) : null; }),
+                    React.createElement("div", {
+                      className: "directory-grid studio-logo-grid",
+                      onPointerMove: e => {
+                        const grid = e.currentTarget;
+                        const cells = grid.querySelectorAll('.directory-item');
+                        cells.forEach(cell => {
+                          const scaleEl = cell.querySelector('.directory-logo-scale');
+                          if (!scaleEl) return;
+                          const rect = cell.getBoundingClientRect();
+                          const cellWidth = rect.width || 1;
+                          const dx = (e.clientX - (rect.left + rect.width / 2)) / cellWidth;
+                          const dy = (e.clientY - (rect.top + rect.height / 2)) / cellWidth;
+                          const d = Math.sqrt(dx * dx + dy * dy);
+                          const k = Math.max(0, 1 - d / 3);
+                          const influence = k * k * (3 - 2 * k);
+                          const scale = 1 + .9 * influence;
+                          scaleEl.style.transition = 'transform .15s ease-out';
+                          scaleEl.style.transform = 'scale(' + scale + ')';
+                          cell.style.zIndex = String(Math.round(influence * 100));
+                        });
+                      },
+                      onPointerLeave: e => {
+                        e.currentTarget.querySelectorAll('.directory-item').forEach(cell => {
+                          const scaleEl = cell.querySelector('.directory-logo-scale');
+                          if (!scaleEl) return;
+                          scaleEl.style.transition = 'transform .9s linear(0,.55 8%,1.18 17%,1.3 22%,1.12 30%,.86 40%,.93 47%,1.09 58%,1.02 66%,.96 74%,1.02 85%,1)';
+                          scaleEl.style.transform = 'scale(1)';
+                          cell.style.zIndex = '';
+                          scaleEl.addEventListener('transitionend', () => {
+                            scaleEl.style.transition = '';
+                          }, { once: true });
+                        });
+                      },
+                      onPointerDown: e => {
+                        const cell = e.target.closest('.directory-item');
+                        const scaleEl = cell && cell.querySelector('.directory-logo-scale');
+                        if (scaleEl) {
+                          scaleEl.style.transition = 'transform .08s';
+                          const current = getComputedStyle(scaleEl).transform;
+                          const match = current.match(/^matrix\\(([^,]+)/);
+                          const currentScale = match ? Number(match[1]) : 1;
+                          scaleEl.style.transform = 'scale(' + (currentScale * .8) + ')';
+                        }
+                      },
+                      onPointerUp: e => {
+                        const grid = e.currentTarget;
+                        const cells = grid.querySelectorAll('.directory-item');
+                        cells.forEach(cell => {
+                          const scaleEl = cell.querySelector('.directory-logo-scale');
+                          if (scaleEl) {
+                            scaleEl.style.transition = 'transform .15s ease-out';
+                            scaleEl.style.transform = '';
+                          }
+                        });
+                      },
+                      onPointerCancel: e => e.currentTarget.querySelectorAll('.directory-logo-scale').forEach(el => { el.style.transform = ''; })
+                    }, items.map(directoryTile))) : null; }),
                 React.createElement("p", { className: "directory-note" }, "Direktori ini terus berkembang. Kami hanya menampilkan profil yang memiliki rujukan yang dapat ditelusuri. Jika logo belum tersedia, nama tetap kami tampilkan agar identitasnya tidak tertukar.")),
             page === 'festivals' && React.createElement(React.Fragment, null,
                 React.createElement("div", { className: "page-intro" },
