@@ -1075,24 +1075,38 @@ body.asipar-custom-cursor *:after{cursor:none!important}
 @media(max-width:560px){.archive-pathways{padding:16px;margin-top:22px}.archive-pathways-grid{grid-template-columns:1fr;gap:8px}.archive-pathway-card{padding:13px}.archive-pathways-heading{margin-bottom:14px}}
 @media(prefers-reduced-motion:reduce){.archive-pathway-card{transition:none}.archive-pathway-card:hover{transform:none}}
 </style><style>
-/* Ekosistem logo field: borderless cells and dock-like pointer response. */
+/* Ekosistem logo grid: fixed square cells with restrained pointer scaling. */
 .studio-logo-grid{
+  position:relative;
+  z-index:0;
+  isolation:isolate;
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(84px,1fr));
+  grid-template-columns:repeat(auto-fill,84px);
+  grid-auto-rows:84px;
   gap:0!important;
-  justify-content:stretch!important;
+  justify-content:start!important;
   justify-items:stretch!important;
-  align-items:stretch;
+  align-content:start;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  padding:16px!important;
+  overflow:visible;
 }
 .studio-logo-grid .directory-item{
   position:relative;
+  z-index:0;
   display:grid;
   place-items:center;
-  width:100%;
-  max-width:none;
-  min-width:0;
-  min-height:0;
+  width:84px;
+  height:84px;
+  min-width:84px;
+  min-height:84px;
+  max-width:84px;
+  max-height:84px;
   aspect-ratio:1;
+  box-sizing:border-box;
   margin:0!important;
   padding:0!important;
   border:0!important;
@@ -1102,38 +1116,28 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   overflow:visible;
   transition:none!important;
 }
-.studio-logo-grid .directory-item:hover{
-  transform:none!important;
-  border:0!important;
-  background:transparent!important;
-  box-shadow:none!important;
-}
-.studio-logo-grid .org-tool{display:grid;width:100%;height:100%;min-width:0;min-height:0}
-.studio-logo-grid .directory-logo-scale{
+.studio-logo-grid .org-tool{
   display:grid;
   place-items:center;
-  width:100%;
-  height:100%;
-  min-width:0;
-  min-height:0;
-  transform:scale(1);
-  transform-origin:center;
-  animation:studio-logo-arrive .6s cubic-bezier(.34,1.56,.64,1) backwards;
-  animation-delay:var(--logo-delay,0ms);
-  transition:transform .15s ease-out;
-  will-change:transform;
-  pointer-events:none;
+  width:84px;
+  height:84px;
+  min-width:84px;
+  min-height:84px;
+  max-width:84px;
+  max-height:84px;
+  overflow:visible;
 }
 .studio-logo-grid .directory-logo{
   display:grid;
   place-items:center;
-  width:100%!important;
-  height:100%!important;
-  min-width:0!important;
-  min-height:0!important;
-  max-width:100%;
-  max-height:100%;
+  width:84px!important;
+  height:84px!important;
+  min-width:84px!important;
+  min-height:84px!important;
+  max-width:84px!important;
+  max-height:84px!important;
   aspect-ratio:1;
+  box-sizing:border-box;
   flex:none!important;
   margin:0!important;
   padding:0!important;
@@ -1145,7 +1149,6 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   color:inherit;
   transition:none!important;
   cursor:pointer;
-  pointer-events:auto;
 }
 .studio-logo-grid .directory-logo:hover,
 .studio-logo-grid .directory-logo:focus-visible{
@@ -1154,35 +1157,55 @@ body.asipar-custom-cursor *:after{cursor:none!important}
   background:transparent!important;
   box-shadow:none!important;
 }
+.studio-logo-grid .directory-logo-scale{
+  display:grid;
+  place-items:center;
+  width:84px;
+  height:84px;
+  min-width:84px;
+  min-height:84px;
+  box-sizing:border-box;
+  scale:1;
+  transform-origin:center;
+  transition:scale .2s ease-out;
+  animation:studio-logo-fade .3s ease both;
+  will-change:scale;
+  pointer-events:none;
+}
 .studio-logo-grid .directory-logo img{
   display:block;
-  width:100%;
-  height:100%;
-  max-width:100%;
-  max-height:100%;
+  width:56px;
+  height:56px;
+  max-width:56px;
+  max-height:56px;
   object-fit:contain;
   object-position:center;
   border:0;
   border-radius:0;
   background:transparent;
 }
-.studio-logo-grid .directory-logo span{
+.studio-logo-grid .directory-logo-scale > span{
   display:grid;
   place-items:center;
-  width:100%;
-  height:100%;
+  width:56px;
+  height:56px;
+  max-width:56px;
+  max-height:56px;
   font-size:clamp(13px,2vw,20px);
   text-shadow:none;
 }
-@keyframes studio-logo-arrive{
-  from{opacity:0;transform:scale(.3) translateY(30px)}
-  to{opacity:1;transform:scale(1) translateY(0)}
+@keyframes studio-logo-fade{
+  from{opacity:0}
+  to{opacity:1}
+}
+@media(max-width:420px){
+  .studio-logo-grid{grid-template-columns:repeat(auto-fill,84px)}
 }
 @media(prefers-reduced-motion:reduce){
   .studio-logo-grid .directory-logo-scale{
     animation:none!important;
     transition:none!important;
-    transform:none!important;
+    scale:1!important;
     will-change:auto;
   }
 }
@@ -3771,57 +3794,35 @@ function App() {
                       className: "directory-grid studio-logo-grid",
                       onPointerMove: e => {
                         const grid = e.currentTarget;
-                        const cells = grid.querySelectorAll('.directory-item');
-                        cells.forEach(cell => {
+                        grid.querySelectorAll('.directory-item').forEach(cell => {
                           const scaleEl = cell.querySelector('.directory-logo-scale');
                           if (!scaleEl) return;
                           const rect = cell.getBoundingClientRect();
-                          const cellWidth = rect.width || 1;
+                          const cellWidth = rect.width || 84;
                           const dx = (e.clientX - (rect.left + rect.width / 2)) / cellWidth;
                           const dy = (e.clientY - (rect.top + rect.height / 2)) / cellWidth;
                           const d = Math.sqrt(dx * dx + dy * dy);
-                          const k = Math.max(0, 1 - d / 3);
+                          const k = Math.max(0, 1 - d / 2);
                           const influence = k * k * (3 - 2 * k);
-                          const scale = 1 + .9 * influence;
-                          scaleEl.style.transition = 'transform .15s ease-out';
-                          scaleEl.style.transform = 'scale(' + scale + ')';
-                          cell.style.zIndex = String(Math.round(influence * 100));
+                          scaleEl.style.scale = String(1 + .25 * influence);
+                          cell.style.zIndex = String(Math.round(influence * 10));
                         });
                       },
                       onPointerLeave: e => {
                         e.currentTarget.querySelectorAll('.directory-item').forEach(cell => {
                           const scaleEl = cell.querySelector('.directory-logo-scale');
                           if (!scaleEl) return;
-                          scaleEl.style.transition = 'transform .9s linear(0,.55 8%,1.18 17%,1.3 22%,1.12 30%,.86 40%,.93 47%,1.09 58%,1.02 66%,.96 74%,1.02 85%,1)';
-                          scaleEl.style.transform = 'scale(1)';
+                          scaleEl.style.scale = '1';
                           cell.style.zIndex = '';
-                          scaleEl.addEventListener('transitionend', () => {
-                            scaleEl.style.transition = '';
-                          }, { once: true });
                         });
                       },
-                      onPointerDown: e => {
-                        const cell = e.target.closest('.directory-item');
-                        const scaleEl = cell && cell.querySelector('.directory-logo-scale');
-                        if (scaleEl) {
-                          scaleEl.style.transition = 'transform .08s';
-                          const current = scaleEl.style.transform;
-                          const currentScale = current.startsWith('scale(') ? (parseFloat(current.slice(6)) || 1) : 1;
-                          scaleEl.style.transform = 'scale(' + (currentScale * .8) + ')';
-                        }
-                      },
-                      onPointerUp: e => {
-                        const grid = e.currentTarget;
-                        const cells = grid.querySelectorAll('.directory-item');
-                        cells.forEach(cell => {
+                      onPointerCancel: e => {
+                        e.currentTarget.querySelectorAll('.directory-item').forEach(cell => {
                           const scaleEl = cell.querySelector('.directory-logo-scale');
-                          if (scaleEl) {
-                            scaleEl.style.transition = 'transform .15s ease-out';
-                            scaleEl.style.transform = '';
-                          }
+                          if (scaleEl) scaleEl.style.scale = '1';
+                          cell.style.zIndex = '';
                         });
-                      },
-                      onPointerCancel: e => e.currentTarget.querySelectorAll('.directory-logo-scale').forEach(el => { el.style.transform = ''; })
+                      }
                     }, items.map(directoryTile))) : null; }),
                 React.createElement("p", { className: "directory-note" }, "Direktori ini terus berkembang. Kami hanya menampilkan profil yang memiliki rujukan yang dapat ditelusuri. Jika logo belum tersedia, nama tetap kami tampilkan agar identitasnya tidak tertukar.")),
             page === 'festivals' && React.createElement(React.Fragment, null,
