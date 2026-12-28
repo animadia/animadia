@@ -2105,18 +2105,22 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
       const group = row.organization_group;
       const isVerified = row.verification_status === 'verified';
       if (group === 'studio') {
-        const existing = db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
+        const existing = db.studios.find(x => String(x.organizationId||'') === String(row.organization_id)) || db.studios.find(x => norm(x['Nama Studio']) === norm(row.organization_name));
         if (existing) {
           // Approved logo assets can be shown for known archive identities even while profile verification is pending.
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
           if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
-          if (isVerified) { existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+          existing.organizationId = row.organization_id || existing.organizationId || '';
+          existing.profileSlug = row.profile_slug || existing.profileSlug || '';
+          existing.organizationId = row.organization_id || existing.organizationId || '';
+          existing.profileSlug = row.profile_slug || existing.profileSlug || '';
+          if (isVerified) existing.social = row.archive_social_account || existing.social || '';
         } else if (isVerified) db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
           'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'education') {
-        const existing = db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
+        const existing = db.campuses.find(x => String(x.organizationId||'') === String(row.organization_id)) || db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
         if (existing) {
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
@@ -2125,12 +2129,14 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
         } else if (isVerified) db.campuses.push({ No: '', Nama: row.organization_name,
           Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       } else if (group === 'community') {
-        const existing = db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
+        const existing = db.communities.find(x => String(x.organizationId||'') === String(row.organization_id)) || db.communities.find(x => norm(x['Nama']) === norm(row.organization_name));
         if (existing) {
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
           if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
-          if (isVerified) { existing.social = row.archive_social_account || existing.social || ''; existing.organizationId = row.organization_id; existing.profileSlug = row.profile_slug || existing.profileSlug || ''; }
+          existing.organizationId = row.organization_id || existing.organizationId || '';
+          existing.profileSlug = row.profile_slug || existing.profileSlug || '';
+          if (isVerified) existing.social = row.archive_social_account || existing.social || '';
         } else if (isVerified) db.communities.push({ No: '', Nama: row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       }

@@ -403,6 +403,7 @@ async function listAdminRows(db, kind, url) {
       total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds));
     }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
+    am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
       am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
       COALESCE(
         (SELECT m.public_url FROM media_assets m WHERE m.asset_id=f.poster_asset_id AND m.archived_at IS NULL LIMIT 1),
