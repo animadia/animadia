@@ -1080,26 +1080,18 @@ function renderPagination(target,totalPages){
 }
 function renderRows(){
  const allRows=rows;
- const query=kind==='accounts'?adminSearchTerm.trim().toLowerCase():'';
  const statusFilter=$('adminStatusFilter')?.value||'';
- let accountFiltered=kind==='accounts'?allRows.filter(row=>!query||adminRowSearchText(row).includes(query)):allRows;
- if(statusFilter)accountFiltered=accountFiltered.filter(row=>{
-  const value=kind==='accounts'&&['active','suspended'].includes(statusFilter)?String(row.account_status||'').toLowerCase():adminStatusValue(row);
-  return value===statusFilter;
- });
- const total=kind==='accounts'?accountFiltered.length:adminTotal;
+ const total=adminTotal;
  const totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
  adminPage=Math.min(Math.max(1,adminPage),totalPages);
  const start=(adminPage-1)*ADMIN_PAGE_SIZE;
- let visible=kind==='accounts'?accountFiltered.slice(start,start+ADMIN_PAGE_SIZE):allRows;
+ let visible=allRows;
  if(kind!=='accounts'&&statusFilter)visible=visible.filter(row=>adminStatusValue(row)===statusFilter);
  if(kind==='films')allRows.forEach(row=>{const id=String(idOf(row)||'');if(id&&selectedFilms.has(id))selectedFilms.set(id,row);});
- const pageSummary=kind==='accounts'
-  ?'Menampilkan '+(visible.length?start+1:0)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' akun yang diterima API (maksimal 250 akun terbaru).'
-  :(total?'Menampilkan '+(start+1)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' data · halaman '+adminPage+' dari '+totalPages:'Tidak ada data yang cocok dengan pencarian.');
+ const pageSummary=total?'Menampilkan '+(start+1)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' data · halaman '+adminPage+' dari '+totalPages:'Tidak ada data yang cocok dengan pencarian.';
  $('listSummary').textContent=pageSummary+(statusFilter?' · Filter status: '+adminStatusLabel(statusFilter)+' pada hasil yang dimuat':'')+(staleListData?' · Cache lama, mode hanya-baca.':'');
  if(!visible.length){
-  const empty=kind==='accounts'&&total?'Tidak ada akun yang cocok dengan pencarian atau filter.':(adminSearchTerm?'Tidak ada hasil pencarian.':'Belum ada data.');
+  const empty=adminSearchTerm?'Tidak ada hasil pencarian.':(statusFilter?'Tidak ada data untuk status ini.':'Belum ada data.');
   $('rows').innerHTML='<div class="empty">'+empty+'</div>';
   renderPagination('paginationTop',totalPages);renderPagination('paginationBottom',totalPages);syncBulkFilmToolbar();return;
  }
@@ -1141,7 +1133,7 @@ function renderRows(){
   const row=allRows[Number(b.dataset.userVerify)];if(!row)return;
   if(!confirm('Verifikasi akun '+(row.full_name||row.username||row.account_id)+'?'))return;
   b.disabled=true;
-  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'verified',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});adminPageCache.delete('accounts|all');status('Akun berhasil diverifikasi.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
+  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'verified',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});adminPageCache.clear();status('Akun berhasil diverifikasi.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
   catch(error){status('Gagal memverifikasi akun: '+error.message,'bad');b.disabled=false;}
  });
  $('rows').querySelectorAll('[data-user-reject]').forEach(b=>b.onclick=async()=>{
@@ -1327,11 +1319,11 @@ function openEditor(row=null){
 }
 async function loadRows(targetPage=adminPage){
  const requestedKind=kind,requestedQuery=adminSearchTerm.trim(),pageNumber=Math.max(1,Number(targetPage)||1),requestVersion=++loadRowsSequence;
- const cfg=configs[requestedKind],userMode=requestedKind==='accounts',cacheKey=userMode?'accounts|all':requestedKind+'|'+pageNumber+'|'+requestedQuery,cached=adminPageCache.get(cacheKey)||null;
+ const cfg=configs[requestedKind],userMode=requestedKind==='accounts',statusFilter=$('adminStatusFilter')?.value||'',cacheKey=requestedKind+'|'+pageNumber+'|'+requestedQuery+'|'+statusFilter,cached=adminPageCache.get(cacheKey)||null;
  adminPage=pageNumber;
  $('listTitle').textContent=cfg.title;
  $('newBtn').classList.toggle('hidden',userMode);$('importBtn').classList.toggle('hidden',userMode);$('exportBtn').classList.toggle('hidden',userMode);
- $('adminStatusFilter').value='';
+ $('adminStatusFilter').querySelectorAll('option').forEach(option=>{option.hidden=userMode&&['published','draft','archived'].includes(option.value);});
  $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan 20 data per halaman.'+(requestedKind==='films'?' Website hanya menampilkan film Published + Verified + belum diarsipkan. Status poster dijelaskan terpisah.':'');
  if(cached&&Date.now()-cached.savedAt<=30_000){
   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
@@ -1344,9 +1336,10 @@ async function loadRows(targetPage=adminPage){
  try{
   const params=new URLSearchParams({page:String(pageNumber),limit:String(ADMIN_PAGE_SIZE)});
   if(requestedQuery)params.set('q',requestedQuery);
-  const data=await request(userMode?'/api/v1/admin/accounts':'/api/v1/admin/'+requestedKind+'?'+params.toString());
+  if(userMode&&statusFilter){if(['active','suspended'].includes(statusFilter))params.set('account_status',statusFilter);else params.set('status',statusFilter);}
+  const data=await request((userMode?'/api/v1/admin/accounts':'/api/v1/admin/'+requestedKind)+'?'+params.toString());
   if(requestVersion!==loadRowsSequence||requestedKind!==kind||requestedQuery!==adminSearchTerm.trim())return;
-  rows=unwrap(data);if(userMode){const uniqueUsers=new Map();for(const row of rows){const prior=uniqueUsers.get(row.account_id);if(!prior||(row.claim_status==='pending'&&prior.claim_status!=='pending'))uniqueUsers.set(row.account_id,row);}rows=[...uniqueUsers.values()];}adminTotal=userMode?rows.length:Number(data.total??data.count??rows.length);staleListData=false;
+  rows=unwrap(data);if(userMode){const uniqueUsers=new Map();for(const row of rows){const prior=uniqueUsers.get(row.account_id);if(!prior||(row.claim_status==='pending'&&prior.claim_status!=='pending'))uniqueUsers.set(row.account_id,row);}rows=[...uniqueUsers.values()];}adminTotal=Number(data.total??data.count??rows.length);staleListData=false;
   adminPageCache.set(cacheKey,{rows,total:adminTotal,savedAt:Date.now()});
   renderRows();
  }catch(e){
@@ -2019,8 +2012,8 @@ $('reviewMediaStatus').onchange=()=>loadReview();
 window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
 document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
-$('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>{if(kind==='accounts')renderRows();else loadRows(1);},280);});
-$('adminStatusFilter').addEventListener('change',()=>renderRows());
+$('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>loadRows(1),280);});
+$('adminStatusFilter').addEventListener('change',()=>{adminPage=1;if(kind==='accounts')loadRows(1);else renderRows();});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
