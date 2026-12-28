@@ -1,8 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
-<title id="title">Maskot AnimaSipar</title><desc id="desc">Karakter pita film animasi yang tersenyum dengan kilau kecil.</desc>
-<defs><linearGradient id="body" x1="18" y1="12" x2="108" y2="116" gradientUnits="userSpaceOnUse"><stop stop-color="#a24255"/><stop offset="1" stop-color="#812b3f"/></linearGradient></defs>
-<path d="M35 17c-7 0-12 5-12 12v13H13v18h10v18H13v18h10v5c0 7 5 12 12 12h43c17 0 30-13 30-30V47c0-17-13-30-30-30H35Z" fill="url(#body)" stroke="#5b2235" stroke-width="3" stroke-linejoin="round"/>
-<g fill="#f7ebe4"><rect x="15.5" y="45" width="5" height="9" rx="2"/><rect x="15.5" y="83" width="5" height="9" rx="2"/><circle cx="49" cy="53" r="4.5"/></g>
-<path d="M42 75c5 9 17 13 27 8 3-1 5-3 7-6" fill="none" stroke="#f7ebe4" stroke-width="5" stroke-linecap="round"/>
-<path d="M91 15l3-8 3 8 8 3-8 3-3 8-3-8-8-3 8-3Z" fill="#d58a86"/><circle cx="74" cy="43" r="3.5" fill="#f7ebe4"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 185 145" role="img" aria-labelledby="title desc">
+<title id="title">Maskot AnimaSipar</title>
+<desc id="desc">Karakter pita film melengkung dengan ekspresi tersenyum dan aksen bintang, memakai bentuk asli konsep Playful Kontemporer.</desc>
+<path d="M165,8 L161,19 L154,24 L148,25 L148,26 L158,30 L161,33 L165,43 L168,35 L173,30 L183,26 L183,25 L172,22 L169,19Z M14,50 L8,63 L8,82 L9,83 L10,97 L17,115 L15,120 L15,129 L18,135 L22,139 L27,141 L37,141 L64,129 L87,124 L107,124 L108,125 L119,126 L136,131 L151,138 L156,138 L157,139 L164,138 L172,132 L174,127 L174,121 L170,112 L162,105 L155,106 L146,104 L139,100 L134,94 L136,93 L140,95 L152,95 L166,89 L174,81 L177,75 L179,68 L178,58 L176,54 L171,50 L168,49 L156,50 L148,43 L142,33 L131,22 L120,15 L102,9 L88,8 L78,10 L66,16 L59,23 L50,38 L46,53 L45,64 L46,65 L46,77 L48,84 L48,89 L47,90 L42,76 L41,64 L40,63 L40,51 L44,35 L49,27 L54,22 L50,23 L23,39Z M35,109 L38,113 L40,121 L29,127 L26,123 L24,114Z M48,89 L49,90 L48,93 L47,92Z M29,85 L32,94 L29,97 L22,99 L19,95 L19,89 L21,87Z M26,71 L28,73 L27,78 L18,84 L16,82 L16,74 L19,72Z M134,62 L135,67 L133,69 L130,69 L124,64 L118,64 L114,67 L111,73 L107,72 L107,67 L109,63 L117,57 L121,56 L130,61 L132,59Z M30,47 L31,50 L29,58 L23,62 L18,63 L17,59 L19,54 L25,48Z M89,14 L74,20 L63,29 L62,28 L73,17 L84,13Z" fill="#812b3f" fill-rule="evenodd"/>
 </svg>
