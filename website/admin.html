@@ -464,6 +464,145 @@ main.wrap>section.panel:first-of-type>#checkV6Btn{
  .review-grid{gap:8px}
 }
 
+
+/* Admin Workspace v2: sidebar tetap, area kerja luas, ukuran teks nyaman */
+:root{
+  --admin-sidebar:248px;
+  --admin-work-gap:18px;
+}
+body{font-size:15px;line-height:1.55}
+main.wrap{
+  width:100%;
+  max-width:100%;
+  padding:16px 22px 36px;
+}
+.top{
+  min-height:54px;
+  margin-bottom:16px;
+  padding:0 2px 12px;
+  border-bottom:1px solid var(--line);
+}
+.admin-heading{font-size:23px;font-weight:800;letter-spacing:-.02em}
+.top>div:last-child{gap:14px!important}
+#workspace:not(.hidden){
+  display:grid;
+  grid-template-columns:var(--admin-sidebar) minmax(0,1fr);
+  grid-template-rows:auto auto auto auto auto auto auto;
+  align-items:start;
+  column-gap:var(--admin-work-gap);
+  row-gap:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  overflow:visible;
+}
+#workspace>.tabs{
+  grid-column:1;
+  grid-row:1 / span 7;
+  position:sticky;
+  top:14px;
+  align-self:start;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  flex-wrap:nowrap;
+  gap:5px;
+  min-height:calc(100vh - 28px);
+  margin:0;
+  padding:14px 10px;
+  border:1px solid var(--line);
+  border-radius:13px;
+  background:var(--panel);
+}
+#workspace>.tabs::before{
+  content:"NAVIGASI PENGELOLAAN";
+  display:block;
+  padding:2px 9px 11px;
+  margin-bottom:5px;
+  border-bottom:1px solid var(--line);
+  color:var(--muted);
+  font-size:10px;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+#workspace>.tabs .tab{
+  width:100%;
+  min-height:40px;
+  padding:9px 11px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:transparent;
+  color:var(--ink);
+  text-align:left;
+  font-size:14px;
+  font-weight:650;
+  line-height:1.35;
+}
+#workspace>.tabs .tab:hover{background:var(--surface);border-color:var(--line)}
+#workspace>.tabs .tab.active{
+  background:var(--soft);
+  border-color:var(--line);
+  color:var(--red);
+  box-shadow:inset 3px 0 0 var(--red);
+}
+#workspace>.toolbar{grid-column:2;grid-row:1;min-width:0;margin:0 0 14px;padding:3px 0 14px;border-bottom:1px solid var(--line)}
+#workspace>.toolbar h2{font-size:21px;letter-spacing:-.02em}
+#workspace>.list-tools{grid-column:2;grid-row:2;min-width:0;margin:12px 0 8px}
+#workspace>#filmBulkToolbar{grid-column:2;grid-row:3;min-width:0}
+#workspace>.list-summary{grid-column:2;grid-row:4;min-width:0}
+#workspace>#rows{grid-column:2;grid-row:5;min-width:0;gap:9px}
+#workspace>#paginationBottom{grid-column:2;grid-row:6;min-width:0}
+#workspace>#reviewPanel{grid-column:2;grid-row:7;min-width:0}
+#workspace .item{
+  min-height:76px;
+  padding:13px 15px;
+  gap:16px;
+  border-radius:10px;
+  background:var(--panel);
+}
+#workspace .item-title{font-size:14px;line-height:1.4}
+#workspace .item-sub{font-size:12px;line-height:1.5}
+#workspace .row-thumb{width:52px;height:68px}
+#workspace .actions{gap:8px}
+#workspace .actions button{font-size:12px;padding:8px 11px}
+#workspace .admin-search{min-width:min(420px,100%)}
+#workspace .admin-search input{font-size:14px}
+#workspace .review-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#workspace .review-card{padding:16px;border-radius:11px}
+#workspace .review-card h3{font-size:15px}
+#workspace .review-item{padding:11px}
+#workspace .tab .review-tab-badge{margin-left:5px}
+#workspace .pagination{gap:6px}
+#workspace .pagination button{min-width:34px;min-height:34px}
+@media(max-width:1050px){
+  :root{--admin-sidebar:210px;--admin-work-gap:14px}
+  main.wrap{padding:14px 14px 30px}
+  #workspace>.tabs{padding:11px 8px}
+  #workspace>.tabs .tab{font-size:13px;padding:8px 9px}
+  #workspace>.review-grid{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+  main.wrap{padding:10px 10px 26px}
+  #workspace:not(.hidden){display:flex;flex-direction:column;gap:10px}
+  #workspace>.tabs{
+    position:sticky;top:0;z-index:45;
+    width:100%;min-height:0;flex-direction:row;
+    overflow-x:auto;align-items:center;gap:5px;
+    padding:7px;border-radius:10px;
+  }
+  #workspace>.tabs::before{display:none}
+  #workspace>.tabs .tab{width:auto;min-width:max-content;min-height:36px;padding:7px 10px;text-align:center}
+  #workspace>.tabs .tab.active{box-shadow:inset 0 -3px 0 var(--red)}
+  #workspace>.toolbar{width:100%;align-items:flex-start;flex-direction:column;padding-bottom:10px}
+  #workspace>.toolbar>.actions{width:100%;flex-wrap:wrap}
+  #workspace>.toolbar>.actions button{flex:1 1 auto}
+  #workspace>.list-tools{width:100%}
+  #workspace .item{padding:11px;min-height:0}
+  #workspace .review-grid{grid-template-columns:1fr}
+}
+
 </style></head>
 <body><main class="wrap">
 <header class="top"><div class="admin-heading">Panel Admin</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
