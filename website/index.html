@@ -30,7 +30,7 @@
   root.dataset.performance=level;
   root.dataset.performanceMode='auto';
   window.ANIMASIPAR_PERFORMANCE={get level(){return level;},get mode(){return 'auto';},get device(){return {memory:memory||null,cores:cores||null,saveData:!!(connection&&connection.saveData)};}};
-  if(motion||document.visibilityState==='hidden'||!('requestAnimationFrame'in window))return;
+  if(motion||!('requestAnimationFrame'in window))return;
   let measuring=false;
   const measure=()=>{
     if(measuring||document.visibilityState!=='visible')return;
