@@ -1402,6 +1402,35 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
 @media(max-width:720px){.org-profile-panel{width:calc(100vw - 28px);max-width:calc(100vw - 28px);min-width:0}.org-profile-edge-tab{width:28px}.org-profile-scroll{padding:24px 18px 20px 28px}.org-profile-header{gap:13px;margin-bottom:23px}.org-profile-details{grid-template-columns:1fr;gap:22px;margin-bottom:26px}.org-profile-socials{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.org-profile-footer{padding:12px 18px 20px 28px}}
 @media(max-width:420px){.org-profile-scroll{padding-right:14px;padding-left:22px}.org-profile-socials{grid-template-columns:1fr 1fr}.org-profile-film-row{gap:12px}.org-profile-footer{padding-right:14px;padding-left:22px}}
 @media(prefers-reduced-motion:reduce){.org-profile-panel{animation:none}}
+</style><style id="film-drawer-styles">
+.overlay.film-backdrop{justify-content:flex-end;align-items:stretch;padding:0;overflow:hidden}
+.overlay .detail.film-panel{position:relative;display:flex;flex-direction:column;width:max(60vw,min(560px,calc(100% - 28px)));height:100vh;height:100dvh;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:-22px 0 60px #0005;animation:org-profile-slide-in .35s ease-out both}
+.film-panel-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;padding:32px 36px 28px 42px}
+.film-panel-header{position:relative;display:flex;gap:22px;align-items:flex-end}
+.film-panel-banner{position:absolute;inset:-32px -36px -12px -42px;width:calc(100% + 78px);height:calc(100% + 44px);object-fit:cover;opacity:.18;pointer-events:none}
+.film-panel-header .detailposter{position:relative;flex:0 0 130px;width:130px;height:195px;min-height:0;margin:0;border-radius:12px;overflow:hidden}
+.film-panel-intro{position:relative;min-width:0}
+.film-panel-intro h1{margin:0;font-size:clamp(28px,3.4vw,44px);line-height:1.1;letter-spacing:-1px;overflow-wrap:anywhere}
+.film-panel-meta{margin:7px 0 4px;color:var(--red);font-size:13px}
+.film-panel-studio{display:block;padding:0;border:0;background:none;color:var(--muted);font-size:13px;text-align:left;cursor:pointer}
+.film-panel-studio:hover{color:var(--ink);text-decoration:underline}
+.film-panel-rating{display:flex;align-items:center;gap:10px;margin-top:8px}
+.film-panel-rating .stars{margin:0}
+.film-panel-intro>small{display:block;font-size:11px}
+.film-panel-note{margin:22px 0;line-height:1.7;white-space:pre-line;overflow-wrap:anywhere}
+.film-panel-scroll .section{margin:22px 0 0;padding:22px 0 0;border-top:1px solid var(--line)}
+.film-panel-scroll .film-video-stage{grid-template-columns:minmax(0,1fr)}
+.film-panel-scroll .film-video-queue-empty{display:none}
+.film-panel-section{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.film-panel-scroll h3{margin:0 0 12px;font-size:17px}
+.film-panel-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.film-panel-actions a{text-decoration:none}
+.film-panel-scroll .comments{margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+.film-panel-source{margin:22px 0 0;font-size:11px}
+.film-panel-footer{flex-wrap:wrap;gap:8px 20px;padding-top:14px;padding-bottom:16px}
+.org-profile-backdrop~.overlay{z-index:100020}
+@media(max-width:720px){.overlay .detail.film-panel{width:calc(100vw - 28px)}.film-panel-scroll{padding:24px 16px 20px 28px}.film-panel-banner{inset:-24px -16px -12px -28px;width:calc(100% + 44px);height:calc(100% + 36px)}.film-panel-header{gap:14px}.film-panel-header .detailposter{flex-basis:92px;width:92px;height:138px}.film-panel-footer{padding-left:28px;padding-right:16px}}
+@media(prefers-reduced-motion:reduce){.overlay .detail.film-panel{animation:none}}
 </style>
 </head><body><div id="root"></div><script>
 (function(){
@@ -2312,6 +2341,23 @@ function App() {
         window.removeEventListener('keydown', onKeyDown);
       };
     }, [selectedOrg]);
+    useEffect(() => {
+      if (!selectedFilm) return;
+      const previousBodyOverflow = document.body.style.overflow;
+      const previousHtmlOverflow = document.documentElement.style.overflow;
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = previousBodyOverflow;
+        document.documentElement.style.overflow = previousHtmlOverflow;
+      };
+    }, [Boolean(selectedFilm)]);
+    useEffect(() => {
+      if (!selectedFilm || modal || selectedCreator) return;
+      const onKeyDown = event => { if (event.key === 'Escape') { closeOverlayAddress('film'); setSelectedFilm(null); } };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
+    }, [selectedFilm, selectedCreator, modal]);
 
     const [festivalUpdates, setFestivalUpdates] = useState([]);
     const [accounts, setAccounts] = useState([]), [activeAccount, setActiveAccount] = useState(0);
@@ -3453,6 +3499,8 @@ function App() {
       if(!seconds)return "";
       return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
     };
+    const publicFilmNote = film => String(film.note || '').split(/\s*\bAudit\s+v\d+/i)[0].trim();
+    const hasFilmVideo = film => Boolean((filmContent[film.id]?.videos || []).length || (String(film.trailer || '').trim() && String(film.trailer).trim() !== '—') || (film === selectedFilm && filmTrailerSource));
     const renderFilmVideos = film => {
       const videos=filmContent[film.id]?.videos||[];
       const legacySource=String(film.trailer||"").trim()&&String(film.trailer).trim()!=="—"
@@ -4099,52 +4147,31 @@ page === 'flashback' && React.createElement(React.Fragment,null,
             React.createElement("div", { className: "copyright" },
                 React.createElement("span", null, "\u00A9 2026 AnimaSipar \u00B7 Arsip Animasi Indonesia"),
                 React.createElement("span", null, "Data sumber diperbarui 17 Desember 2026."))),
-        selectedFilm && React.createElement("div", { className: "overlay", onClick: e => { if(e.target===e.currentTarget) closeFilmOverlay(); } },
-            React.createElement("article", { className: "detail", "data-ani-entity": "film:" + String(selectedFilm.id), onClick: e => e.stopPropagation() },
-                React.createElement("button", { className: "close", "aria-label": "Tutup", onClick: closeFilmOverlay }, "\u00D7"),
-                React.createElement("div", { className: "detailhero", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":banner" },
-                    selectedFilm.bannerUrl && React.createElement("img", { className:"detailhero-bg", src:selectedFilm.bannerUrl, alt:"", "aria-hidden":true, loading:"eager", onError:e=>{e.currentTarget.style.display="none";} }),
-                    React.createElement("div", { className: "detailposter art", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":poster", style: { '--c1': posterColors[selectedFilm.id % 7][0], '--c2': posterColors[selectedFilm.id % 7][1] } },
+        selectedFilm && React.createElement("div", { className: "overlay film-backdrop", onClick: e => { if(e.target===e.currentTarget) closeFilmOverlay(); } },
+            React.createElement("article", { className: "detail film-panel", role: "dialog", "aria-modal": true, "aria-label": "Detail film " + selectedFilm.title, "data-ani-entity": "film:" + String(selectedFilm.id), onClick: e => e.stopPropagation() },
+                React.createElement("button", { type: "button", className: "org-profile-edge-tab", "aria-label": "Tutup", onClick: closeFilmOverlay }, "‹"),
+                React.createElement("div", { className: "film-panel-scroll", key: selectedFilm.id },
+                    React.createElement("header", { className: "film-panel-header", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":banner" },
+                        selectedFilm.bannerUrl && React.createElement("img", { className:"film-panel-banner", src:selectedFilm.bannerUrl, alt:"", "aria-hidden":true, loading:"eager", onError:e=>{e.currentTarget.style.display="none";} }),
+                        React.createElement("div", { className: "detailposter art", "data-ani-media-key": "film:" + String(selectedFilm.id) + ":poster", style: { '--c1': posterColors[selectedFilm.id % 7][0], '--c2': posterColors[selectedFilm.id % 7][1] } },
                         posterSrcForFilm(selectedFilm) ? React.createElement("img", { className: "art-photo", src: posterSrcForFilm(selectedFilm), alt: posterAltForFilm(selectedFilm) }) : React.createElement(React.Fragment, null,
                             React.createElement("span", { className: "art-shape shape-one" }),
                             React.createElement("span", { className: "art-shape shape-two" }),
                             React.createElement("div", { className: "arttitle" }, selectedFilm.title))),
-                    React.createElement("div", { className: "detailintro" },
-                        React.createElement("span", { className: "eyebrow" }, "ARSIP FILM ANIMASI INDONESIA"),
-                        React.createElement("h1", null, selectedFilm.title),
-                        React.createElement("p", null,
-                            yearOf(selectedFilm) || 'Tahun belum diketahui',
-                            " \u00B7 ",
-                            selectedFilm.category || 'Kategori belum tercatat'),
-                        React.createElement("p", null, selectedFilm.note || 'Belum ada deskripsi dalam sumber arsip.'),
-                        React.createElement("div", { className: "ratingrow" },
-                            React.createElement("div", { className: "score" },
-                                ratings[selectedFilm.id]?.value || '—',
-                                React.createElement("small", null, "RATING / 5")),
-                            React.createElement("div", null,
-                                React.createElement("b", null, "Beri rating"),
+                        React.createElement("div", { className: "film-panel-intro" },
+                            React.createElement("h1", null, selectedFilm.title),
+                            React.createElement("p", { className: "film-panel-meta" }, (yearOf(selectedFilm) || 'Tahun belum diketahui') + " \u00B7 " + (selectedFilm.category || 'Kategori belum tercatat')),
+                            clean(selectedFilm.studio) && React.createElement("button", { type: "button", className: "film-panel-studio", onClick: () => openOrg(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId,selectedFilm.studioProfileSlug)) }, selectedFilm.studio),
+                            React.createElement("div", { className: "film-panel-rating" },
                                 React.createElement("div", { className: "stars" }, [1, 2, 3, 4, 5].map(n => React.createElement("button", { key: n, "aria-label": 'Beri ' + n + ' bintang', className: 'star ' + ((ratings[selectedFilm.id]?.value || 0) >= n ? 'active' : ''), onClick: () => { setRatings({ ...ratings, [selectedFilm.id]: { value: n } }); post('/api/v1/ratings', { film_key: fkey(selectedFilm.title), stars: n }).then(d => d && d.ok && setSrv(s0 => ({ ...s0, rat: { ...s0.rat, [fkey(selectedFilm.title)]: d.summary } }))); } }, (ratings[selectedFilm.id]?.value || 0) >= n ? '★' : '☆'))),
-                                React.createElement("small", { className: "muted" }, ("Pilih bintang terakhir untuk memberi nilai." + ((r0) => r0 && r0.total_count ? " Rating gabungan " + r0.avg.toFixed(1) + "/5 dari " + r0.total_count + " entri (situs + IMDb + Letterboxd)." : "")(srv.rat[fkey(selectedFilm.title)]))))))),
-                authUser && React.createElement("button", { className: "action secondary-action", disabled: accessBusy, onClick: () => requestFilmPermission(selectedFilm) }, "Ajukan izin edit arsip"),
-                accessNotice && React.createElement("p", { className: "muted" }, accessNotice),
-                React.createElement("div", { className: "detailbody" },
-                    React.createElement("div", { className: "archive-record-kicker" },
-                        React.createElement("span", null, "ANIMASIPAR · REKAM ARSIP"),
-                        React.createElement("span", null, "PUBLIKASI / PENAYANGAN · " + (yearOf(selectedFilm) || "TAHUN BELUM DIKETAHUI"))),
-                    renderFilmVideos(selectedFilm),
-                    React.createElement("div", { className: "detailcols" },
-                        React.createElement("div", null,
-                            React.createElement("h3", null, "Deskripsi & catatan produksi"),
-                            React.createElement("p", null, selectedFilm.note || 'Belum ada deskripsi yang tercatat pada sumber arsip.'),
-                            React.createElement("div", { className: "ratingrow" },
-                                React.createElement("span", { className: "pill" }, selectedFilm.festival || 'Jalur belum tercatat'),
-                                React.createElement("span", { className: "pill" }, selectedFilm.source || 'Sumber belum tercatat')),
-                            selectedFilm.posterSourceUrl && React.createElement("div", { className: "review-media-links" },
-                                React.createElement("a", { href: selectedFilm.posterSourceUrl, target: "_blank", rel: "noopener noreferrer" }, (selectedFilm.posterSourceTitle || 'Sumber poster') + ' ↗'),
-                                React.createElement("small", { className: "muted" }, "Media merupakan milik pemegang hak masing-masing. AnimaSipar mencatat sumber untuk keperluan arsip dan tidak mengklaim kepemilikan.")),
-                            React.createElement("div", { className: "credit-section-heading" },
-                                React.createElement("h3", null, "Kreator & kredit yang tercatat"),
-                                authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
+                                ratings[selectedFilm.id]?.value ? React.createElement("b", null, ratings[selectedFilm.id].value + "/5") : null),
+                            React.createElement("small", { className: "muted" }, ("Pilih bintang terakhir untuk memberi nilai." + ((r0) => r0 && r0.total_count ? " Rating gabungan " + r0.avg.toFixed(1) + "/5 dari " + r0.total_count + " entri (situs + IMDb + Letterboxd)." : "")(srv.rat[fkey(selectedFilm.title)]))))),
+                    publicFilmNote(selectedFilm) ? React.createElement("p", { className: "film-panel-note" }, publicFilmNote(selectedFilm)) : React.createElement("p", { className: "film-panel-note muted" }, "Belum ada deskripsi yang tercatat."),
+                    hasFilmVideo(selectedFilm) && renderFilmVideos(selectedFilm),
+                    React.createElement("section", { className: "film-panel-section" },
+                        React.createElement("div", { className: "credit-section-heading" },
+                            React.createElement("h3", null, "Kreator & kredit"),
+                            authUser?.account_type==='creator' && React.createElement("button", { type:"button", className:"tinybtn", disabled:!selectedFilm.serverFilmId, onClick:()=>{setCreditRequestNotice('');setCreditRole('animator_2d');setModal('credit-request');} }, "＋ Tambahkan Kredit")),
                             React.createElement("div", { className: "creator-credit-list" },
                                 creators.filter(c => splitCreatorNames(selectedFilm.creator).some(name => norm(name) === norm(c.name))).map(c => React.createElement("button", { className: "creator-credit", key: c.name, onClick: () => setSelectedCreator(c) },
                                     React.createElement("span", { className: "avatar small-avatar" },
@@ -4161,41 +4188,13 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                 !clean(selectedFilm.creator)&&!(filmCredits[selectedFilm.id]||[]).length&&React.createElement("small", { className:"muted" }, "Belum ada kredit yang tercatat.")),
                             creditRequestNotice && React.createElement("p", { className:"muted small-note", role:"status" }, creditRequestNotice),
                             authUser?.account_type==='creator' && !selectedFilm.serverFilmId && React.createElement("small", { className:"muted small-note" }, "Pengajuan kredit untuk karya ini belum dapat dibuka. Silakan hubungi pengelola arsip agar keterkaitannya dapat diperiksa."),
-                            !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit.")),
-                        React.createElement("aside", { className: "production-info" },
-                            React.createElement("h3", null, "Informasi produksi"),
-                            React.createElement("b", null, "Studio / instansi"),
-                            clean(selectedFilm.studio) ? React.createElement("div", { className: "org-credit" },
-                                logoButton(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId,selectedFilm.studioProfileSlug), true),
-                                React.createElement("div", null,
-                                    React.createElement("button", { onClick: () => openOrg(findOrg(selectedFilm.studio,selectedFilm.studioOrganizationId,selectedFilm.studioProfileSlug)) }, selectedFilm.studio),
-                                    React.createElement("small", { className: "muted" }, "Buka profil studio / instansi"))) : React.createElement("p", { className: "muted" },
-                                "Belum tercatat ",
-                                React.createElement("button", { className: "tinybtn", onClick: () => setModal('feedback') }, "Laporkan data")),
-                            selectedFilm.studioAccount && selectedFilm.studioAccount !== '—' && React.createElement("p", null,
-                                React.createElement("b", null, "Akun studio / tim"),
-                                React.createElement("br", null),
-                                React.createElement("span", { className: "muted" }, selectedFilm.studioAccount)),
-                            React.createElement("p", null,
-                                React.createElement("b", null, "Sutradara / kreator"),
-                                React.createElement("br", null),
-                                React.createElement("span", { className: "muted" }, selectedFilm.creator || 'Belum tercatat')),
-                            selectedFilm.creatorAccount && selectedFilm.creatorAccount !== '—' && React.createElement("p", null,
-                                React.createElement("b", null, "Akun sutradara / kreator"),
-                                React.createElement("br", null),
-                                React.createElement("span", { className: "muted" }, selectedFilm.creatorAccount)),
-                            React.createElement("p", null,
-                                React.createElement("b", null, "Tahun publikasi"),
-                                React.createElement("br", null),
-                                React.createElement("span", { className: "muted" }, yearOf(selectedFilm) || 'Belum diketahui')),
-                            React.createElement("p", null,
-                                React.createElement("b", null, "Catatan arsip"),
-                                React.createElement("br", null),
-                                React.createElement("span", { className: "muted" }, selectedFilm.note || 'Belum tersedia')),
-                            selectedFilm.trailer && selectedFilm.trailer !== '—' && React.createElement("a", { className: "sidebtn secondary", href: selectedFilm.trailer, target: "_blank", rel: "noreferrer" }, "Buka tautan teaser \u2197"),
-                            selectedFilm.officialWatchUrl && React.createElement("a", { className: "sidebtn", href: selectedFilm.officialWatchUrl, target: "_blank", rel: "noreferrer" }, "Tonton resmi \u2197"),
-                            React.createElement("button", { type: "button", className: "sidebtn", "aria-haspopup": "dialog", onClick: e => { e.preventDefault(); e.stopPropagation(); setWatchLinkNotice(''); setModal('watch-link'); } }, "Usulkan tautan menonton \u2197"),
-                            watchLinkNotice && React.createElement("p", { className: "muted small-note", role: "status" }, watchLinkNotice))),
+                            !authUser && React.createElement("small", { className:"muted small-note" }, "Login dengan akun Kreator untuk mengusulkan kredit."),
+                        !creators.some(c => splitCreatorNames(selectedFilm.creator).some(name => norm(name) === norm(c.name))) && clean(selectedFilm.creator) && React.createElement("p", { className: "muted" }, selectedFilm.creator),
+                        selectedFilm.studioAccount && selectedFilm.studioAccount !== '—' && React.createElement("p", { className: "muted small-note" }, "Akun studio / tim: " + selectedFilm.studioAccount),
+                        selectedFilm.creatorAccount && selectedFilm.creatorAccount !== '—' && React.createElement("p", { className: "muted small-note" }, "Akun sutradara / kreator: " + selectedFilm.creatorAccount)),
+                    (selectedFilm.officialWatchUrl || (selectedFilm.trailer && selectedFilm.trailer !== '—')) && React.createElement("div", { className: "film-panel-actions" },
+                        selectedFilm.officialWatchUrl && React.createElement("a", { className: "action", href: selectedFilm.officialWatchUrl, target: "_blank", rel: "noreferrer" }, "Tonton resmi \u2197"),
+                        selectedFilm.trailer && selectedFilm.trailer !== '—' && React.createElement("a", { className: "action secondary-action", href: selectedFilm.trailer, target: "_blank", rel: "noreferrer" }, "Buka tautan teaser \u2197")),
                     renderFilmDocumentation(selectedFilm),
                     renderExternalRatings(selectedFilm),
                     React.createElement("section", { className: "comments" },
@@ -4206,7 +4205,16 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                             React.createElement("div", { className: "comment-submit" },
                                 React.createElement("small", null, currentAccount?.name || 'Mengomentari sebagai Anonim'),
                                 React.createElement("button", { className: "action" }, "Kirim komentar"))),
-                        renderComments(comments[selectedFilm.id], selectedFilm.id))))),
+                        renderComments(comments[selectedFilm.id], selectedFilm.id)),
+                    selectedFilm.posterSourceUrl && React.createElement("p", { className: "film-panel-source muted" },
+                        React.createElement("a", { href: selectedFilm.posterSourceUrl, target: "_blank", rel: "noopener noreferrer" }, "Sumber poster ↗"),
+                        " · Media milik pemegang hak masing-masing; AnimaSipar tidak mengklaim kepemilikan.")),
+                React.createElement("footer", { className: "org-profile-footer film-panel-footer" },
+                    accessNotice && React.createElement("span", { className: "muted", role: "status" }, accessNotice),
+                    watchLinkNotice && React.createElement("span", { className: "muted", role: "status" }, watchLinkNotice),
+                    authUser && React.createElement("button", { type: "button", className: "org-profile-correction", disabled: accessBusy, onClick: () => requestFilmPermission(selectedFilm) }, "Ajukan izin edit arsip"),
+                    React.createElement("button", { type: "button", className: "org-profile-correction", "aria-haspopup": "dialog", onClick: e => { e.preventDefault(); e.stopPropagation(); setWatchLinkNotice(''); setModal('watch-link'); } }, "Usulkan tautan menonton"),
+                    React.createElement("button", { type: "button", className: "org-profile-correction", onClick: () => setModal('feedback') }, "Koreksi data")))),
         selectedOrg && React.createElement("div", { className: "org-profile-backdrop", role: "presentation", onClick: e => { if(e.target===e.currentTarget) closeOrgOverlay(); } },
             React.createElement("aside", { className: "org-profile-panel", role: "dialog", "aria-modal": true, "aria-label": "Profil " + selectedOrg.name, "data-ani-entity": "organization:" + String(selectedOrg.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { type: "button", className: "org-profile-edge-tab", "aria-label": "Tutup profil", onClick: closeOrgOverlay }, "‹"),
@@ -4230,20 +4238,20 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                     item.key === "instagram" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("rect", { x: "3.2", y: "3.2", width: "17.6", height: "17.6", rx: "5", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }), React.createElement("circle", { cx: "12", cy: "12", r: "4", fill: "none", stroke: "currentColor", strokeWidth: "1.8" }), React.createElement("circle", { cx: "17.7", cy: "6.6", r: "1.1", fill: "currentColor" }))
                                     : item.key === "facebook" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("path", { d: "M14 21v-8h2.8l.4-3.1H14V8c0-.9.3-1.5 1.6-1.5h1.7V3.7c-.3 0-1.3-.1-2.5-.1-2.5 0-4.2 1.5-4.2 4.3v2H8v3.1h2.6v8H14Z", fill: "currentColor" }))
                                     : item.key === "website" ? React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("circle", { cx: "12", cy: "12", r: "9", fill: "none", stroke: "currentColor", strokeWidth: "1.7" }), React.createElement("path", { d: "M3.5 12h17M12 3c2.2 2.4 3.2 5.4 3.2 9s-1 6.6-3.2 9c-2.2-2.4-3.2-5.4-3.2-9S9.8 5.4 12 3Z", fill: "none", stroke: "currentColor", strokeWidth: "1.5" }))
-                                    : React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("path", { d: "M7 3.8h3l1.4 4-2 1.6a15 15 0 0 0 5.2 5.2l1.6-2 4 1.4v3c0 1.1-.9 2-2 2A15.5 15.5 0 0 1 5 5.8c0-1.1.9-2 2-2Z", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round" })),
+                                    : React.createElement("svg", { viewBox: "0 0 24 24" }, React.createElement("path", { d: "M7 3.8h3l1.4 4-2 1.6a15 15 0 0 0 5.2 5.2l1.6-2 4 1.4v3c0 1.1-.9 2-2 2A15.5 15.5 0 0 1 5 5.8c0-1.1.9-2 2-2Z", fill: "none", stroke: "currentColor", strokeWidth: "1.7", strokeLinecap: "round", strokeLinejoin: "round" }))),
                                 React.createElement("div", { className: "org-profile-social-copy" },
                                     React.createElement("b", null, item.label),
-                                    item.href ? React.createElement("a", { href: item.href, target: item.href.startsWith("http") ? "_blank" : undefined, rel: item.href.startsWith("http") ? "noopener noreferrer" : undefined }, item.value) : React.createElement("span", null, item.value))))),
+                                    item.href ? React.createElement("a", { href: item.href, target: item.href.startsWith("http") ? "_blank" : undefined, rel: item.href.startsWith("http") ? "noopener noreferrer" : undefined }, item.value) : React.createElement("span", null, item.value)))))),
                     React.createElement("section", { className: "org-profile-related" },
                         React.createElement("h3", null, "Judul terkait"),
                         React.createElement("div", { className: "org-profile-film-row" },
-                            films.filter(f => norm(f.studio).includes(norm(selectedOrg.name)) || norm(selectedOrg.name).includes(norm(f.studio))).slice(0, 20).map(f => React.createElement("button", { className: "org-profile-film", key: f.id, onClick: () => { closeOrgOverlay(); openFilm(f); } },
+                            films.filter(f => norm(f.studio) && (norm(f.studio).includes(norm(selectedOrg.name)) || norm(selectedOrg.name).includes(norm(f.studio)))).slice(0, 20).map(f => React.createElement("button", { className: "org-profile-film", key: f.id, onClick: () => { closeOrgOverlay(); openFilm(f); } },
                                 React.createElement("span", { className: "org-profile-film-poster" },
                                     f.posterUrl ? React.createElement("img", { src: f.posterUrl, alt: "Poster " + f.title, loading: "lazy", decoding: "async" }) : React.createElement("span", { className: "org-profile-film-placeholder", "aria-hidden": true }, "ANIMASI"),
                                     React.createElement("small", null, yearOf(f) || "—")),
                                 React.createElement("b", null, f.title)))))),
                 React.createElement("footer", { className: "org-profile-footer" },
-                    React.createElement("button", { type: "button", className: "org-profile-correction", onClick: () => setModal("profile-correction") }, "Koreksi profil")))))),
+                    React.createElement("button", { type: "button", className: "org-profile-correction", onClick: () => setModal("profile-correction") }, "Koreksi profil")))),
         selectedCreator && React.createElement("div", { className: "overlay" },
             React.createElement("div", { className: "profile-modal", "data-ani-entity": "creator:" + String(selectedCreator.name).toLowerCase().replace(/[^a-z0-9]+/g, "-"), onClick: e => e.stopPropagation() },
                 React.createElement("button", { className: "close", onClick: () => setSelectedCreator(null) }, "\u00D7"),
@@ -4452,7 +4460,7 @@ modal === 'account' && React.createElement("div", { className: "overlay" },
                 React.createElement("button", { className: "action secondary-action", onClick: openAccountAccess }, "Kelola organisasi & izin edit"),
                 ["studio","community"].includes(authUser.account_type) && authUser.verification_status === 'verified' && React.createElement("button", { className: "action secondary-action", onClick: () => setModal('organization-application') }, "Ajukan profil organisasi"),
                 React.createElement("button", { className: "action secondary-action", onClick: () => { setAuthMode('login'); setAccountAddMode(true); setAuthMessage(null); setModal('account'); } }, "Tambahkan akun"),
-                React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun")),
+                React.createElement("button", { className: "tinybtn account-logout", onClick: logoutAccount }, "Keluar dari akun"))),
 modal === 'credit-request' && React.createElement("div", { className:"overlay", onClick:e=>{if(e.target===e.currentTarget)setModal('');} },
             React.createElement("form", { className:"profile-modal", role:"dialog", "aria-modal":true, "aria-labelledby":"credit-request-title", onClick:e=>e.stopPropagation(), onSubmit:submitCreditRequest },
                 React.createElement("button", { type:"button", className:"close", "aria-label":"Tutup", onClick:()=>setModal('') }, "×"),
@@ -4530,7 +4538,7 @@ modal === 'credit-request' && React.createElement("div", { className:"overlay", 
         hoverTip && React.createElement("div", { className: 'floating-tooltip ' + (hoverTip.above ? 'above' : 'below'), style: { left: hoverTip.left, top: hoverTip.top, width: hoverTip.width } },
             React.createElement("b", null, hoverTip.title),
             hoverTip.kicker && React.createElement("small", { className: "tip-kicker" }, hoverTip.kicker),
-            (hoverTip.lines || []).map((line, i) => React.createElement("small", { key: i }, line)))));
+            (hoverTip.lines || []).map((line, i) => React.createElement("small", { key: i }, line))));
 }
 const mountAnimaSipar=()=>{try{ReactDOM.createRoot(document.getElementById('root')).render(React.createElement(App,null));}catch(error){console.error('AnimaSipar gagal menampilkan halaman.',error);}finally{requestAnimationFrame(()=>{window.__ANIMASIPAR_BOOT_LOADING_FINISH?.();window.__ANIMASIPAR_BOOT_LOADING_FINISH=null;});}};
 Promise.resolve(window.ANIMASIPAR_SYNC_PROMISE).then(mountAnimaSipar,mountAnimaSipar);
