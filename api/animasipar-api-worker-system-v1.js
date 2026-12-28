@@ -54,6 +54,32 @@ function cachePublicResponse(response, origin, ttlSeconds = 600) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
+// Cache-Control alone does not make Cloudflare store a Worker response, so every visit reached D1.
+// Each isolate keeps successful public catalogue responses for a short time instead.
+const publicReadCache = new Map();
+const PUBLIC_READ_TTL_SECONDS = { "/api/v1/films": 300, "/api/v1/organizations": 300, "/api/v1/events": 600, "/api/v1/popular": 300, "/api/v1/ratings": 60, "/api/v1/media-map": 300, "/api/v1/home-curation": 300 };
+const PUBLIC_READ_CACHE_MAX = 80;
+
+async function withPublicReadCache(request, url, produce) {
+  const ttl = request.method === "GET" ? PUBLIC_READ_TTL_SECONDS[url.pathname] : 0;
+  // Requests carrying credentials (Admin, signed-in editors) always read fresh data.
+  if (!ttl || request.headers.get("Authorization")) {
+    const response = await produce();
+    if (request.method !== "GET" && request.method !== "OPTIONS" && response.ok && /^\/api\/v1\/(admin|organizations)\//.test(url.pathname)) publicReadCache.clear();
+    return response;
+  }
+  const key = (request.headers.get("Origin") || "") + " " + url.pathname + url.search;
+  const hit = publicReadCache.get(key);
+  if (hit && hit.expires > Date.now()) return new Response(hit.body, { status: 200, headers: hit.headers });
+  const response = await produce();
+  if (response.status === 200) {
+    const body = await response.clone().text();
+    if (publicReadCache.size >= PUBLIC_READ_CACHE_MAX) publicReadCache.delete(publicReadCache.keys().next().value);
+    publicReadCache.set(key, { body, headers: [...response.headers], expires: Date.now() + ttl * 1000 });
+  }
+  return response;
+}
+
 function authorized(request, env) {
   const expected = String(env.ADMIN_API_KEY || "");
   const got = String(request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -2240,8 +2266,9 @@ async function listPublicFilms(db, url) {
     (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
     (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title,
     am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug
-    FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-    WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title LIMIT ? OFFSET ?`).bind(...binds,limit,offset).all();
+    FROM (SELECT * FROM films f WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id LIMIT ? OFFSET ?) f
+    LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
+    ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id`).bind(...binds,limit,offset).all();
   return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,result.results||[]) };
 }
 
@@ -3622,6 +3649,11 @@ export default {
     })());
   },
   async fetch(request, env) {
+    return withPublicReadCache(request, new URL(request.url), () => handleRequest(request, env));
+  }
+};
+
+async function handleRequest(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null,{status:204,headers:corsHeaders(origin)});
@@ -3854,5 +3886,4 @@ export default {
       else if(authenticatedAdminRequest) payload.detail=errorMessage.slice(0,500);
       return json(payload,dailyReadLimit?503:500,origin);
     }
-  }
-};
+}
