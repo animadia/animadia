@@ -1327,10 +1327,9 @@ function openEditor(row=null){
 }
 async function loadRows(targetPage=adminPage){
  const requestedKind=kind,requestedQuery=adminSearchTerm.trim(),pageNumber=Math.max(1,Number(targetPage)||1),requestVersion=++loadRowsSequence;
- const cfg=configs[requestedKind],cacheKey=requestedKind+'|'+pageNumber+'|'+requestedQuery,cached=adminPageCache.get(cacheKey)||null;
+ const cfg=configs[requestedKind],userMode=requestedKind==='accounts',cacheKey=userMode?'accounts|all':requestedKind+'|'+pageNumber+'|'+requestedQuery,cached=adminPageCache.get(cacheKey)||null;
  adminPage=pageNumber;
  $('listTitle').textContent=cfg.title;
- const userMode=requestedKind==='accounts';
  $('newBtn').classList.toggle('hidden',userMode);$('importBtn').classList.toggle('hidden',userMode);$('exportBtn').classList.toggle('hidden',userMode);
  $('adminStatusFilter').value='';
  $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan 20 data per halaman.'+(requestedKind==='films'?' Website hanya menampilkan film Published + Verified + belum diarsipkan. Status poster dijelaskan terpisah.':'');
@@ -2020,7 +2019,7 @@ $('reviewMediaStatus').onchange=()=>loadReview();
 window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
 document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
-$('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>loadRows(1),280);});
+$('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>{if(kind==='accounts')renderRows();else loadRows(1);},280);});
 $('adminStatusFilter').addEventListener('change',()=>renderRows());
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
