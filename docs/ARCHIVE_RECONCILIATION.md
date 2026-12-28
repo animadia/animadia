@@ -68,3 +68,22 @@ See `data/archive-reconciliation.csv` for source numbers. The missing records ar
 ## Interpretation
 
 This is a record-set mismatch, not proof that every missing title should be imported into D1. Some may be absent because the static catalogue snapshot predates the workbook; matching and publication rules still apply. The next step is a reviewed reconciliation that checks each source record against existing D1 data and the static website dataset.
+
+## Per-record dispositions (28 December 2026)
+
+`python scripts/reconcile_archive.py` writes `data/archive-reconciliation-records.csv`, one row per record. It compares the workbook sheet `FILM_MASTER_DB` with the website catalogue and changes neither.
+
+| Disposition | Count | Meaning |
+|---|---:|---|
+| Matched | 542 | Same title, year, creator text and studio text |
+| Conflicting | 5 | Same title, but the release year differs |
+| Missing | 40 | In the workbook, not in the website catalogue |
+| Needs review | 1 | `Nussa (Film)`, in the website only |
+| Duplicate | 0 | Same normalized title twice within one source |
+
+Year conflicts to check against a source before changing either side: `Hela, Heli, Helo` (1990 / 1993), `Legenda Buriswara` (1990 / 1995), `Satria Nusantara` (1990 / 1995), `Songgo Rubuh` (2012 / 2011), `Jumbo` (2026 / 2025). The first year is the workbook's.
+
+Not covered:
+
+- D1 was not read, so canonical film IDs, publication and verification status, and `Archived` records are unknown (`d1_status=not_checked`).
+- Relations are unmapped: none of the 437 rows in `FILM_CONTRIBUTORS` has a `person_id`, and none of the 477 rows in `FILM_ORG_LINKS` has an `organization_id`.
