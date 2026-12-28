@@ -989,7 +989,7 @@ const ADMIN_TABLE_COLUMNS={
  documents:[['title','Judul dokumentasi','title'],['film_title','Karya terkait','fallbackFilm'],['documentation_type','Jenis','text'],['publication_status','Publikasi','status'],['verification_status','Verifikasi','status']],
  videos:[['title','Judul video','fallbackFilm'],['provider','Platform','text'],['video_role','Jenis video','text'],['rights_status','Hak penggunaan','status'],['verification_status','Verifikasi','status']],
  'external-ratings':[['film_title','Karya','title'],['provider','Sumber','text'],['average_rating','Nilai','rating'],['rating_scale_max','Skala','text'],['created_at','Diperbarui','date']],
- accounts:[['full_name','Nama pengguna','title'],['username','Username','username'],['account_type','Jenis akun','text'],['account_status','Status akun','status'],['verification_status','Verifikasi','status'],['created_at','Terdaftar','date']]
+ accounts:[['full_name','Nama pengguna','title'],['username','Username','username'],['account_type','Jenis akun','text'],['account_status','Status akun','status'],['verification_status','Verifikasi','status'],['claim_status','Klaim profil','status'],['created_at','Terdaftar','date']]
 };
 function adminStatusValue(row){
  return String(row.verification_status||row.publication_status||row.membership_status||row.request_status||row.moderation_status||row.approval_status||row.status||row.account_status||'').toLowerCase();
@@ -1141,14 +1141,14 @@ function renderRows(){
   const row=allRows[Number(b.dataset.userVerify)];if(!row)return;
   if(!confirm('Verifikasi akun '+(row.full_name||row.username||row.account_id)+'?'))return;
   b.disabled=true;
-  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'verified',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});status('Akun berhasil diverifikasi.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
+  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'verified',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});adminPageCache.delete('accounts|all');status('Akun berhasil diverifikasi.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
   catch(error){status('Gagal memverifikasi akun: '+error.message,'bad');b.disabled=false;}
  });
  $('rows').querySelectorAll('[data-user-reject]').forEach(b=>b.onclick=async()=>{
   const row=allRows[Number(b.dataset.userReject)];if(!row)return;
   if(!confirm('Tolak verifikasi akun '+(row.full_name||row.username||row.account_id)+'?'))return;
   b.disabled=true;
-  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'rejected',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});status('Verifikasi akun ditolak.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
+  try{await request('/api/v1/admin/accounts/'+encodeURIComponent(row.account_id),{method:'PATCH',body:JSON.stringify({verification_status:'rejected',claim_id:row.claim_status==='pending'?row.claim_id:undefined})});adminPageCache.delete('accounts|all');status('Verifikasi akun ditolak.','ok');await loadRows(adminPage);await refreshReviewBadge(false);}
   catch(error){status('Gagal menolak verifikasi: '+error.message,'bad');b.disabled=false;}
  });
  $('rows').querySelectorAll('[data-user-reset]').forEach(b=>b.onclick=()=>resetAccountPassword(allRows[Number(b.dataset.userReset)]?.account_id,b.dataset.accountLabel,b));
@@ -1346,7 +1346,7 @@ async function loadRows(targetPage=adminPage){
   if(requestedQuery)params.set('q',requestedQuery);
   const data=await request(userMode?'/api/v1/admin/accounts':'/api/v1/admin/'+requestedKind+'?'+params.toString());
   if(requestVersion!==loadRowsSequence||requestedKind!==kind||requestedQuery!==adminSearchTerm.trim())return;
-  rows=unwrap(data);adminTotal=userMode?rows.length:Number(data.total??data.count??rows.length);staleListData=false;
+  rows=unwrap(data);if(userMode){const uniqueUsers=new Map();for(const row of rows){const prior=uniqueUsers.get(row.account_id);if(!prior||(row.claim_status==='pending'&&prior.claim_status!=='pending'))uniqueUsers.set(row.account_id,row);}rows=[...uniqueUsers.values()];}adminTotal=userMode?rows.length:Number(data.total??data.count??rows.length);staleListData=false;
   adminPageCache.set(cacheKey,{rows,total:adminTotal,savedAt:Date.now()});
   renderRows();
  }catch(e){
