@@ -690,22 +690,38 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
 @media(max-width:460px){.dashboard-shortcuts{grid-template-columns:1fr}.dashboard-shortcut{min-height:140px}}
 @media(prefers-reduced-motion:reduce){.dashboard-shortcut{transition:none}.dashboard-shortcut:hover{transform:none}}
 </style><style id="admin-table-and-connection-redesign">
-/* Connection panel only: compact horizontal utility strip, no global type/button scaling. */
-#adminConnectionPanel{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px;align-items:center;margin:0 0 18px;padding:12px 16px;border-radius:12px}
-#adminConnectionPanel .connection-primary{display:flex;align-items:center;gap:16px;min-width:0}
-#adminConnectionPanel .connection-copy{min-width:175px;display:flex;flex-direction:column;gap:2px}
-#adminConnectionPanel .connection-copy strong{font-size:13px}
-#adminConnectionPanel .connection-copy>span{font-size:11px;color:var(--muted);line-height:1.35}
-#adminConnectionPanel .connect{display:flex;align-items:end;gap:8px;flex:1;min-width:0}
-#adminConnectionPanel .field{min-width:0;flex:1;gap:3px}
-#adminConnectionPanel .field label{font-size:10px}
-#adminConnectionPanel .field input{min-height:36px;padding:7px 10px;font-size:12px}
-#adminConnectionPanel .connect>.btn,#adminConnectionPanel .connection-schema>.btn{min-height:36px;padding:7px 12px;font-size:12px;white-space:nowrap}
-#adminConnectionPanel .connection-secondary{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0}
-#adminConnectionPanel .status{margin:0;padding:7px 10px;min-height:32px;font-size:11px;line-height:1.4}
-#adminConnectionPanel .connection-schema{display:flex;align-items:center;gap:8px;min-width:0}
+/* Admin API connection lives inside the header; keep the rest of the page untouched. */
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;margin-bottom:22px}
+.top-actions{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#adminConnectionPanel{display:grid;grid-template-columns:minmax(210px,1.1fr) minmax(110px,.7fr) minmax(210px,1fr);gap:8px;align-items:center;min-width:0;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#adminConnectionPanel .connect{display:flex;align-items:end;gap:6px;min-width:0}
+#adminConnectionPanel .field{min-width:0;flex:1;gap:2px}
+#adminConnectionPanel .field label{font-size:10px;margin:0 0 2px}
+#adminConnectionPanel .field input{min-height:34px;padding:6px 9px;font-size:12px}
+#adminConnectionPanel .connect>.btn,#adminConnectionPanel .connection-schema>.btn{min-height:34px;padding:6px 10px;font-size:11px;white-space:nowrap}
+#adminConnectionPanel .status{margin:0;padding:7px 9px;min-height:32px;font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+#adminConnectionPanel .connection-schema{display:flex;align-items:center;gap:6px;min-width:0}
 #adminConnectionPanel #v6SchemaStatus{flex:1;min-width:0}
 #adminConnectionPanel #checkV6Btn{flex:0 0 auto}
+@media(max-width:1120px){
+ .top{grid-template-columns:auto minmax(0,1fr);align-items:start}
+ .top-actions{grid-column:2;grid-row:1}
+ #adminConnectionPanel{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(210px,1.1fr) minmax(110px,.7fr) minmax(210px,1fr)}
+}
+@media(max-width:760px){
+ .top{grid-template-columns:1fr auto;gap:10px}
+ .top-actions{grid-column:2;grid-row:1}
+ #adminConnectionPanel{grid-column:1/-1;grid-row:2;grid-template-columns:1fr;gap:7px}
+ #adminConnectionPanel .connect{align-items:end}
+ #adminConnectionPanel .connection-schema{align-items:stretch}
+}
+@media(max-width:460px){
+ .top{grid-template-columns:1fr}
+ .top-actions{grid-column:1;grid-row:2;justify-content:flex-start}
+ #adminConnectionPanel{grid-row:3}
+ #adminConnectionPanel .connection-schema{flex-direction:column}
+ #adminConnectionPanel #checkV6Btn{width:100%}
+}
 #workspace .list-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 #workspace .admin-search{flex:1 1 300px;min-width:220px}
 #workspace .admin-status-filter{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;white-space:nowrap}
@@ -755,11 +771,13 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
 }
 </style></head>
 <body><main class="wrap">
-<header class="top"><div class="admin-heading">Panel Admin</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
-<section class="panel admin-connection-panel" id="adminConnectionPanel" aria-label="Koneksi administrasi">
-<div class="connection-primary"><div class="connection-copy"><strong>Koneksi Admin API</strong><span>Secret <code>ADMIN_API_KEY</code> disimpan sementara di tab ini.</span></div><div class="connect"><div class="field"><label for="apiKey">Admin API Key</label><input id="apiKey" type="password" autocomplete="off" placeholder="Tempel secret ADMIN_API_KEY"></div><button class="btn" id="connectBtn">Hubungkan</button></div></div>
-<div class="connection-secondary"><div id="connection" class="status">Belum terhubung.</div><div class="connection-schema"><div class="status" id="v6SchemaStatus">Skema tambahan D1 v6 belum diperiksa.</div><button class="btn secondary" id="checkV6Btn" type="button">Periksa skema D1</button></div></div>
-</section>
+<header class="top"><div class="admin-heading">Panel Admin</div>
+<div class="admin-connection-panel" id="adminConnectionPanel" aria-label="Koneksi administrasi">
+<div class="connect"><div class="field"><label for="apiKey">ADMIN_API_KEY</label><input id="apiKey" type="password" autocomplete="off" placeholder="Tempel secret admin"></div><button class="btn" id="connectBtn">Hubungkan</button></div>
+<div id="connection" class="status">Belum terhubung.</div>
+<div class="connection-schema"><div class="status" id="v6SchemaStatus">Skema D1 belum diperiksa.</div><button class="btn secondary" id="checkV6Btn" type="button">Periksa skema</button></div>
+</div>
+<div class="top-actions"><button id="adminThemeToggle" class="theme-toggle" type="button" aria-label="Ganti tema Admin">☀️ <span>Mode terang</span></button><a class="link" href="/editor.html">Buka Editor Website ↗</a><a class="link" href="/">← Kembali ke website</a></div></header>
 <section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="dashboard">Dashboard</button><span class="nav-group-title">ARSIP KARYA</span><button class="tab" data-kind="films">Film</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><span class="nav-group-title">EKOSISTEM</span><button class="tab" data-kind="organizations">Organisasi & studio</button><button class="tab" data-kind="events">Festival & acara</button><span class="nav-group-title">PENGGUNA</span><button class="tab" data-kind="accounts">Daftar pengguna</button><button class="tab" data-kind="review">Verifikasi & moderasi</button><span class="nav-group-title">REFERENSI</span><button class="tab" data-kind="external-ratings">Rating Eksternal</button> <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button></div>
 <section id="dashboardPanel" class="dashboard-panel">
   <div class="dashboard-heading"><div><div class="eyebrow">ANIMASIPAR · PANEL PENGELOLAAN</div><h1>Dashboard</h1><p class="note">Pusat kendali arsip, ekosistem, dan pemeriksaan kontribusi.</p></div><span class="dashboard-live"><i></i> Sesi admin aktif</span></div>
