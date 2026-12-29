@@ -58,6 +58,13 @@ jobs:
       - name: Test media licence review
         run: node scripts/check_media_license.mjs
 
+      - name: Test logo asset registry
+        run: |
+          python3 scripts/build_logo_manifest.py --check
+          node scripts/check_logo_assets.mjs
+          node --check website/org-logos.js
+          node --check website/admin-logos.js
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
 
