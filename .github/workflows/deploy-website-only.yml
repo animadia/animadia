@@ -13,6 +13,7 @@ on:
       - "website/home-curation.html"
       - "website/asipar-favicon.svg"
       - "website/date-picker.js"
+      - "website/admin-import.js"
       - "website/assets/**"
       - "wrangler.jsonc"
 
