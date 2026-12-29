@@ -49,4 +49,19 @@ assert.equal((await list("publication=draft&verification=verified")).total, 14);
 assert.equal((await list("publication=draft&q=Film+1")).total, 11);
 assert.equal(first.summary.draft, 29);
 assert.equal(first.summary.published, 221);
+// Organisasi dan kegiatan memakai query yang sama polanya; keduanya harus jalan.
+db.exec(`CREATE TABLE organizations(organization_id TEXT PRIMARY KEY,organization_name TEXT,organization_group TEXT,organization_type TEXT,city_or_base TEXT,official_website TEXT,
+  verification_status TEXT,archived_at TEXT,updated_at TEXT,logo_asset_id TEXT);
+  CREATE TABLE organization_archive_metadata(organization_id TEXT PRIMARY KEY,social_account_text TEXT,updated_at TEXT);
+  CREATE TABLE festival_events(event_id TEXT PRIMARY KEY,event_name TEXT,event_type TEXT,status TEXT,city_or_region TEXT,venue_or_address TEXT,organizer_name_legacy TEXT,
+  verification_status TEXT,archived_at TEXT,updated_at TEXT,poster_asset_id TEXT);
+  INSERT INTO organizations(organization_id,organization_name,verification_status,archived_at,updated_at) VALUES('o1','Studio A','verified',NULL,'2'),('o2','Studio B','needs_review','2026-01-01','1');
+  INSERT INTO festival_events(event_id,event_name,status,verification_status,updated_at) VALUES('e1','Festival A','upcoming','verified','2'),('e2','Festival B','completed','needs_review','1');`);
+const other = (kind, query) => listAdminRows(d1, kind, new URL("https://x.test/?" + query));
+for (const [query, total] of [["", 2], ["verification=verified", 1], ["status=archived", 1], ["q=Studio+B", 1], ["all=1", 2]]) {
+  assert.equal((await other("organizations", query)).total, total, "organizations " + query);
+}
+for (const [query, total] of [["", 2], ["status=upcoming", 1], ["verification=needs_review", 1], ["q=Festival&status=completed", 1]]) {
+  assert.equal((await other("events", query)).total, total, "events " + query);
+}
 console.log("admin list: passed");

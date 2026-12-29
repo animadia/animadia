@@ -513,8 +513,8 @@ async function listAdminRows(db, kind, url) {
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${orgWhereSql}
-      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...orgStatusBinds,page.all?10000:page.limit,page.offset).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
+      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   } else {
     const search=adminListFilter(page,"e",["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"],"events");
@@ -526,7 +526,7 @@ async function listAdminRows(db, kind, url) {
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM festival_events e${eventWhereSql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...eventStatusBinds,page.all?10000:page.limit,page.offset).all();
+      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   }
   if(page.all)total=results.length;
