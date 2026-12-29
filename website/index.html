@@ -2456,6 +2456,26 @@ function App() {
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
     const [slide, setSlide] = useState(0), [selectedFilm, setSelectedFilm] = useState(null), [selectedOrg, setSelectedOrg] = useState(null), [selectedCreator, setSelectedCreator] = useState(null), [selectedFestival, setSelectedFestival] = useState(null), [modal, setModal] = useState('');
     useEffect(() => {
+      if (!selectedOrg || !selectedOrg.organizationId || EDITOR_PREVIEW) return;
+      let active = true;
+      fetch(API + '/api/v1/organizations?limit=200', { cache: 'no-store' })
+        .then(response => response.ok ? response.json() : Promise.reject(new Error('Profil organisasi tidak dapat dimuat.')))
+        .then(payload => {
+          if (!active) return;
+          const rows = Array.isArray(payload.results) ? payload.results : [];
+          const record = rows.find(row => String(row.organization_id || '') === String(selectedOrg.organizationId));
+          if (!record) return;
+          setSelectedOrg(current => current && String(current.organizationId || '') === String(record.organization_id)
+            ? { ...current, ...record, organizationId: record.organization_id, name: record.organization_name || current.name,
+                type: record.organization_type || current.type, city: record.city_or_base || current.city,
+                website: record.official_website || current.website, logoUrl: record.logo_url || current.logoUrl,
+                socialLinks: Array.isArray(record.social_links) ? record.social_links : [] }
+            : current);
+        })
+        .catch(error => console.warn('AnimaSipar: tautan sosial organisasi belum dapat dimuat.', error));
+      return () => { active = false; };
+    }, [selectedOrg?.organizationId]);
+    useEffect(() => {
       if (!selectedOrg) return;
       const previousBodyOverflow = document.body.style.overflow;
       const previousHtmlOverflow = document.documentElement.style.overflow;
@@ -3078,22 +3098,25 @@ function App() {
     };
     const orgSocialItems = org => {
       const fields = {
+        website: ['websiteUrl','website_url','official_website','website','url'],
         youtube: ['youtubeUrl','youtube_url','youtube'],
         instagram: ['instagramUrl','instagram_url','instagram'],
         facebook: ['facebookUrl','facebook_url','facebook'],
-        website: ['websiteUrl','website_url','official_website','website','url'],
+        tiktok: ['tiktokUrl','tiktok_url','tiktok'],
+        x: ['xUrl','x_url','twitter_url','twitter'],
+        linkedin: ['linkedinUrl','linkedin_url','linkedin'],
         phone: ['phone','phoneNumber','phone_number','telephone','telephone_number']
       };
       const links = Array.isArray(org.social_links) ? org.social_links : (Array.isArray(org.socialLinks) ? org.socialLinks : (Array.isArray(org.links) ? org.links : []));
+      const labels = { website:'Website', youtube:'YouTube', instagram:'Instagram', facebook:'Facebook', tiktok:'TikTok', x:'X', linkedin:'LinkedIn', phone:'Telepon' };
       return Object.entries(fields).map(([key, names]) => {
         let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
         if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
         value = String(value || '').trim();
-        const label = key === 'youtube' ? 'YouTube' : key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
         let href = '';
         if (/^https?:\/\//i.test(value)) href = value;
         else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
-        return { key, label, value: value || 'Belum tercatat', href };
+        return { key, label: labels[key], value: value || 'Belum tercatat', href };
       });
     };
     const logoButton = (org, small = false, dock = false, logoIndex = 0) => {
