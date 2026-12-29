@@ -4858,4 +4858,36 @@ window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('anim
   .catch(() => null);
 </script>
 <script src="/date-picker.js" defer></script>
+<script>
+/* AnimaSipar: use the mouse wheel to scroll horizontal overflow regions. */
+(function(){
+  if(window.__ANIMASIPAR_HORIZONTAL_WHEEL__) return;
+  window.__ANIMASIPAR_HORIZONTAL_WHEEL__ = true;
+  const ignored = 'input, textarea, select, option, [contenteditable=""], [contenteditable="true"], [data-no-horizontal-wheel]';
+  document.addEventListener('wheel', function(event){
+    if(event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if(Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.deltaY === 0) return;
+    const origin = event.target && event.target.nodeType === 1 ? event.target : event.target?.parentElement;
+    if(!origin || origin.closest(ignored)) return;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? Math.max(window.innerHeight, 1) : 1);
+    if(!Number.isFinite(delta) || delta === 0) return;
+    let node = origin;
+    while(node && node !== document.documentElement){
+      const style = window.getComputedStyle(node);
+      const canScrollX = (style.overflowX === 'auto' || style.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1;
+      if(canScrollX){
+        const max = node.scrollWidth - node.clientWidth;
+        const current = node.scrollLeft;
+        const canMove = delta > 0 ? current < max - 1 : current > 1;
+        if(canMove){
+          event.preventDefault();
+          node.scrollLeft = Math.max(0, Math.min(max, current + delta));
+          return;
+        }
+      }
+      node = node.parentElement;
+    }
+  }, {passive:false, capture:true});
+})();
+</script>
 </body></html>
