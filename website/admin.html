@@ -2063,6 +2063,17 @@ window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
 document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
 $('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>loadRows(1),280);});
 $('adminStatusFilter').addEventListener('change',()=>{adminPage=1;loadRows(1);});
+function configureAdminStatusFilter(targetKind){
+ const select=$('adminStatusFilter');if(!select)return;
+ const common=[['','Semua status']];
+ const sets={
+  films:[['draft','Draft · Publikasi'],['published','Terbit · Publikasi'],['archived','Diarsipkan'],['needs_review','Perlu ditinjau · Verifikasi'],['pending','Menunggu · Verifikasi'],['verified','Terverifikasi'],['unverified','Belum diverifikasi'],['rejected','Ditolak']],
+  organizations:[['verified','Terverifikasi'],['unverified','Belum diverifikasi'],['needs_review','Perlu ditinjau'],['pending','Menunggu'],['rejected','Ditolak'],['archived','Diarsipkan']],
+  events:[['upcoming','Akan datang'],['ongoing','Berlangsung'],['completed','Selesai'],['cancelled','Dibatalkan'],['needs_review','Perlu ditinjau · Verifikasi'],['pending','Menunggu · Verifikasi'],['verified','Terverifikasi'],['unverified','Belum diverifikasi'],['rejected','Ditolak'],['archived','Diarsipkan']],
+  accounts:[['active','Aktif · Akun'],['suspended','Ditangguhkan · Akun'],['pending','Menunggu · Verifikasi'],['verified','Terverifikasi'],['unverified','Belum diverifikasi'],['rejected','Ditolak']]
+ };
+ select.replaceChildren(...common.concat(sets[targetKind]||[]).map(([value,label])=>{const option=document.createElement('option');option.value=value;option.textContent=label;return option;}));
+}
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
@@ -2081,7 +2092,7 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  $('paginationBottom').classList.toggle('hidden',review);
  document.querySelector('.toolbar').classList.toggle('hidden',review);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';$('adminStatusFilter').value='';await loadReview();await refreshReviewBadge(false);}
- else {loadRowsSequence++;kind=b.dataset.kind;syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminStatusFilter').value='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
+ else {loadRowsSequence++;kind=b.dataset.kind;configureAdminStatusFilter(kind);syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminStatusFilter').value='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
 const exportSheets=[
