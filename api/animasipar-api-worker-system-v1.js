@@ -385,6 +385,16 @@ async function ensureArchiveOrganizationMetadata(db) {
     social_account_text TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS organization_social_links (
+    organization_id TEXT NOT NULL REFERENCES organizations(organization_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('website','youtube','instagram','facebook','tiktok','x','linkedin','other')),
+    url TEXT NOT NULL,
+    verification_status TEXT NOT NULL DEFAULT 'needs_review' CHECK (verification_status IN ('verified','partially_verified','needs_review','rejected')),
+    evidence_notes TEXT NOT NULL DEFAULT '',
+    source_batch TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (organization_id, provider)
+  )`).run();
   archiveOrganizationMetadataReady.add(db);
 }
 
@@ -3811,6 +3821,19 @@ async function handleRequest(request, env) {
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
         const results=[...(r.results||[])];
+        const linkedIds=results.map(row=>row.organization_id).filter(Boolean);
+        if(linkedIds.length){
+          const placeholders=linkedIds.map(()=>"?").join(",");
+          const socialRows=await db.prepare(`SELECT organization_id,provider,url,verification_status,evidence_notes
+            FROM organization_social_links WHERE organization_id IN (${placeholders}) AND verification_status<>'rejected'
+            ORDER BY CASE provider WHEN 'website' THEN 0 WHEN 'youtube' THEN 1 WHEN 'instagram' THEN 2 WHEN 'facebook' THEN 3 ELSE 4 END`).bind(...linkedIds).all();
+          const byOrganization=new Map();
+          for(const link of socialRows.results||[]){
+            if(!byOrganization.has(link.organization_id))byOrganization.set(link.organization_id,[]);
+            byOrganization.get(link.organization_id).push(link);
+          }
+          for(const row of results)row.social_links=byOrganization.get(row.organization_id)||[];
+        }
         if(group==="studio"&&q){
           const studioLike="%"+q.replace(/[%_]/g,"")+"%";
           const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();
