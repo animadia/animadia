@@ -1460,7 +1460,7 @@ html:has(.kb-timeline)::-webkit-scrollbar{display:none}
 .org-profile-fact{display:grid;gap:4px;min-width:0}
 .org-profile-fact b,.org-profile-social-copy b{font-size:12px;font-weight:850}
 .org-profile-fact span{font-size:13px;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
-.org-profile-socials{display:grid;align-content:start;gap:12px}
+.org-profile-socials{display:grid;align-content:start;gap:12px}.org-profile-socials:empty{display:none}
 .org-profile-social{display:flex;align-items:center;gap:11px;min-width:0}
 .org-profile-social-icon{width:28px;height:28px;flex:0 0 28px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;color:var(--red)}
 .org-profile-social-icon svg{display:block;width:17px;height:17px}
@@ -2249,6 +2249,15 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       }
     }
+    for (const row of orgs) {
+      if (!Array.isArray(row.social_links) || !row.social_links.length) continue;
+      const collections = [db.studios || [], db.campuses || [], db.communities || []];
+      const target = collections.flat().find(item =>
+        (row.organization_id && String(item.organizationId || '') === String(row.organization_id)) ||
+        norm(item['Nama Studio'] || item.Nama || '') === norm(row.organization_name)
+      );
+      if (target) target.socialLinks = row.social_links;
+    }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
     db.verifiedFestivalEvents = events.filter(row => row.verification_status === 'verified' && row.event_name).map(row => ({ ...row, 'Nama Festival / Platform': row.event_name, 'Jenis': row.event_type || 'Festival / acara', 'Kota / Basis': row.city_or_region || row.venue_or_address || 'Lokasi belum tercatat', 'Poster URL': row.poster_url || '' }));
     db.homeFestivalEvents = events
@@ -2446,6 +2455,26 @@ function App() {
     const [filmCategory, setFilmCategory] = useState('Semua'), [archiveCategory, setArchiveCategory] = useState('Semua'), [period, setPeriod] = useState('Semua tahun'), [sort, setSort] = useState('Terlama');
     const [orgFilter, setOrgFilter] = useState('Semua'), [festivalTab, setFestivalTab] = useState('Semua');
     const [slide, setSlide] = useState(0), [selectedFilm, setSelectedFilm] = useState(null), [selectedOrg, setSelectedOrg] = useState(null), [selectedCreator, setSelectedCreator] = useState(null), [selectedFestival, setSelectedFestival] = useState(null), [modal, setModal] = useState('');
+    useEffect(() => {
+      if (!selectedOrg || !selectedOrg.organizationId || EDITOR_PREVIEW) return;
+      let active = true;
+      fetch(API + '/api/v1/organizations?limit=200', { cache: 'no-store' })
+        .then(response => response.ok ? response.json() : Promise.reject(new Error('Profil organisasi tidak dapat dimuat.')))
+        .then(payload => {
+          if (!active) return;
+          const rows = Array.isArray(payload.results) ? payload.results : [];
+          const record = rows.find(row => String(row.organization_id || '') === String(selectedOrg.organizationId));
+          if (!record) return;
+          setSelectedOrg(current => current && String(current.organizationId || '') === String(record.organization_id)
+            ? { ...current, ...record, organizationId: record.organization_id, name: record.organization_name || current.name,
+                type: record.organization_type || current.type, city: record.city_or_base || current.city,
+                website: record.official_website || current.website, logoUrl: record.logo_url || current.logoUrl,
+                socialLinks: Array.isArray(record.social_links) ? record.social_links : [] }
+            : current);
+        })
+        .catch(error => console.warn('AnimaSipar: tautan sosial organisasi belum dapat dimuat.', error));
+      return () => { active = false; };
+    }, [selectedOrg?.organizationId]);
     useEffect(() => {
       if (!selectedOrg) return;
       const previousBodyOverflow = document.body.style.overflow;
@@ -3069,22 +3098,27 @@ function App() {
     };
     const orgSocialItems = org => {
       const fields = {
+        website: ['websiteUrl','website_url','official_website','website','url'],
+        youtube: ['youtubeUrl','youtube_url','youtube'],
         instagram: ['instagramUrl','instagram_url','instagram'],
         facebook: ['facebookUrl','facebook_url','facebook'],
-        website: ['websiteUrl','website_url','website','url'],
+        tiktok: ['tiktokUrl','tiktok_url','tiktok'],
+        x: ['xUrl','x_url','twitter_url','twitter'],
+        linkedin: ['linkedinUrl','linkedin_url','linkedin'],
         phone: ['phone','phoneNumber','phone_number','telephone','telephone_number']
       };
-      const links = Array.isArray(org.links) ? org.links : [];
+      const links = Array.isArray(org.social_links) ? org.social_links : (Array.isArray(org.socialLinks) ? org.socialLinks : (Array.isArray(org.links) ? org.links : []));
+      const labels = { website:'Website', youtube:'YouTube', instagram:'Instagram', facebook:'Facebook', tiktok:'TikTok', x:'X', linkedin:'LinkedIn', phone:'Telepon' };
       return Object.entries(fields).map(([key, names]) => {
         let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
-        if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
+        if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase().replace(/[^a-z]/g, '') === key)?.url || '';
         value = String(value || '').trim();
-        const label = key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
         let href = '';
         if (/^https?:\/\//i.test(value)) href = value;
         else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
-        return { key, label, value: value || 'Belum tercatat', href };
-      });
+        if (!href) return null;
+        return { key, label: labels[key], value, href };
+      }).filter(Boolean);
     };
     const logoButton = (org, small = false, dock = false, logoIndex = 0) => {
         if (!org)

@@ -385,6 +385,16 @@ async function ensureArchiveOrganizationMetadata(db) {
     social_account_text TEXT,
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )`).run();
+  await db.prepare(`CREATE TABLE IF NOT EXISTS organization_social_links (
+    organization_id TEXT NOT NULL REFERENCES organizations(organization_id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('website','youtube','instagram','facebook','tiktok','x','linkedin','other')),
+    url TEXT NOT NULL,
+    verification_status TEXT NOT NULL DEFAULT 'needs_review' CHECK (verification_status IN ('verified','partially_verified','needs_review','rejected')),
+    evidence_notes TEXT NOT NULL DEFAULT '',
+    source_batch TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (organization_id, provider)
+  )`).run();
   archiveOrganizationMetadataReady.add(db);
 }
 
@@ -414,9 +424,12 @@ function adminListWindow(url){
   const limit=all?10000:Math.max(1,Math.min(200,Math.trunc(Number(url.searchParams.get("limit")||100)||100)));
   const q=String(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_]/g,"");
   const pick=(name,allowed)=>{const value=String(url.searchParams.get(name)||"");return allowed.includes(value)?value:"";};
-  return {all,page,limit,offset:all?0:(page-1)*limit,q,
-    publication:pick("publication",["draft","published","archived"]),
-    verification:pick("verification",["needs_review","verified","unverified","rejected"])};
+  // "status" adalah parameter lama (halaman Admin yang masih ter-cache) dan status kegiatan.
+  const status=String(url.searchParams.get("status")||"").trim().slice(0,40);
+  const publications=["draft","published","archived"],verifications=["needs_review","pending","verified","unverified","rejected"];
+  return {all,page,limit,offset:all?0:(page-1)*limit,q,status,
+    publication:pick("publication",publications)||(publications.includes(status)?status:""),
+    verification:pick("verification",verifications)||(verifications.includes(status)?status:"")};
 }
 function adminSearchFilter(q,fields){
   if(!q)return {sql:"",binds:[]};
@@ -431,7 +444,9 @@ function adminListFilter(page,alias,fields,kind){
     else{where.push(alias+".archived_at IS NULL AND "+alias+".publication_status=?");binds.push(page.publication);}
   }
   if(page.verification){where.push(alias+".verification_status=?");binds.push(page.verification);}
-  const key=[kind,page.q.toLocaleLowerCase("id-ID"),page.publication,page.verification].join("|");
+  if(kind!=="films"&&page.status==="archived") where.push(alias+".archived_at IS NOT NULL");
+  if(kind==="events"&&["upcoming","ongoing","completed","cancelled"].includes(page.status)){where.push(alias+".status=?");binds.push(page.status);}
+  const key=[kind,page.q.toLocaleLowerCase("id-ID"),page.publication,page.verification,page.status].join("|");
   return {sql:where.length?" WHERE "+where.join(" AND "):"",binds,key};
 }
 // Ringkasan seluruh database (bukan hanya halaman yang tampil).
@@ -498,8 +513,8 @@ async function listAdminRows(db, kind, url) {
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
-      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${orgWhereSql}
+      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...orgStatusBinds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   } else {
     const search=adminListFilter(page,"e",["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"],"events");
@@ -511,7 +526,7 @@ async function listAdminRows(db, kind, url) {
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM festival_events e${eventWhereSql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...eventStatusBinds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   }
   if(page.all)total=results.length;
@@ -1567,12 +1582,28 @@ async function handleAdmin(request, env, db, url, origin) {
       const publicUrl=Object.prototype.hasOwnProperty.call(body,"public_url")?String(body.public_url||"").trim():String(asset.public_url||"");
       const sourceUrl=Object.prototype.hasOwnProperty.call(body,"source_url")?String(body.source_url||"").trim():String(asset.source_url||"");
       const altText=Object.prototype.hasOwnProperty.call(body,"alt_text")?String(body.alt_text||"").trim():String(asset.alt_text||"");
-      if(publicUrl&&!validImageUrl(publicUrl)) return json({error:"URL gambar harus HTTPS dan mengarah ke file gambar langsung."},400,origin);
+      const urlProblem=publicUrl&&!posterIsArchivedPath(publicUrl)?imageReferenceUrlProblem(publicUrl):"";
+      if(urlProblem) return json({error:urlProblem},400,origin);
       if(sourceUrl&&!validHttps(sourceUrl)) return json({error:"URL sumber harus menggunakan HTTPS."},400,origin);
       if(altText.length>500) return json({error:"Alt text maksimal 500 karakter."},400,origin);
-      const result=await db.prepare("UPDATE media_assets SET public_url=?,source_url=?,alt_text=?,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL")
+      // Status hak melekat pada file tertentu; ganti file berarti harus diperiksa ulang.
+      const licenseReset=publicUrl!==String(asset.public_url||"")?",license_status='unknown'":"";
+      const result=await db.prepare("UPDATE media_assets SET public_url=?,source_url=?,alt_text=?,approval_status='pending'"+licenseReset+",updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL")
         .bind(publicUrl,sourceUrl,altText,assetId).run();
       return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:"pending",message:"Informasi media diperbarui dan dikembalikan ke antrean review."},200,origin):json({error:"Media tidak ditemukan."},404,origin);
+    }
+    if(Object.prototype.hasOwnProperty.call(body,"license_status")){
+      const license=String(body.license_status||"");
+      if(!DOC_RIGHTS.has(license)) return json({error:"Status hak/lisensi tidak valid."},400,origin);
+      const evidence=String(asset.source_url||"");
+      if(DOC_PUBLIC_RIGHTS.includes(license)&&!validHttps(evidence)) return json({error:"Isi URL sumber (HTTPS) dulu sebagai dasar status hak ini."},409,origin);
+      const result=await db.prepare("UPDATE media_assets SET license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(license,assetId).run();
+      if(!result.meta?.changes) return json({error:"Media tidak ditemukan."},404,origin);
+      const note="Status hak media "+assetId+": "+(asset.license_status||"unknown")+" -> "+license;
+      console.log("AnimaSipar rights review:",note);
+      const owner=await db.prepare("SELECT entity_id FROM media_assets WHERE asset_id=?").bind(assetId).first();
+      const recorded=await v8RecordProvenanceIfAvailable(db,{entityType:asset.entity_type==="event"?"festival":asset.entity_type,entityId:owner?.entity_id,eventType:"rights_reviewed",sourceUrl:evidence,sourceTitle:"Tinjauan hak media",evidenceSummary:note});
+      return json({ok:true,asset_id:assetId,license_status:license,history_recorded:recorded,message:"Status hak disimpan."},200,origin);
     }
     const approval=String(body.approval_status||"");
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status penayangan media tidak valid."},400,origin);
@@ -3821,6 +3852,19 @@ async function handleRequest(request, env) {
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
         const results=[...(r.results||[])];
+        const linkedIds=results.map(row=>row.organization_id).filter(Boolean);
+        if(linkedIds.length){
+          const placeholders=linkedIds.map(()=>"?").join(",");
+          const socialRows=await db.prepare(`SELECT organization_id,provider,url,verification_status,evidence_notes
+            FROM organization_social_links WHERE organization_id IN (${placeholders}) AND verification_status IN ('verified','partially_verified')
+            ORDER BY CASE provider WHEN 'website' THEN 0 WHEN 'youtube' THEN 1 WHEN 'instagram' THEN 2 WHEN 'facebook' THEN 3 ELSE 4 END`).bind(...linkedIds).all();
+          const byOrganization=new Map();
+          for(const link of socialRows.results||[]){
+            if(!byOrganization.has(link.organization_id))byOrganization.set(link.organization_id,[]);
+            byOrganization.get(link.organization_id).push(link);
+          }
+          for(const row of results)row.social_links=byOrganization.get(row.organization_id)||[];
+        }
         if(group==="studio"&&q){
           const studioLike="%"+q.replace(/[%_]/g,"")+"%";
           const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();

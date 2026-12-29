@@ -37,6 +37,9 @@ jobs:
       - name: Check API Worker syntax
         run: node --check api/animasipar-api-worker-system-v1.js
 
+      - name: Check API Worker for undefined names
+        run: npx --yes eslint@9.39.5 --no-config-lookup --rule no-undef:error --global fetch,Response,Request,URL,URLSearchParams,crypto,console,btoa,atob,TextEncoder,TextDecoder,ReadableStream,setTimeout,clearTimeout,AbortController,FormData,Headers api/animasipar-api-worker-system-v1.js
+
       - name: Check browser date picker syntax
         run: node --check website/date-picker.js
 
@@ -54,6 +57,9 @@ jobs:
 
       - name: Test scheduled poster backup
         run: node scripts/check_scheduled_backup.mjs
+
+      - name: Test media licence review
+        run: node scripts/check_media_license.mjs
 
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
