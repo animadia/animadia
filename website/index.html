@@ -2218,6 +2218,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           // Approved logo assets can be shown for known archive identities even while profile verification is pending.
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
+          if (Array.isArray(row.social_links) && row.social_links.length) existing.socialLinks = row.social_links;
           if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
           existing.organizationId = row.organization_id || existing.organizationId || '';
           existing.profileSlug = row.profile_slug || existing.profileSlug || '';
@@ -2226,13 +2227,14 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           if (isVerified) existing.social = row.archive_social_account || existing.social || '';
         } else if (isVerified) db.studios.push({ No: '', 'Nama Studio': row.organization_name, organizationId: row.organization_id, profileSlug: row.profile_slug || '',
           Jenis: row.organization_type || 'Studio', 'Kota / Basis': row.city_or_base || row.address || '—',
-          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
+          'Judul / Catatan': row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '', socialLinks: row.social_links || [] });
       } else if (group === 'education') {
         const existing = db.campuses.find(x => String(x.organizationId||'') === String(row.organization_id)) || db.campuses.find(x => norm(x['Nama']) === norm(row.organization_name));
         if (existing) {
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
           if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
+          if (Array.isArray(row.social_links) && row.social_links.length) existing.socialLinks = row.social_links;
           if (isVerified) existing.social = row.archive_social_account || existing.social || '';
         } else if (isVerified) db.campuses.push({ No: '', Nama: row.organization_name,
           Jenis: row.organization_type || 'Kampus', Kota: row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
@@ -2242,6 +2244,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           if (row.logo_url) existing.logoUrl = row.logo_url;
           if (row.logo_alt_text) existing.logoAltText = row.logo_alt_text;
           if (row.logo_source_url) existing.logoSourceUrl = row.logo_source_url;
+          if (Array.isArray(row.social_links) && row.social_links.length) existing.socialLinks = row.social_links;
           existing.organizationId = row.organization_id || existing.organizationId || '';
           existing.profileSlug = row.profile_slug || existing.profileSlug || '';
           if (isVerified) existing.social = row.archive_social_account || existing.social || '';
@@ -3069,17 +3072,18 @@ function App() {
     };
     const orgSocialItems = org => {
       const fields = {
+        youtube: ['youtubeUrl','youtube_url','youtube'],
         instagram: ['instagramUrl','instagram_url','instagram'],
         facebook: ['facebookUrl','facebook_url','facebook'],
-        website: ['websiteUrl','website_url','website','url'],
+        website: ['websiteUrl','website_url','official_website','website','url'],
         phone: ['phone','phoneNumber','phone_number','telephone','telephone_number']
       };
-      const links = Array.isArray(org.links) ? org.links : [];
+      const links = Array.isArray(org.social_links) ? org.social_links : (Array.isArray(org.socialLinks) ? org.socialLinks : (Array.isArray(org.links) ? org.links : []));
       return Object.entries(fields).map(([key, names]) => {
         let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
         if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
         value = String(value || '').trim();
-        const label = key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
+        const label = key === 'youtube' ? 'YouTube' : key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
         let href = '';
         if (/^https?:\/\//i.test(value)) href = value;
         else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
