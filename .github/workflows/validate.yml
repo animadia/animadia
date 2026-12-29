@@ -58,6 +58,11 @@ jobs:
       - name: Test media licence review
         run: node scripts/check_media_license.mjs
 
+      - name: Test per-file asset backup
+        run: |
+          node scripts/check_asset_backup.mjs
+          node --check website/admin-backup.js
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
 

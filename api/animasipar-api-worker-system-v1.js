@@ -1304,6 +1304,131 @@ async function uploadProfileMedia(request,env,db,origin){
   return json({ok:true,url:publicUrl,asset_role:role,mime_type:mime,file_size_bytes:file.size},201,origin);
 }
 
+// ── Backup aset (poster & logo): satu file per permintaan, tanpa jadwal massal ──
+// Salinan disimpan di branch terpisah sehingga tidak pernah ikut terbit di website.
+const ASSET_BACKUP_BRANCH = "animasipar-asset-backup";
+
+async function assetBackupReady(db) {
+  return Boolean(await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='asset_backups'").first());
+}
+
+async function assetBackupBytes(env, publicUrl) {
+  const url = String(publicUrl || "");
+  let path = url;
+  if (url.startsWith(SITE_ORIGIN + "/")) path = url.slice(SITE_ORIGIN.length);
+  let bytes;
+  if (url.startsWith(API_ORIGIN + "/media/")) {
+    if (!env.MEDIA) throw new Error("Penyimpanan R2 belum aktif.");
+    const object = await env.MEDIA.get(url.slice((API_ORIGIN + "/media/").length).split(/[?#]/)[0]);
+    if (!object) throw new Error("File tidak ditemukan di R2.");
+    if (object.size > POSTER_MIGRATION_MAX_BYTES) throw new Error("File lebih dari 1 MB.");
+    bytes = new Uint8Array(await object.arrayBuffer());
+  } else if (path.startsWith("/assets/")) {
+    // Aset situs dibaca dari repositori; Worker tidak bisa mengambil Worker lain di workers.dev.
+    const clean = path.split(/[?#]/)[0];
+    if (clean.includes("..")) throw new Error("Jalur aset tidak valid.");
+    const file = await posterGithubApi(env, "/repos/" + posterGithubRepository(env) + "/contents/website" + clean + "?ref=main");
+    if (!file.content) throw new Error("File tidak ditemukan di repositori atau lebih dari 1 MB.");
+    bytes = Uint8Array.from(atob(String(file.content).replace(/\s/g, "")), c => c.charCodeAt(0));
+  } else {
+    return downloadPosterImage(url);
+  }
+  const type = posterImageType(bytes);
+  if (!type || bytes.length > POSTER_MIGRATION_MAX_BYTES) throw new Error("File bukan PNG/JPG/WebP atau lebih dari 1 MB.");
+  return { bytes, mime: type.mime, extension: type.extension, size: bytes.length };
+}
+
+async function assetBackupBranch(env) {
+  const repo = "/repos/" + posterGithubRepository(env);
+  if (await posterGithubGetRef(env, ASSET_BACKUP_BRANCH)) return;
+  const main = await posterGithubApi(env, repo + "/git/ref/heads/main");
+  try {
+    await posterGithubApi(env, repo + "/git/refs", "POST", { ref: "refs/heads/" + ASSET_BACKUP_BRANCH, sha: main.object.sha });
+  } catch (error) {
+    if (error.status !== 422) throw error;
+  }
+}
+
+async function backupOneAsset(env, db, assetId) {
+  const asset = await db.prepare("SELECT * FROM media_assets WHERE asset_id=?").bind(assetId).first();
+  if (!asset) return { status: 404, body: { error: "Aset tidak ditemukan." } };
+  const source = String(asset.public_url || "");
+  // Baris yang belum berhasil dipakai ulang agar percobaan ulang tidak menggandakan log.
+  let row = await db.prepare("SELECT * FROM asset_backups WHERE asset_id=? AND source_url=? AND status<>'success' ORDER BY created_at DESC LIMIT 1").bind(assetId, source).first();
+  const done = await db.prepare("SELECT * FROM asset_backups WHERE asset_id=? AND source_url=? AND status='success' ORDER BY updated_at DESC LIMIT 1").bind(assetId, source).first();
+
+  async function record(values) {
+    const data = { file_name: "", mime_type: "", file_size_bytes: 0, sha256: "", backup_path: "", reason: "", ...values };
+    if (!row) {
+      row = { backup_id: "backup_" + crypto.randomUUID().replace(/-/g, "") };
+      await db.prepare("INSERT INTO asset_backups (backup_id,asset_id,entity_type,entity_id,asset_role,source_url,origin_url,status,sha256) VALUES (?,?,?,?,?,?,?,'pending','')")
+        .bind(row.backup_id, assetId, asset.entity_type, asset.entity_id, asset.asset_role, source, String(asset.source_url || "")).run();
+    }
+    await db.prepare("UPDATE asset_backups SET status=?,reason=?,file_name=?,mime_type=?,file_size_bytes=?,sha256=?,backup_path=?,attempts=attempts+?,updated_at=CURRENT_TIMESTAMP WHERE backup_id=?")
+      .bind(data.status, String(data.reason).slice(0, 300), data.file_name, data.mime_type, data.file_size_bytes, data.sha256, data.backup_path, data.attempted ? 1 : 0, row.backup_id).run();
+    return db.prepare("SELECT * FROM asset_backups WHERE backup_id=?").bind(row.backup_id).first();
+  }
+
+  const blocked = asset.archived_at ? "Aset sudah diarsipkan."
+    : !DOC_PUBLIC_RIGHTS.includes(asset.license_status) ? "Hak penggunaan belum jelas (" + (asset.license_status || "unknown") + ")."
+    : asset.approval_status !== "approved" ? "Media belum disetujui."
+    : !source ? "Aset tidak mempunyai URL." : "";
+  if (blocked) {
+    // Riwayat salinan yang sudah berhasil tidak ditimpa.
+    return { status: 409, body: { error: blocked, backup: done && !row ? done : await record({ status: "skipped", reason: blocked }) } };
+  }
+
+  try {
+    const image = await assetBackupBytes(env, source);
+    const digest = await crypto.subtle.digest("SHA-256", image.bytes);
+    const sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+    const same = await db.prepare("SELECT * FROM asset_backups WHERE asset_id=? AND source_url=? AND sha256=? AND status='success'").bind(assetId, source, sha).first();
+    if (same) {
+      if (row) await record({ status: "skipped", reason: "Sudah tercadang pada " + same.updated_at });
+      return { status: 200, body: { ok: true, already_backed_up: true, backup: same } };
+    }
+
+    const safe = value => String(value || "").replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80);
+    const fileName = sha + "." + image.extension;
+    const path = ["backups", safe(asset.entity_type), safe(asset.entity_id), safe(asset.asset_role), fileName].join("/");
+    const contents = "/repos/" + posterGithubRepository(env) + "/contents/" + path;
+    await assetBackupBranch(env);
+    // Nama file = checksum: file yang sudah ada berisi sama dan tidak pernah ditimpa.
+    try {
+      await posterGithubApi(env, contents + "?ref=" + ASSET_BACKUP_BRANCH);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      await posterGithubApi(env, contents, "PUT", { message: "Backup aset " + safe(assetId), content: posterBytesBase64(image.bytes), branch: ASSET_BACKUP_BRANCH });
+    }
+    const saved = await record({ status: "success", attempted: true, file_name: fileName, mime_type: image.mime, file_size_bytes: image.size, sha256: sha, backup_path: path });
+    return { status: 201, body: { ok: true, backup: saved } };
+  } catch (error) {
+    const reason = String(error?.message || error).slice(0, 300);
+    return { status: 502, body: { error: reason, backup: await record({ status: "failed", attempted: true, reason }) } };
+  }
+}
+
+async function handleAssetBackups(request, env, db, url, origin) {
+  if (!await assetBackupReady(db)) {
+    return json({ ok: false, ready: false, error: "Tabel log belum ada. Backup D1, lalu jalankan database/migrations/0015_asset_backups.sql." }, request.method === "GET" ? 200 : 409, origin);
+  }
+  if (request.method === "GET") {
+    const results = await db.prepare("SELECT * FROM asset_backups ORDER BY updated_at DESC,backup_id LIMIT 100").all();
+    const candidates = await db.prepare(`SELECT m.asset_id,m.entity_type,m.entity_id,m.asset_role,m.public_url,m.license_status FROM media_assets m
+      WHERE m.archived_at IS NULL AND m.approval_status='approved' AND m.license_status IN (${DOC_PUBLIC_RIGHTS.map(() => "?").join(",")})
+        AND NOT EXISTS (SELECT 1 FROM asset_backups b WHERE b.asset_id=m.asset_id AND b.source_url=m.public_url AND b.status='success')
+      ORDER BY m.updated_at DESC LIMIT 50`).bind(...DOC_PUBLIC_RIGHTS).all();
+    return json({ ok: true, ready: true, results: results.results || [], candidates: candidates.results || [] }, 200, origin);
+  }
+  if (request.method !== "POST") return json({ error: "Metode tidak didukung." }, 405, origin);
+  const body = await request.json().catch(() => ({}));
+  if (body.rights_acknowledged !== true) return json({ error: "Konfirmasi hak penggunaan diperlukan." }, 400, origin);
+  const assetId = String(body.asset_id || "").trim();
+  if (!assetId || Array.isArray(body.asset_id)) return json({ error: "Isi satu asset_id." }, 400, origin);
+  const result = await backupOneAsset(env, db, assetId);
+  return json(result.body, result.status, origin);
+}
+
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
   if (request.method !== "GET") adminListCountCache.clear();
@@ -1367,6 +1492,7 @@ async function handleAdmin(request, env, db, url, origin) {
     return await handlePosterMigrationPublish(request, env, db, origin);
   }
 
+  if (url.pathname === "/api/v1/admin/asset-backups") return handleAssetBackups(request, env, db, url, origin);
   if (url.pathname === "/api/v1/admin/media-audit" && request.method === "GET") {
     const blocked = await requireV6(db, origin);
     if (blocked) return blocked;
