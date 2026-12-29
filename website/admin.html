@@ -876,7 +876,7 @@ let key='',kind='films',rows=[],editing=null,importPlan=[],adminPage=1,adminSear
 const selectedFilms=new Map();
 let bulkFilmActionInFlight=false;
 let reviewIsOpen=false,reviewLoadInFlight=false;
-const ADMIN_PAGE_SIZE=20;
+const ADMIN_PAGE_SIZE=100;
 const configs={
  films:{title:'Data film',singular:'film',id:'film_id',required:['title'],assetRole:'poster',entity:'film',fields:[
   ['title','Judul film','text',true],['legacy_no','Nomor arsip','text'],['release_year','Tahun rilis','number'],['year_or_period_note','Catatan tahun/periode','text'],['production_category','Kategori produksi','text'],['legacy_creator_text','Sutradara / Kreator','personsearch'],['creator_profile_username','Profil Kreator terhubung','hidden'],['creator_person_id','ID orang arsip','hidden'],['legacy_studio_text','Studio / institusi','studiosearch'],['studio_organization_id','Profil studio terhubung','hidden'],['studio_profile_slug','Alamat profil studio','hidden'],['festival_or_path','Festival / jalur','text'],['trailer_url','Tautan teaser / trailer YouTube','youtube'],['official_watch_url','Tautan tonton resmi','url'],['poster_url','Link poster / gambar (HTTPS)','imageurl'],['poster_alt_text','Deskripsi poster (alt text)','text'],['poster_file','Unggah poster dari komputer (opsional)','file','image/png,image/jpeg,image/webp,image/gif'],['banner_file','Unggah banner dari komputer (opsional)','file','image/png,image/jpeg,image/webp'],['banner_url','Link banner slide beranda (HTTPS, landscape)','imageurl'],['video_url','Embed video YouTube / Vimeo atau file video (HTTPS)','url'],['main_video_file','Unggah video slide / beranda (opsional)','file','video/mp4,video/webm,video/quicktime'],['imdb_rating','Rating IMDb (0–10)','number'],['imdb_votes','Jumlah suara IMDb','number'],['letterboxd_rating','Rating Letterboxd (0–5)','number'],['letterboxd_votes','Jumlah rating Letterboxd','number'],['source_url','URL sumber referensi','url'],['source_title','Nama / judul sumber','text'],['source_label','Label sumber','text'],['studio_social_handle','Akun studio / tim','text'],['creator_social_handle','Akun sutradara / kreator','text'],['poster_reference_notes','Catatan referensi poster','textarea'],['trailer_reference_notes','Catatan trailer / tautan','textarea'],['synopsis','Sinopsis','textarea'],['verification_status','Status verifikasi','select',['unverified','needs_review','verified','rejected']],['publication_status','Status publikasi','select',['draft','published','archived']]
@@ -1019,7 +1019,7 @@ const ADMIN_TABLE_COLUMNS={
  accounts:[['full_name','Nama pengguna','title'],['username','Username','username'],['account_type','Jenis akun','text'],['account_status','Status akun','status'],['verification_status','Verifikasi','status'],['claim_status','Klaim profil','status'],['created_at','Terdaftar','date']]
 };
 function adminStatusValue(row){
- return String(row.verification_status||row.publication_status||row.membership_status||row.request_status||row.moderation_status||row.approval_status||row.status||row.account_status||'').toLowerCase();
+ return String(kind==='films'?(row.publication_status||row.verification_status||''):(row.verification_status||row.publication_status||row.membership_status||row.request_status||row.moderation_status||row.approval_status||row.status||row.account_status||'')).toLowerCase();
 }
 function adminStatusLabel(value){
  const labels={needs_review:'Perlu ditinjau',pending:'Menunggu',verified:'Terverifikasi',unverified:'Belum diverifikasi',rejected:'Ditolak',published:'Terbit',draft:'Draft',archived:'Diarsipkan',active:'Aktif',suspended:'Ditangguhkan',upcoming:'Akan datang',ongoing:'Berlangsung',completed:'Selesai',cancelled:'Dibatalkan',approved:'Disetujui',hidden:'Disembunyikan',unknown:'Belum diatur',permission_granted:'Izin diberikan',licensed:'Berlisensi',public_domain:'Domain publik'};
@@ -1369,7 +1369,7 @@ async function loadRows(targetPage=adminPage){
  $('listTitle').textContent=cfg.title;
  $('newBtn').classList.toggle('hidden',userMode);$('importBtn').classList.toggle('hidden',userMode);$('exportBtn').classList.toggle('hidden',userMode);
  $('adminStatusFilter').querySelectorAll('option').forEach(option=>{option.hidden=userMode&&['published','draft','archived'].includes(option.value);});
- $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan 20 data per halaman.'+(requestedKind==='films'?' Website hanya menampilkan film Published + Verified + belum diarsipkan. Status poster dijelaskan terpisah.':'');
+ $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan 100 data per halaman.'+(requestedKind==='films'?' Website hanya menampilkan film Published + Verified + belum diarsipkan. Status poster dijelaskan terpisah.':'');
  if(cached&&Date.now()-cached.savedAt<=30_000){
   if(requestVersion!==loadRowsSequence||requestedKind!==kind)return;
   rows=cached.rows;adminTotal=cached.total;staleListData=false;renderRows();
@@ -1381,7 +1381,7 @@ async function loadRows(targetPage=adminPage){
  try{
   const params=new URLSearchParams({page:String(pageNumber),limit:String(ADMIN_PAGE_SIZE)});
   if(requestedQuery)params.set('q',requestedQuery);
-  if(userMode&&statusFilter){if(['active','suspended'].includes(statusFilter))params.set('account_status',statusFilter);else params.set('status',statusFilter);}
+  if(statusFilter){if(userMode&&['active','suspended'].includes(statusFilter))params.set('account_status',statusFilter);else params.set('status',statusFilter);}
   const data=await request((userMode?'/api/v1/admin/accounts':'/api/v1/admin/'+requestedKind)+'?'+params.toString());
   if(requestVersion!==loadRowsSequence||requestedKind!==kind||requestedQuery!==adminSearchTerm.trim())return;
   rows=unwrap(data);if(userMode){const uniqueUsers=new Map();for(const row of rows){const prior=uniqueUsers.get(row.account_id);if(!prior||(row.claim_status==='pending'&&prior.claim_status!=='pending'))uniqueUsers.set(row.account_id,row);}rows=[...uniqueUsers.values()];}adminTotal=Number(data.total??data.count??rows.length);staleListData=false;

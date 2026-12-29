@@ -413,7 +413,8 @@ function adminListWindow(url){
   const page=Math.max(1,Math.min(100000,Math.trunc(Number(url.searchParams.get("page")||1)||1)));
   const limit=all?10000:Math.max(1,Math.min(100,Math.trunc(Number(url.searchParams.get("limit")||20)||20)));
   const q=String(url.searchParams.get("q")||"").trim().slice(0,100).replace(/[%_]/g,"");
-  return {all,page,limit,offset:all?0:(page-1)*limit,q};
+  const status=String(url.searchParams.get("status")||"").trim().slice(0,40);
+  return {all,page,limit,offset:all?0:(page-1)*limit,q,status};
 }
 function adminSearchFilter(q,fields){
   if(!q)return {sql:"",binds:[]};
@@ -425,8 +426,11 @@ async function listAdminRows(db, kind, url) {
   if (kind === "films") {
     await ensureArchiveFilmMetadata(db);
     const search=adminSearchFilter(page.q,["f.title","f.film_id","f.legacy_no","f.legacy_creator_text","f.legacy_studio_text","f.production_category","f.publication_status","f.verification_status","f.year_or_period_note","CAST(f.release_year AS TEXT)"]);
+    const statusSql=page.status==="draft"||page.status==="published"||page.status==="archived"?" AND f.publication_status=?":"";
+    const statusBinds=statusSql?[page.status]:[];
+    const whereSql=search.sql?search.sql+statusSql:(statusSql?" WHERE "+statusSql.slice(5):"");
     if(!page.all){
-      total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM films f"+search.sql).bind(...search.binds));
+      total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID")+"|"+page.status,db.prepare("SELECT COUNT(*) AS total FROM films f"+whereSql).bind(...search.binds,...statusBinds));
     }
     const result=await db.prepare(`SELECT f.*,am.studio_social_handle,am.creator_social_handle,am.poster_reference_notes,am.trailer_reference_notes,
     am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug,
@@ -455,8 +459,8 @@ async function listAdminRows(db, kind, url) {
         ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id,
       (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id${search.sql}
-      ORDER BY f.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id${whereSql}
+      ORDER BY f.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...statusBinds,page.all?10000:page.limit,page.offset).all();
     results=await attachV7FilmBanners(db,result.results||[]);
   } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
