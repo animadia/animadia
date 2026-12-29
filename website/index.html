@@ -3111,13 +3111,14 @@ function App() {
       const labels = { website:'Website', youtube:'YouTube', instagram:'Instagram', facebook:'Facebook', tiktok:'TikTok', x:'X', linkedin:'LinkedIn', phone:'Telepon' };
       return Object.entries(fields).map(([key, names]) => {
         let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
-        if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
+        if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase().replace(/[^a-z]/g, '') === key)?.url || '';
         value = String(value || '').trim();
         let href = '';
         if (/^https?:\/\//i.test(value)) href = value;
         else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
-        return { key, label: labels[key], value: value || 'Belum tercatat', href };
-      });
+        if (!href) return null;
+        return { key, label: labels[key], value, href };
+      }).filter(Boolean);
     };
     const logoButton = (org, small = false, dock = false, logoIndex = 0) => {
         if (!org)
