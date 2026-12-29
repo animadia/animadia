@@ -1633,7 +1633,7 @@ function reviewMediaCard(item){
    reviewButton('Sembunyikan','data-review-media-action="'+escapeHtml(item.asset_id)+'" data-approval="rejected"',true);
  }
  const note=direct?'Pratinjau gambar langsung tersedia. Pastikan gambar cocok dengan entri dan sumbernya dapat ditelusuri.':'URL ini bukan gambar langsung yang dapat dipratinjau. Perbaiki URL poster/logo pada entri terkait.';
- return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><div class="review-media-links">${links||'<span class="review-media-meta">Tautan sumber belum tersedia.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions">${actions}</div></article>`;
+ return `<article class="review-item"><div class="review-media-layout">${preview}<div><b>${escapeHtml(item.asset_role+' · '+entityType+': '+entityName)}</b><div class="review-meta">${escapeHtml(meta)}</div><label class="review-meta">Hak/lisensi: <select data-review-media-license="${escapeHtml(item.asset_id)}">${[['unknown','Belum diketahui'],['permission_granted','Ada izin pemilik'],['licensed','Berlisensi'],['public_domain','Domain publik'],['rejected','Tidak diizinkan']].map(([v,t])=>'<option value="'+v+'"'+((item.license_status||'unknown')===v?' selected':'')+'>'+t+'</option>').join('')}</select></label><div class="review-media-links">${links||'<span class="review-media-meta">Tautan sumber belum tersedia.</span>'}</div><p data-review-media-note="${escapeHtml(item.asset_id)}">${escapeHtml(note)}</p></div></div><div class="review-actions">${actions}</div></article>`;
 }
 
 let posterMigrationState = null;
@@ -1981,6 +1981,11 @@ async function loadReview(quiet=false){
    status('Informasi gambar diperbarui. Status dikembalikan ke Menunggu review.','ok');
    await loadReview();await refreshReviewBadge(false);
   }catch(error){status('Gagal memperbarui gambar: '+error.message,'bad');}
+ });
+ $('reviewPanel').querySelectorAll('[data-review-media-license]').forEach(select=>select.onchange=()=>{
+  const option=select.options[select.selectedIndex];
+  if(select.value!=='unknown'&&!confirm('Simpan status hak “'+option.text+'”? Pastikan URL sumber asli memang mendukungnya.')){loadReview();return;}
+  reviewAction('/api/v1/admin/media/'+encodeURIComponent(select.dataset.reviewMediaLicense),{license_status:select.value},'Status hak media disimpan.');
  });
  $('reviewPanel').querySelectorAll('[data-review-media-action]').forEach(b=>b.onclick=()=>{
   const assetId=b.dataset.reviewMediaAction,approval=b.dataset.approval;

@@ -1541,12 +1541,28 @@ async function handleAdmin(request, env, db, url, origin) {
       const publicUrl=Object.prototype.hasOwnProperty.call(body,"public_url")?String(body.public_url||"").trim():String(asset.public_url||"");
       const sourceUrl=Object.prototype.hasOwnProperty.call(body,"source_url")?String(body.source_url||"").trim():String(asset.source_url||"");
       const altText=Object.prototype.hasOwnProperty.call(body,"alt_text")?String(body.alt_text||"").trim():String(asset.alt_text||"");
-      if(publicUrl&&!validImageUrl(publicUrl)) return json({error:"URL gambar harus HTTPS dan mengarah ke file gambar langsung."},400,origin);
+      const urlProblem=publicUrl&&!posterIsArchivedPath(publicUrl)?imageReferenceUrlProblem(publicUrl):"";
+      if(urlProblem) return json({error:urlProblem},400,origin);
       if(sourceUrl&&!validHttps(sourceUrl)) return json({error:"URL sumber harus menggunakan HTTPS."},400,origin);
       if(altText.length>500) return json({error:"Alt text maksimal 500 karakter."},400,origin);
-      const result=await db.prepare("UPDATE media_assets SET public_url=?,source_url=?,alt_text=?,approval_status='pending',updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL")
+      // Status hak melekat pada file tertentu; ganti file berarti harus diperiksa ulang.
+      const licenseReset=publicUrl!==String(asset.public_url||"")?",license_status='unknown'":"";
+      const result=await db.prepare("UPDATE media_assets SET public_url=?,source_url=?,alt_text=?,approval_status='pending'"+licenseReset+",updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL")
         .bind(publicUrl,sourceUrl,altText,assetId).run();
       return result.meta?.changes?json({ok:true,asset_id:assetId,approval_status:"pending",message:"Informasi media diperbarui dan dikembalikan ke antrean review."},200,origin):json({error:"Media tidak ditemukan."},404,origin);
+    }
+    if(Object.prototype.hasOwnProperty.call(body,"license_status")){
+      const license=String(body.license_status||"");
+      if(!DOC_RIGHTS.has(license)) return json({error:"Status hak/lisensi tidak valid."},400,origin);
+      const evidence=String(asset.source_url||"");
+      if(DOC_PUBLIC_RIGHTS.includes(license)&&!validHttps(evidence)) return json({error:"Isi URL sumber (HTTPS) dulu sebagai dasar status hak ini."},409,origin);
+      const result=await db.prepare("UPDATE media_assets SET license_status=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=? AND archived_at IS NULL").bind(license,assetId).run();
+      if(!result.meta?.changes) return json({error:"Media tidak ditemukan."},404,origin);
+      const note="Status hak media "+assetId+": "+(asset.license_status||"unknown")+" -> "+license;
+      console.log("AnimaSipar rights review:",note);
+      const owner=await db.prepare("SELECT entity_id FROM media_assets WHERE asset_id=?").bind(assetId).first();
+      const recorded=await v8RecordProvenanceIfAvailable(db,{entityType:asset.entity_type==="event"?"festival":asset.entity_type,entityId:owner?.entity_id,eventType:"rights_reviewed",sourceUrl:evidence,sourceTitle:"Tinjauan hak media",evidenceSummary:note});
+      return json({ok:true,asset_id:assetId,license_status:license,history_recorded:recorded,message:"Status hak disimpan."},200,origin);
     }
     const approval=String(body.approval_status||"");
     if(!["pending","approved","rejected"].includes(approval)) return json({error:"Status penayangan media tidak valid."},400,origin);
