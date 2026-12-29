@@ -810,7 +810,7 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
   </div>
 </section>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
-<div class="list-tools" id="listTools"><label class="admin-search"><span>⌕</span><input id="adminSearch" type="search" placeholder="Cari judul, nama, ID, jenis, atau status…"></label><label class="admin-status-filter"><span>Status</span><select id="adminStatusFilter" aria-label="Filter status pada halaman ini"><option value="">Semua status</option><option value="needs_review">Perlu ditinjau</option><option value="pending">Menunggu</option><option value="verified">Terverifikasi</option><option value="unverified">Belum diverifikasi</option><option value="rejected">Ditolak</option><option value="published">Terbit</option><option value="draft">Draft</option><option value="archived">Arsip</option><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option></select></label><div id="paginationTop" class="pagination"></div></div>
+<div class="list-tools" id="listTools"><label class="admin-search"><span>⌕</span><input id="adminSearch" type="search" placeholder="Cari judul, nama, ID, jenis, atau status…"></label><label class="admin-status-filter"><span>Status</span><select id="adminStatusFilter" aria-label="Filter status pada halaman ini"><option value="">Semua status</option><option value="needs_review">Perlu ditinjau</option><option value="pending">Menunggu</option><option value="verified">Terverifikasi</option><option value="unverified">Belum diverifikasi</option><option value="rejected">Ditolak</option><option value="published">Terbit</option><option value="draft">Draft</option><option value="archived">Arsip</option><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option><option value="upcoming">Akan datang</option><option value="ongoing">Berlangsung</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></label><div id="paginationTop" class="pagination"></div></div>
 <div class="film-bulk-toolbar hidden" id="filmBulkToolbar">
   <div class="film-bulk-selection">
     <label class="bulk-select-all"><input type="checkbox" id="filmSelectAllPage"><span>Pilih semua di halaman ini</span></label>
@@ -1112,8 +1112,7 @@ function renderRows(){
  const totalPages=Math.max(1,Math.ceil(total/ADMIN_PAGE_SIZE));
  adminPage=Math.min(Math.max(1,adminPage),totalPages);
  const start=(adminPage-1)*ADMIN_PAGE_SIZE;
- let visible=allRows;
- if(kind!=='accounts'&&statusFilter)visible=visible.filter(row=>adminStatusValue(row)===statusFilter);
+ const visible=allRows;
  if(kind==='films')allRows.forEach(row=>{const id=String(idOf(row)||'');if(id&&selectedFilms.has(id))selectedFilms.set(id,row);});
  const pageSummary=total?'Menampilkan '+(start+1)+'–'+(start+visible.length)+' dari '+total.toLocaleString('id-ID')+' data · halaman '+adminPage+' dari '+totalPages:'Tidak ada data yang cocok dengan pencarian.';
  let statusSummary='';
@@ -1132,7 +1131,7 @@ function renderRows(){
   }
   statusSummary='\nRingkasan halaman ini: Layak tampil publik (Verified + Published): '+counts.publicReady+' · '+counts.publishedAwaitingVerification+' terbit belum Verified · '+counts.draft+' draft · '+counts.archived+' arsip · '+counts.needsReview+' perlu review.\nPoster halaman ini: '+counts.posterApproved+' disetujui · '+counts.posterPending+' menunggu · '+counts.posterRejected+' ditolak · '+counts.posterMissing+' belum ada.';
  }
- $('listSummary').textContent=pageSummary+statusSummary+(statusFilter?' · Filter status: '+adminStatusLabel(statusFilter)+' pada hasil yang dimuat':'')+(staleListData?' · Cache lama, mode hanya-baca.':'');
+ $('listSummary').textContent=pageSummary+statusSummary+(statusFilter?' · Filter status: '+adminStatusLabel(statusFilter)+' pada seluruh data':'')+(staleListData?' · Cache lama, mode hanya-baca.':'');
  if(!visible.length){
   const empty=adminSearchTerm?'Tidak ada hasil pencarian.':(statusFilter?'Tidak ada data untuk status ini.':'Belum ada data.');
   const clearSearch=kind==='films'&&adminSearchTerm?'<div class="note" style="margin-top:8px">Kata kunci: '+escapeHtml(adminSearchTerm)+'</div><button type="button" class="btn secondary" data-clear-admin-search style="margin-top:10px">Hapus pencarian dan tampilkan semua film</button>':'';
