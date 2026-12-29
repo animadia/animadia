@@ -2249,6 +2249,15 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
           Jenis: row.organization_type || 'Komunitas', 'Akun / Basis': row.city_or_base || row.address || '', Catatan: row.notes || '', logoUrl: row.logo_url || '', logoAltText: row.logo_alt_text || '', logoSourceUrl: row.logo_source_url || '', social: row.archive_social_account || '' });
       }
     }
+    for (const row of orgs) {
+      if (!Array.isArray(row.social_links) || !row.social_links.length) continue;
+      const collections = [db.studios || [], db.campuses || [], db.communities || []];
+      const target = collections.flat().find(item =>
+        (row.organization_id && String(item.organizationId || '') === String(row.organization_id)) ||
+        norm(item['Nama Studio'] || item.Nama || '') === norm(row.organization_name)
+      );
+      if (target) target.socialLinks = row.social_links;
+    }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
     db.verifiedFestivalEvents = events.filter(row => row.verification_status === 'verified' && row.event_name).map(row => ({ ...row, 'Nama Festival / Platform': row.event_name, 'Jenis': row.event_type || 'Festival / acara', 'Kota / Basis': row.city_or_region || row.venue_or_address || 'Lokasi belum tercatat', 'Poster URL': row.poster_url || '' }));
     db.homeFestivalEvents = events
@@ -3069,17 +3078,18 @@ function App() {
     };
     const orgSocialItems = org => {
       const fields = {
+        youtube: ['youtubeUrl','youtube_url','youtube'],
         instagram: ['instagramUrl','instagram_url','instagram'],
         facebook: ['facebookUrl','facebook_url','facebook'],
-        website: ['websiteUrl','website_url','website','url'],
+        website: ['websiteUrl','website_url','official_website','website','url'],
         phone: ['phone','phoneNumber','phone_number','telephone','telephone_number']
       };
-      const links = Array.isArray(org.links) ? org.links : [];
+      const links = Array.isArray(org.social_links) ? org.social_links : (Array.isArray(org.socialLinks) ? org.socialLinks : (Array.isArray(org.links) ? org.links : []));
       return Object.entries(fields).map(([key, names]) => {
         let value = names.map(name => org[name]).find(item => item !== undefined && item !== null && String(item).trim() !== '');
         if (!value) value = links.find(item => String(item.provider || item.type || '').toLowerCase() === key)?.url || '';
         value = String(value || '').trim();
-        const label = key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
+        const label = key === 'youtube' ? 'YouTube' : key === 'instagram' ? 'Instagram' : key === 'facebook' ? 'Facebook' : key === 'website' ? 'Website' : 'Telepon';
         let href = '';
         if (/^https?:\/\//i.test(value)) href = value;
         else if (key === 'phone' && /^[+\d][\d\s().-]{5,}$/.test(value)) href = 'tel:' + value.replace(/[^+\d]/g, '');
