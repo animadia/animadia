@@ -2256,10 +2256,10 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     for (const row of orgs) {
       if (!Array.isArray(row.social_links) || !row.social_links.length) continue;
       const collections = [db.studios || [], db.campuses || [], db.communities || []];
-      const target = collections.flat().find(item =>
-        (row.organization_id && String(item.organizationId || '') === String(row.organization_id)) ||
-        norm(item['Nama Studio'] || item.Nama || '') === norm(row.organization_name)
-      );
+      const allOrganizations = collections.flat();
+      const target = row.organization_id
+        ? allOrganizations.find(item => String(item.organizationId || '') === String(row.organization_id))
+        : allOrganizations.find(item => norm(item['Nama Studio'] || item.Nama || '') === norm(row.organization_name));
       if (target) target.socialLinks = row.social_links;
     }
     const events = Array.isArray(eventData?.results) ? eventData.results : [];
