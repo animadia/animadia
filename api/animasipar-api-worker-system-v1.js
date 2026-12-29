@@ -436,8 +436,10 @@ async function listAdminRows(db, kind, url) {
   if (kind === "films") {
     await ensureArchiveFilmMetadata(db);
     const search=adminSearchFilter(page.q,["f.title","f.film_id","f.legacy_no","f.legacy_creator_text","f.legacy_studio_text","f.production_category","f.publication_status","f.verification_status","f.year_or_period_note","CAST(f.release_year AS TEXT)"]);
-    const statusSql=page.status==="draft"||page.status==="published"||page.status==="archived"?" AND f.publication_status=?":"";
-    const statusBinds=statusSql?[page.status]:[];
+    const filmStatusMap={draft:["f.publication_status","draft"],published:["f.publication_status","published"],archived:["f.publication_status","archived"],verified:["f.verification_status","verified"],unverified:["f.verification_status","unverified"],needs_review:["f.verification_status","needs_review"],pending:["f.verification_status","pending"],rejected:["f.verification_status","rejected"]};
+    const selectedFilmStatus=filmStatusMap[page.status]||null;
+    const statusSql=selectedFilmStatus?" AND "+selectedFilmStatus[0]+"=?":"";
+    const statusBinds=selectedFilmStatus?[selectedFilmStatus[1]]:[];
     const whereSql=search.sql?search.sql+statusSql:(statusSql?" WHERE "+statusSql.slice(5):"");
     if(!page.all){
       total=await cachedAdminListCount("films|"+page.q.toLocaleLowerCase("id-ID")+"|"+page.status,db.prepare("SELECT COUNT(*) AS total FROM films f"+whereSql).bind(...search.binds,...statusBinds));
@@ -475,28 +477,38 @@ async function listAdminRows(db, kind, url) {
   } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
     const search=adminSearchFilter(page.q,["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"]);
+    const orgStatusMap={verified:["o.verification_status","verified"],unverified:["o.verification_status","unverified"],needs_review:["o.verification_status","needs_review"],pending:["o.verification_status","pending"],rejected:["o.verification_status","rejected"],archived:["o.archived_at","__archived__"]};
+    const selectedOrgStatus=orgStatusMap[page.status]||null;
+    const orgStatusSql=selectedOrgStatus?(selectedOrgStatus[1]==="__archived__"?" AND o.archived_at IS NOT NULL":" AND "+selectedOrgStatus[0]+"=?"):"";
+    const orgStatusBinds=selectedOrgStatus&&selectedOrgStatus[1]!=="__archived__"?[selectedOrgStatus[1]]:[];
+    const orgWhereSql=search.sql?search.sql+orgStatusSql:(orgStatusSql?" WHERE "+orgStatusSql.slice(5):"");
     if(!page.all){
-      total=await cachedAdminListCount("organizations|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM organizations o"+search.sql).bind(...search.binds));
+      total=await cachedAdminListCount("organizations|"+page.q.toLocaleLowerCase("id-ID")+"|"+page.status,db.prepare("SELECT COUNT(*) AS total FROM organizations o"+orgWhereSql).bind(...search.binds,...orgStatusBinds));
     }
     const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
-      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${orgWhereSql}
+      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...orgStatusBinds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   } else {
     const search=adminSearchFilter(page.q,["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"]);
+    const eventStatusMap={upcoming:["e.status","upcoming"],ongoing:["e.status","ongoing"],completed:["e.status","completed"],cancelled:["e.status","cancelled"],needs_review:["e.verification_status","needs_review"],pending:["e.verification_status","pending"],verified:["e.verification_status","verified"],unverified:["e.verification_status","unverified"],rejected:["e.verification_status","rejected"],archived:["e.archived_at","__archived__"]};
+    const selectedEventStatus=eventStatusMap[page.status]||null;
+    const eventStatusSql=selectedEventStatus?(selectedEventStatus[1]==="__archived__"?" AND e.archived_at IS NOT NULL":" AND "+selectedEventStatus[0]+"=?"):"";
+    const eventStatusBinds=selectedEventStatus&&selectedEventStatus[1]!=="__archived__"?[selectedEventStatus[1]]:[];
+    const eventWhereSql=search.sql?search.sql+eventStatusSql:(eventStatusSql?" WHERE "+eventStatusSql.slice(5):"");
     if(!page.all){
-      total=await cachedAdminListCount("events|"+page.q.toLocaleLowerCase("id-ID"),db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+search.sql).bind(...search.binds));
+      total=await cachedAdminListCount("events|"+page.q.toLocaleLowerCase("id-ID")+"|"+page.status,db.prepare("SELECT COUNT(*) AS total FROM festival_events e"+eventWhereSql).bind(...search.binds,...eventStatusBinds));
     }
     const result=await db.prepare(`SELECT e.*,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
       (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
       (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
-      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM festival_events e${eventWhereSql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,...eventStatusBinds,page.all?10000:page.limit,page.offset).all();
     results=result.results||[];
   }
   if(page.all)total=results.length;
