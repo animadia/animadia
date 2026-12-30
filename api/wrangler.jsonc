@@ -3,6 +3,7 @@
   "name": "animasipar-api",
   "main": "animasipar-api-worker-system-v1.js",
   "compatibility_date": "2026-12-20",
+  "ai": { "binding": "AI" },
   "vars": {
     "GITHUB_REPOSITORY": "animadia/animadia",
     "POSTER_AUTO_ARCHIVE_ENABLED": "false",
