@@ -9,7 +9,8 @@
     events: ["festival acara", "festival events", "events"],
     documents: ["dokumentasi", "documents", "documentation entries"],
     videos: ["video film", "videos", "film video embeds"],
-    "external-ratings": ["rating eksternal", "external film ratings"]
+    "external-ratings": ["rating eksternal", "external film ratings"],
+    ips: ["ip registry", "ip data", "ip records", "arsip ip", "intellectual property"]
   };
   // Status tidak pernah diubah oleh impor; hanya lewat alur review di Admin.
   const PROTECTED = ["verification_status", "publication_status", "rights_status", "media_rights_status", "approval_status", "license_status"];
@@ -46,7 +47,7 @@
 
   // Baris judul boleh bukan baris pertama (mis. ada judul dokumen di atasnya).
   function readTable(matrix, config) {
-    const nameFields = [config.id, "title", "organization_name", "event_name", "film_id"];
+    const nameFields = [config.id, "title", "ip_name", "ip_slug", "organization_name", "event_name", "film_id"];
     for (let r = 0; r < Math.min(matrix.length, 10); r++) {
       const fields = headerMap((matrix[r] || []).map(cellText), config);
       if (fields.filter(Boolean).length < 2 || !fields.some(f => nameFields.includes(f))) continue;
@@ -93,14 +94,14 @@
     return items.map((item, index) => {
       const row = item.row, line = item.line || index + 2;
       const id = cleanCell(row[config.id]);
-      const name = cleanCell(row.title || row.organization_name || row.event_name);
+      const name = cleanCell(row.title || row.ip_name || row.organization_name || row.event_name);
       const title = name || "Baris " + line;
       const where = (item.sheet ? item.sheet + " · " : "") + "baris " + line + " · ";
       const fail = detail => ({ index, line, title, id: id || "-", state: "invalid", detail: where + detail });
       if (item.conflict) return fail(item.conflict);
 
       // Duplikat di dalam file
-      const nameKey = normalizedName(name) + "|" + cleanCell(row.release_year) + "|" + cleanCell(row.organization_group);
+      const nameKey = normalizedName(name) + "|" + cleanCell(row.release_year || row.first_release_year) + "|" + cleanCell(row.organization_group || row.ip_type);
       const seen = id ? seenIds : (name ? seenNames : null);
       const seenKey = id || nameKey;
       if (seen && !["documents", "videos", "external-ratings"].includes(kind)) {
