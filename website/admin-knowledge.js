@@ -225,17 +225,22 @@
         const contentRights=rights==="short_quote_allowed"?"short_quotes_permitted":
           rights==="licensed_copy"?"licensed_copy":
           rights==="restricted"?"restricted":"metadata_and_summary_only";
+        const now=new Date().toISOString();
         const source={
           source_id:sourceId,canonical_url:sourceUrl,title:$("kcSourceTitle").value.trim(),
           publisher:$("kcPublisher").value.trim(),source_type:$("kcSourceType").value,
-          publisher_domain:parsed.hostname,language,access_status:"public",
-          rights_status:rights,allowed_usage:allowedUsage,is_example:false
+          publisher_domain:parsed.hostname,author:null,language,
+          published_at:null,event_date:null,discovered_at:now,last_checked_at:now,
+          access_status:"public",rights_status:rights,allowed_usage:allowedUsage,
+          content_fingerprint:null,notes:null,is_example:false
         };
         const document={
           document_id:documentId,title,document_type,primary_domain,language,
-          topics:[topicSlug],summary,curated_content,canonical_source_id:sourceId,
-          source_ids:[sourceId],related_entities:[],content_rights:contentRights,
-          verification_status:"needs_review",publication_status:"draft",is_example:false
+          topics:[topicSlug],summary,canonical_source_id:sourceId,source_ids:[sourceId],
+          related_entities:[],published_at:null,event_date:null,collected_at:now,
+          last_checked_at:now,next_check_at:null,content_rights:contentRights,
+          version:1,notes:null,verification_status:"needs_review",
+          publication_status:"draft",is_example:false,curated_content
         };
         const topic={
           topic_id:topicId,slug:topicSlug,label:DOMAIN_LABELS[primary_domain]||primary_domain,
