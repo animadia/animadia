@@ -2139,20 +2139,23 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
  closeEditor();
- if(b.dataset.kind==='dashboard'){showDashboard();await refreshReviewBadge(false);return;}
+ if(b.dataset.kind==='dashboard'){$('knowledgePanel').classList.add('hidden');showDashboard();await refreshReviewBadge(false);return;}
  $('dashboardPanel').classList.add('hidden');
  if(kind==='films'&&b.dataset.kind!=='films')clearSelectedFilms();
  const review=b.dataset.kind==='review';
+ const knowledge=b.dataset.kind==='knowledge';
+ $('knowledgePanel').classList.toggle('hidden',!knowledge);
  reviewIsOpen=review;
  syncBulkFilmToolbar();
  $('reviewPanel').classList.toggle('hidden',!review);
- $('rows').classList.toggle('hidden',review);
- $('listTools').classList.toggle('hidden',review);
- $('listSummary').classList.toggle('hidden',review);
- $('paginationTop').classList.toggle('hidden',review);
- $('paginationBottom').classList.toggle('hidden',review);
- document.querySelector('.toolbar').classList.toggle('hidden',review);
+ $('rows').classList.toggle('hidden',review||knowledge);
+ $('listTools').classList.toggle('hidden',review||knowledge);
+ $('listSummary').classList.toggle('hidden',review||knowledge);
+ $('paginationTop').classList.toggle('hidden',review||knowledge);
+ $('paginationBottom').classList.toggle('hidden',review||knowledge);
+ document.querySelector('.toolbar').classList.toggle('hidden',review||knowledge);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';$('adminStatusFilter').value='';$('adminPublicationFilter').value='';await loadReview();await refreshReviewBadge(false);}
+ else if(knowledge){loadRowsSequence++;kind='knowledge';if(window.loadKnowledgeCenter)await window.loadKnowledgeCenter();}
  else {loadRowsSequence++;kind=b.dataset.kind;configureAdminStatusFilter(kind);syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminStatusFilter').value='';$('adminPublicationFilter').value='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
@@ -2440,4 +2443,5 @@ const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value
 })();
 </script><script src="/assets/Logo/logos.js"></script><script src="/org-logos.js"></script><script src="/admin-logos.js"></script>
 <script src="/admin-backup.js"></script>
+<script src="/admin-knowledge.js?v=1"></script>
 </body></html>
