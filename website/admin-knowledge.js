@@ -215,6 +215,8 @@
         if(parsed.protocol!=="https:")throw new Error("URL sumber harus menggunakan HTTPS.");
         const sourceId=makeId("KBS-");
         const documentId=makeId("KBD-");
+        const topicId=makeId("KBT-");
+        const topicSlug="topic-"+topicId.slice(4).toLowerCase();
         const rights=$("kcRights").value;
         const allowedUsage=rights==="metadata_only"?["metadata","internal_review"]:
           rights==="short_quote_allowed"?["metadata","summary","short_quote","internal_review"]:
@@ -231,12 +233,16 @@
         };
         const document={
           document_id:documentId,title,document_type,primary_domain,language,
-          topics:[],summary,curated_content,canonical_source_id:sourceId,
+          topics:[topicSlug],summary,curated_content,canonical_source_id:sourceId,
           source_ids:[sourceId],related_entities:[],content_rights:contentRights,
           verification_status:"needs_review",publication_status:"draft",is_example:false
         };
+        const topic={
+          topic_id:topicId,slug:topicSlug,label:DOMAIN_LABELS[primary_domain]||primary_domain,
+          description:"Topik untuk dokumen Knowledge Base: "+title,domain:primary_domain,parent_slug:null,is_example:false
+        };
         const result=await request("/api/v1/admin/knowledge/import",{
-          method:"POST",body:JSON.stringify({sources:[source],documents:[document]})
+          method:"POST",body:JSON.stringify({sources:[source],topics:[topic],documents:[document]})
         });
         setNotice("Dokumen tersimpan sebagai draft. ID dokumen: "+(result.created_ids?.documents?.[0]||documentId)+".","ok");
       }
