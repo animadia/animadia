@@ -146,7 +146,7 @@
       const sourceList = document.getElementById("sourceList");
       const sourceSummary = document.getElementById("sourceSummary");
       const counter = document.getElementById("counter");
-      let loading = false;
+      const thread = [];\n      let loading = false;
 
       function scrollToBottom() {
         messages.scrollTop = messages.scrollHeight;
@@ -240,7 +240,7 @@
           const response = await fetch(API + "/api/ask", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: clean })
+            body: JSON.stringify({ message: clean, history })
           });
           const data = await response.json().catch(() => ({}));
           document.getElementById("ai-loading")?.remove();
