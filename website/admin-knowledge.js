@@ -77,7 +77,7 @@
   }
   function sourceLink(row) {
     const url=String(row.source_url||"");
-    if(!url.startsWith("https://"))return "";
+    try{if(new URL(url).protocol!=="https:")return "";}catch{return "";}
     return '<a class="kc-source-link" href="'+escapeHtml(url)+'" target="_blank" rel="noopener noreferrer">'+
       escapeHtml(row.source_title||row.source_publisher||"Buka sumber")+' ↗</a>';
   }
