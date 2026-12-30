@@ -2066,7 +2066,7 @@ window.ANIMASIPAR_SYNC_PROMISE = (async function () {
     const API = PREVIEW_READ_ONLY ? '' : 'https://animasipar-api.augies270.workers.dev';
   const norm = value => String(value || '').trim().toLocaleLowerCase('id');
   const clean = value => value == null || value === '' ? '' : String(value).trim();
-  const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
+  const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
   const PUBLIC_SYNC_CACHE_PREFIX = 'animasipar.public-sync.v1:';
   const PUBLIC_SYNC_CACHE_FRESH_MS = 60 * 1000;
   const PUBLIC_SYNC_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -2296,7 +2296,7 @@ const ARCHIVE_CATEGORIES = [{code:'FILM',label:'Film animasi'},{code:'SERIES',la
 const ENTITY_CLASSES = [{code:'STU',label:'Studio'},{code:'PRD',label:'Rumah produksi'},{code:'IND',label:'Independen / kolektif'},{code:'COM',label:'Komunitas'},{code:'ORG',label:'Organisasi / asosiasi'},{code:'SMK',label:'SMK / sekolah kejuruan'},{code:'UNI',label:'Perguruan tinggi'},{code:'INS',label:'Institut'},{code:'PRO',label:'Program pendidikan'},{code:'LAB',label:'Laboratorium / riset'},{code:'INC',label:'Inkubator / akselerator'},{code:'GOV',label:'Lembaga publik'},{code:'FND',label:'Yayasan / nirlaba'},{code:'SUP',label:'Pendukung industri'}];
 const inferEntityClass = (value, fallback) => { const v=String(value||'').toLowerCase(); if(/rumah produksi|production house|production company/.test(v))return 'PRD'; if(/independen|independent|kolektif|collective/.test(v))return 'IND'; if(/komunitas|community/.test(v))return 'COM'; if(/asosiasi|organisasi|association|organization/.test(v))return 'ORG'; if(/smk|sekolah|vocational/.test(v))return 'SMK'; if(/institut/.test(v))return 'INS'; if(/universitas|university|politeknik|akademi|perguruan tinggi|sekolah tinggi/.test(v))return 'UNI'; if(/program studi|kursus|pelatihan|bootcamp|program pendidikan/.test(v))return 'PRO'; if(/laboratorium|laboratory|pusat riset|research lab/.test(v))return 'LAB'; if(/inkubator|accelerator/.test(v))return 'INC'; if(/kementerian|dinas|pemerintah|badan publik/.test(v))return 'GOV'; if(/yayasan|foundation|nirlaba/.test(v))return 'FND'; if(/vfx|post.production|distribusi|rendering|lokalisasi/.test(v))return 'SUP'; if(/studio/.test(v))return 'STU'; return fallback||'STU'; };
 const clean = v => !v || v === '—' ? '' : String(v).trim();
-const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
+const profileSlugForName = value => { const base=String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30); return base.length>=3?base:'user-'+(base||'baru'); };
 const yearOf = f => f.year || ((String(f.note || '').match(/\b(19|20)\d{2}\b/) || [])[0] || null);
 const initials = s => String(s || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9\u00C0-\u024F]+/g, ' ').trim();
@@ -2915,13 +2915,13 @@ function App() {
         return; const timer = setInterval(() => setSlide(s => (s + 1) % banners.length), 8000); return () => clearInterval(timer); }, [banners.length]);
     const filmSearchIndex = useMemo(() => films.map(f => ({
       film:f,
-      text:[f.title,f.creator,f.studio,f.note,f.category,f.archiveCategory,f.festival,f.trailer,f.source,yearOf(f),f.aliases,f.alternative_titles,f.director,f.animator,f.technique,f.platform,f.studioOriginal].filter(Boolean).join(' ').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+      text:[f.title,f.creator,f.studio,f.note,f.category,f.archiveCategory,f.festival,f.trailer,f.source,yearOf(f),f.aliases,f.alternative_titles,f.director,f.animator,f.technique,f.platform,f.studioOriginal].filter(Boolean).join(' ').toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
     })),[films, archiveSyncRevision]);
     const deferredSearchQuery=React.useDeferredValue(query);
-    const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'');
+    const normalizedFilmQuery=deferredSearchQuery.trim().toLocaleLowerCase('id-ID').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
     const filtered = useMemo(() => filmSearchIndex.filter(entry => {
         const f=entry.film;
-        const match = !normalizedFilmQuery || normalizedFilmQuery.split(/\\s+/).filter(Boolean).every(token => entry.text.includes(token));
+        const match = !normalizedFilmQuery || normalizedFilmQuery.split(/\s+/).filter(Boolean).every(token => entry.text.includes(token));
         const cat = filmCategory === 'Semua' || (filmCategory === 'Studio' && f.category === 'Studio / Tim') || (filmCategory === 'Kampus' && f.category === 'Kampus') || (filmCategory === 'Sekolah' && f.category === 'Sekolah') || (filmCategory === 'Belum Terverifikasi' && String(f.category || '').toLowerCase() === 'belum terverifikasi');
         const archiveValues = [f.archiveCategory, ...(Array.isArray(f.archiveCategories) ? f.archiveCategories : [])].filter(Boolean).map(v => String(v).toLowerCase()).join(' ');
         const selectedArchive = ARCHIVE_CATEGORIES.find(c => c.code === archiveCategory);
@@ -4519,7 +4519,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                     React.createElement("div", null,
                         React.createElement("span", { className: "pill" }, "Kreator"),
                         React.createElement("h2", null, selectedCreator.name))),
-                React.createElement("button", { className: "action", onClick: () => { setSelectedCreator(null); openProfile(String(selectedCreator.name).normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); } }, "Lihat Profil"),
+                React.createElement("button", { className: "action", onClick: () => { setSelectedCreator(null); openProfile(String(selectedCreator.name).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')); } }, "Lihat Profil"),
                 React.createElement("p", null,
                     React.createElement("b", null, "Nama lengkap"),
                     React.createElement("br", null),
