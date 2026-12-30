@@ -11,6 +11,7 @@ on:
       - "website/siparaloka-widget.js"
       - "website/prinsip-arsip.html"
       - "website/admin.html"
+      - "website/admin-knowledge.js"
       - "website/editor.html"
       - "website/home-curation.html"
       - "website/asipar-favicon.svg"
@@ -42,6 +43,7 @@ jobs:
       - name: Validate website and Admin scripts
         run: |
           node --check website/date-picker.js
+          node --check website/admin-knowledge.js
           node scripts/check_inline_scripts.mjs
           python scripts/audit_source.py
 
