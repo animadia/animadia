@@ -675,7 +675,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   .site-header .topnav{display:none!important}
   .mobile-bottom-nav{
     position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:30;
-    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;
+    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;
     padding:5px;border:1px solid var(--line);border-radius:16px;
     background:color-mix(in srgb,var(--panel) 93%,transparent);
     -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
@@ -2421,7 +2421,7 @@ function CalendarDateField({name,placeholder="Pilih tanggal",defaultValue=""}) {
       React.createElement("span",{className:"calendar-icon","aria-hidden":"true"},"▦")),
     popover);
 }
-const APP_PAGE_PATHS = {home:'/',films:'/films',studios:'/studios',festivals:'/festivals',history:'/history',flashback:'/kilas-balik',knowledge:'/knowledge',about:'/about'};
+const APP_PAGE_PATHS = {home:'/',films:'/films',ips:'/ip',studios:'/studios',festivals:'/festivals',history:'/history',flashback:'/kilas-balik',knowledge:'/knowledge',about:'/about'};
 function readAppRoute(){
   const url=new URL(window.location.href);
   const legacyProfile=url.searchParams.get('profile');
@@ -2431,12 +2431,15 @@ function readAppRoute(){
     try{username=decodeURIComponent(username);}catch{}
     return {page:'profile',username:String(username).replace(/^@/,''),query:'',legacyProfile:!!legacyProfile};
   }
+  const ipMatch=url.pathname.match(/^\/ip\/([^/]+)\/?$/i);
+  if(ipMatch){let slug=ipMatch[1];try{slug=decodeURIComponent(slug);}catch{}return {page:'ips',ipSlug:slug,query:''};}
   const path=url.pathname.replace(/\/+$/,'')||'/';
   const page=Object.keys(APP_PAGE_PATHS).find(name=>APP_PAGE_PATHS[name]===path)||'home';
-  return {page,query:page==='films'?(url.searchParams.get('q')||''):'',filmId:url.searchParams.get('film')||'',orgId:url.searchParams.get('org')||''};
+  return {page,query:page==='films'?(url.searchParams.get('q')||''):'',filmId:url.searchParams.get('film')||'',orgId:url.searchParams.get('org')||'',ipSlug:''};
 }
-function appPageUrl(page,query=''){
+function appPageUrl(page,query='',slug=''){
   const path=APP_PAGE_PATHS[page]||'/';
+  if(page==='ips'&&String(slug||'').trim())return path+'/'+encodeURIComponent(String(slug).trim());
   if(page!=='films'||!String(query||'').trim())return path;
   return path+'?q='+encodeURIComponent(String(query).trim());
 }
@@ -2452,6 +2455,9 @@ function App() {
     const effTheme = theme === 'system' ? (sysDark ? 'dark' : 'light') : theme;
     useEffect(() => { const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = e => setSysDark(e.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
     const [page, setPage] = useState(() => readAppRoute().page), [query, setQuery] = useState(() => readAppRoute().query);
+    const [selectedIpSlug,setSelectedIpSlug]=useState(()=>readAppRoute().ipSlug||'');
+    const [ipRecords,setIpRecords]=useState([]),[ipLoading,setIpLoading]=useState(false),[ipError,setIpError]=useState('');
+    const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipStatusFilter,setIpStatusFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name');
     const [activeFlashbackYear,setActiveFlashbackYear] = useState(null);
     const [filmVisibleCount,setFilmVisibleCount] = useState(48);
     const filmLoadMoreRef = useRef(null);
@@ -2478,7 +2484,28 @@ function App() {
         })
         .catch(error => console.warn('AnimaSipar: tautan sosial organisasi belum dapat dimuat.', error));
       return () => { active = false; };
+
     }, [selectedOrg?.organizationId]);
+    useEffect(() => {
+      if (EDITOR_PREVIEW || !['ips','studios'].includes(page)) return;
+      let active=true;
+      const loadIpArchive=async()=>{
+        setIpLoading(true);setIpError('');
+        try{
+          const all=[];let offset=0;const limit=200;
+          for(let pageIndex=0;pageIndex<10;pageIndex++){
+            const response=await fetch(API+'/api/v1/ips?limit='+limit+'&offset='+offset,{cache:'no-store'});
+            if(!response.ok)throw new Error('HTTP '+response.status);
+            const data=await response.json();if(!data.ok||!Array.isArray(data.results))throw new Error(data.error||'Format data IP tidak dikenali.');
+            all.push(...data.results);if(data.complete||!data.results.length)break;offset+=data.results.length;
+          }
+          if(active)setIpRecords(all);
+        }catch(error){if(active)setIpError('Arsip IP belum dapat dimuat: '+String(error?.message||error));}
+        finally{if(active)setIpLoading(false);}
+      };
+      loadIpArchive();return()=>{active=false;};
+    },[page]);
+
     useEffect(() => {
       if (!selectedOrg) return;
       const previousBodyOverflow = document.body.style.overflow;
@@ -2941,16 +2968,23 @@ function App() {
     const verifiedFestivalEvents = useMemo(() => Array.isArray(DB.verifiedFestivalEvents) ? DB.verifiedFestivalEvents : [], [archiveSyncRevision]);
     const verifiedFestivalNames = new Set(verifiedFestivalEvents.map(event => norm(event.event_name || event['Nama Festival / Platform'])));
     const festivalDirectoryCandidates = DB.festivals.filter(event => !verifiedFestivalNames.has(norm(event['Nama Festival / Platform'])));
+    const selectedIpRecord=selectedIpSlug?ipRecords.find(ip=>String(ip.ip_slug||'')===selectedIpSlug):null;
+    const ipStages=[...new Set(ipRecords.map(ip=>String(ip.ip_stage||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+    const ipCategories=[...new Set(ipRecords.map(ip=>String(ip.ip_category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+    const ipStatuses=[...new Set(ipRecords.map(ip=>String(ip.status||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+    const filteredIpRecords=ipRecords.filter(ip=>(!ipSearchTerm.trim()||norm([ip.ip_name,ip.ip_name_alt,ip.ip_slug,ip.creator_name,ip.owner_organization_name].filter(Boolean).join(' ')).includes(norm(ipSearchTerm)))&&(ipStageFilter==='Semua'||ip.ip_stage===ipStageFilter)&&(ipCategoryFilter==='Semua'||ip.ip_category===ipCategoryFilter)&&(ipStatusFilter==='Semua'||ip.status===ipStatusFilter)).sort((a,b)=>ipSort==='year'?(Number(b.first_release_year||0)-Number(a.first_release_year||0)||String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id')):String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id'));
+    const selectedOrgIpRecords=selectedOrg?ipRecords.filter(ip=>(selectedOrg.organizationId&&String(ip.owner_organization_id||'')===String(selectedOrg.organizationId))||(!ip.owner_organization_id&&norm(ip.owner_organization_name||'')===norm(selectedOrg.name||''))):[];
     const todayJakarta = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
     const pastFestivalEvents = verifiedFestivalEvents.filter(event => event.end_date && String(event.end_date).slice(0,10) < todayJakarta);
     const go = (p,options={}) => {
       const nextQuery=options.query!==undefined?String(options.query):query;
-      const nextUrl=appPageUrl(p,nextQuery),currentUrl=window.location.pathname+window.location.search;
+      const nextSlug=p==='ips'?String(options.slug||''):'';
+      const nextUrl=appPageUrl(p,nextQuery,nextSlug),currentUrl=window.location.pathname+window.location.search;
       if(currentUrl!==nextUrl){
         if(options.replace)window.history.replaceState({page:p},'',nextUrl);
         else window.history.pushState({page:p},'',nextUrl);
       }
-      setPage(p);if(options.query!==undefined)setQuery(nextQuery);
+      setPage(p);if(options.query!==undefined)setQuery(nextQuery);setSelectedIpSlug(nextSlug);
       if(p!=='profile')setProfileView(null);
       setSelectedFilm(null);setSelectedOrg(null);setSelectedCreator(null);setSelectedFestival(null);
       window.scrollTo({top:0,behavior:'smooth'});
@@ -3353,7 +3387,7 @@ function App() {
       const syncRoute=()=>{
         const route=readAppRoute();
         if(route.legacyProfile&&route.username)window.history.replaceState({profile:route.username},'','/profile/@'+encodeURIComponent(route.username));
-        setPage(route.page);setQuery(route.query||'');
+        setPage(route.page);setQuery(route.query||'');setSelectedIpSlug(route.ipSlug||'');
         const routedFilm=route.filmId?films.find(item=>String(item.serverFilmId||item.id)===String(route.filmId)||String(item.id)===String(route.filmId)):null;
         const routedOrg=route.orgId?(directory.find(item=>[item.organizationId,item.profileSlug,item.name].some(value=>value&&String(value)===String(route.orgId)))||(()=>{const linkedFilm=films.find(item=>String(item.studioOrganizationId||'')===String(route.orgId)||String(item.studioProfileSlug||'')===String(route.orgId)||(clean(item.studio)&&norm(item.studio)===norm(route.orgId)));return linkedFilm?{name:linkedFilm.studio,type:linkedFilm.category==='Kampus'?'Kampus':linkedFilm.category==='Sekolah'?'Sekolah':'Studio',city:'Belum tercatat',organizationId:linkedFilm.studioOrganizationId||null,profileSlug:linkedFilm.studioProfileSlug||null}:null;})()):null;
         setSelectedFilm(routedFilm||null);setSelectedOrg(routedOrg||null);setSelectedCreator(null);setSelectedFestival(null);setModal('');
@@ -3834,7 +3868,7 @@ function App() {
                 React.createElement("img", { className: "brand-mark", src: "/animasipar-logo.svg?v=4?v=3", alt: "", width: 27, height: 27 }),
                 "Anima",
                 React.createElement("span", null, "Sipar")),
-            React.createElement("nav", { className: "topnav" }, [['films', 'Karya'], ['flashback', 'Kilas Balik'], ['studios', 'Ekosistem'], ['festivals', 'Festival'], ['knowledge', 'Prinsip']].map(([p, t]) => React.createElement("button", { key: p, className: page === p ? 'active' : '', onClick: () => go(p) }, t))),
+            React.createElement("nav", { className: "topnav" }, [['films','Karya'],['ips','Arsip IP'],['flashback','Kilas Balik'],['studios','Ekosistem'],['festivals','Festival'],['knowledge','Prinsip']].map(([p,t])=>React.createElement("button",{key:p,className:page===p?'active':'',onClick:()=>go(p)},t))),
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
@@ -3852,7 +3886,7 @@ function App() {
                     authUser?.avatar_url ? React.createElement("img", { src: authUser.avatar_url, alt: "Profil" }) : authUser ? React.createElement("span", { className: "account-trigger-avatar" }, initials(authUser.display_name || authUser.full_name)) : React.createElement("span", { className: "anonymous-avatar" }, "♙"),
                     authUser ? React.createElement("span", null, authUser.display_name || authUser.full_name) : React.createElement("span", null, "Signup")))),
         React.createElement("nav", { className: "mobile-bottom-nav", "aria-label": "Navigasi utama" },
-            [['films','Karya'],['flashback','Kilas'],['studios','Ekosistem'],['festivals','Festival'],['knowledge','Prinsip']].map(([p,t]) => React.createElement("button", {
+            [['films','Karya'],['ips','IP'],['flashback','Kilas'],['studios','Ekosistem'],['festivals','Festival'],['knowledge','Prinsip']].map(([p,t]) => React.createElement("button", {
                 key: p, type: "button", className: "mobile-nav-item" + (page === p ? " active" : ""),
                 "aria-current": page === p ? "page" : undefined, onClick: () => go(p)
             },
@@ -3860,6 +3894,7 @@ function App() {
                     p === 'films' && React.createElement(React.Fragment, null,
                         React.createElement("rect", { x: 3, y: 6, width: 18, height: 15, rx: 2 }),
                         React.createElement("path", { d: "M3 10h18M8 6l3 4m3-4 3 4" })),
+                    p === 'ips' && React.createElement(React.Fragment,null,React.createElement('path',{d:'M12 2.8 14.6 9.4 21.2 12 14.6 14.6 12 21.2 9.4 14.6 2.8 12 9.4 9.4 12 2.8Z'}),React.createElement('circle',{cx:12,cy:12,r:2.3})),
                     p === 'flashback' && React.createElement(React.Fragment, null,
                         React.createElement("path", { d: "M3 12a9 9 0 1 0 2.64-6.36L3 8" }),
                         React.createElement("path", { d: "M3 3v5h5M12 7v5l3 2" })),
@@ -4176,6 +4211,54 @@ function App() {
                     React.createElement("b", null, "Riwayat masih kosong."),
                     React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
+
+            page === 'ips' && React.createElement(React.Fragment,null,
+              !selectedIpSlug ? React.createElement(React.Fragment,null,
+                React.createElement("section",{className:"page-intro ip-page-intro"},
+                  React.createElement("div",null,
+                    React.createElement("div",{className:"eyebrow ink"},"ARSIP KEKAYAAN INTELEKTUAL"),
+                    React.createElement("h1",null,"Arsip IP animasi Indonesia"),
+                    React.createElement("p",null,"Menelusuri intellectual property lintas film, serial, game, karakter, dan bentuk kreatif lain. Status verifikasi selalu ditampilkan sesuai catatan arsip.")),
+                  React.createElement("span",{className:"resultcount"},filteredIpRecords.length.toLocaleString('id-ID')+" IP")),
+                React.createElement("section",{className:"ip-filter-panel"},
+                  React.createElement("label",{className:"ip-search"},React.createElement("span",null,"⌕"),React.createElement("input",{value:ipSearchTerm,onChange:e=>setIpSearchTerm(e.target.value),placeholder:"Cari nama IP, alias, kreator, pemilik…","aria-label":"Cari Arsip IP"})),
+                  React.createElement("label",null,React.createElement("span",null,"Tahap"),React.createElement("select",{value:ipStageFilter,onChange:e=>setIpStageFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua tahap"),ipStages.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Kategori"),React.createElement("select",{value:ipCategoryFilter,onChange:e=>setIpCategoryFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua kategori"),ipCategories.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Status IP"),React.createElement("select",{value:ipStatusFilter,onChange:e=>setIpStatusFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua status"),ipStatuses.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Urutan"),React.createElement("select",{value:ipSort,onChange:e=>setIpSort(e.target.value)},React.createElement("option",{value:"name"},"Nama A–Z"),React.createElement("option",{value:"year"},"Tahun terbaru"))),
+                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpStatusFilter('Semua');setIpSort('name');}},"Reset")),
+                ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat Arsip IP…"):
+                ipError?React.createElement("div",{className:"ip-empty",role:"alert"},ipError):
+                filteredIpRecords.length?React.createElement("div",{className:"ip-grid"},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onClick:()=>go('ips',{slug:ip.ip_slug})},
+                  ip.poster_url||ip.banner_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url||ip.banner_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},"IP"),
+                  React.createElement("span",{className:"ip-card-kicker"},[ip.ip_stage,ip.ip_category].filter(Boolean).join(" · ")||"Kategori belum tercatat"),
+                  React.createElement("b",null,ip.ip_name),
+                  React.createElement("small",null,[ip.first_release_year,ip.owner_organization_name].filter(Boolean).join(" · ")||"Detail belum tercatat"),
+                  ip.verification_status!=="verified"?React.createElement("em",{className:"ip-review-badge"},"Perlu ditinjau"):React.createElement("em",{className:"ip-verified-badge"},"Terverifikasi")
+                ))):React.createElement("div",{className:"ip-empty"},
+                  React.createElement("b",null,"Belum ada IP yang dipublikasikan."),
+                  React.createElement("p",null,"Data IP akan tampil setelah IP Registry diimpor melalui Admin dan status publikasinya diatur ke Terbit."))):
+              selectedIpRecord?React.createElement("article",{className:"ip-detail"},
+                React.createElement("button",{type:"button",className:"ip-back",onClick:()=>go('ips')},"← Semua IP"),
+                React.createElement("div",{className:"ip-detail-layout"},
+                  React.createElement("div",{className:"ip-detail-visual"},selectedIpRecord.poster_url||selectedIpRecord.banner_url?React.createElement("img",{src:selectedIpRecord.poster_url||selectedIpRecord.banner_url,alt:selectedIpRecord.poster_alt_text||("Visual "+selectedIpRecord.ip_name)}):React.createElement("span",null,"IP")),
+                  React.createElement("div",{className:"ip-detail-copy"},
+                    React.createElement("div",{className:"eyebrow ink"},"ARSIP IP"),
+                    React.createElement("h1",null,selectedIpRecord.ip_name),
+                    React.createElement("div",{className:"ip-detail-badges"},
+                      selectedIpRecord.verification_status==="verified"?React.createElement("span",{className:"ip-verified-badge"},"Terverifikasi"):React.createElement("span",{className:"ip-review-badge"},"Perlu ditinjau"),
+                      selectedIpRecord.status?React.createElement("span",{className:"ip-status-badge"},selectedIpRecord.status):null),
+                    selectedIpRecord.description?React.createElement("p",null,selectedIpRecord.description):React.createElement("p",{className:"muted"},"Deskripsi belum tercatat."))),
+                React.createElement("section",{className:"ip-detail-facts"},
+                  [["Tahap",selectedIpRecord.ip_stage],["Jenis",selectedIpRecord.ip_type],["Kategori",selectedIpRecord.ip_category],["Tahun rilis pertama",selectedIpRecord.first_release_year],["Kreator",selectedIpRecord.creator_name],["Pemilik",selectedIpRecord.owner_organization_name]].map(([label,value])=>React.createElement("div",{className:"ip-fact",key:label},React.createElement("small",null,label),React.createElement("b",null,value||"Belum tercatat")))),
+                selectedIpRecord.notes?React.createElement("section",{className:"ip-detail-note"},React.createElement("h2",null,"Catatan arsip"),React.createElement("p",null,selectedIpRecord.notes)):null,
+                selectedIpRecord.owner_organization_name?React.createElement("button",{type:"button",className:"ip-owner-link",onClick:()=>{
+                  const owner=directory.find(item=>(selectedIpRecord.owner_organization_id&&String(item.organizationId||'')===String(selectedIpRecord.owner_organization_id))||norm(item.name||'')===norm(selectedIpRecord.owner_organization_name||''));
+                  if(owner){window.history.pushState({page:'studios'},'','/studios');setPage('studios');setSelectedIpSlug('');setSelectedOrg(owner);window.scrollTo({top:0,behavior:'smooth'});}else go('studios');
+                }},"Lihat organisasi pemilik: "+selectedIpRecord.owner_organization_name+" →"):null,
+                selectedIpRecord.source_url?React.createElement("a",{className:"ip-source-link",href:selectedIpRecord.source_url,target:"_blank",rel:"noopener noreferrer"},"Sumber: "+(selectedIpRecord.source_title||"Referensi IP")+" ↗"):null
+              ):ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat detail IP…"):React.createElement("div",{className:"ip-empty"},"Detail IP tidak ditemukan atau belum dipublikasikan.")
+            ),
             page === 'profile' && renderProfilePage(),
             page === 'knowledge' && React.createElement(React.Fragment, null,
  React.createElement("section",{className:"principle-story"},
@@ -4301,6 +4384,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                     React.createElement("button", { onClick: () => go('films') }, "Katalog film"),
                     React.createElement("button", { onClick: () => go('studios') }, "Studio & institusi"),
                     React.createElement("button", { onClick: () => go('festivals') }, "Festival & acara"),
+                    React.createElement("button", { onClick: () => go("ips") }, "Arsip IP"),
                     React.createElement("a", { href: "/prinsip-arsip.html" }, "Prinsip Arsip")),
                 React.createElement("div", null,
                     React.createElement("h4", null, "Kontribusi"),
@@ -4412,6 +4496,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                 React.createElement("div", { className: "org-profile-social-copy" },
                                     React.createElement("b", null, item.label),
                                     item.href ? React.createElement("a", { href: item.href, target: item.href.startsWith("http") ? "_blank" : undefined, rel: item.href.startsWith("http") ? "noopener noreferrer" : undefined }, item.value) : React.createElement("span", null, item.value)))))),
+                    selectedOrgIpRecords.length>0 && React.createElement("section",{className:"org-profile-related"},React.createElement("h3",null,"IP yang tercatat"),React.createElement("div",{className:"org-profile-film-row"},selectedOrgIpRecords.map(ip=>React.createElement("button",{className:"org-profile-film",key:ip.ip_id,onClick:()=>{closeOrgOverlay();go('ips',{slug:ip.ip_slug});}},React.createElement("span",{className:"org-profile-film-poster"},ip.poster_url||ip.banner_url?React.createElement("img",{src:ip.poster_url||ip.banner_url,alt:ip.ip_name,loading:"lazy"}):React.createElement("span",{className:"org-profile-film-placeholder"},"IP")),React.createElement("b",null,ip.ip_name))))),
                     React.createElement("section", { className: "org-profile-related" },
                         React.createElement("h3", null, "Judul terkait"),
                         React.createElement("div", { className: "org-profile-film-row" },
@@ -4860,4 +4945,5 @@ window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('anim
   .catch(() => null);
 </script>
 <script src="/date-picker.js" defer></script>
+<script src="/siparaloka-widget.js?v=1" defer></script>
 </body></html>
