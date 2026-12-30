@@ -2070,7 +2070,7 @@ $('scanPosterMigration').onclick=runPosterMigrationScan;
 $('stagePosterMigration').onclick=startPosterMigration;
 $('publishPosterMigration').onclick=publishPosterMigration;
 $('reviewMediaStatus').onchange=()=>loadReview();
-window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
+window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},60000); // tiap cek membaca kuota D1
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
 document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
 $('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>loadRows(1),280);});

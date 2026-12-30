@@ -495,13 +495,11 @@ async function listAdminRows(db, kind, url) {
       (SELECT a.asset_id FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
         WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.is_primary=1
           AND a.archived_at IS NULL AND m.archived_at IS NULL
-        ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id,
-      (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+        ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id
       FROM (SELECT * FROM films f${search.sql} ORDER BY f.updated_at DESC,f.film_id LIMIT ? OFFSET ?) f
       LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
       ORDER BY f.updated_at DESC,f.film_id`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=await attachV7FilmBanners(db,result.results||[]);
+    results=await attachV7FilmBanners(db,await attachSources(db,"film",result.results||[],"film_id"));
   } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
     const search=adminListFilter(page,"o",["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"],"organizations");
@@ -510,12 +508,10 @@ async function listAdminRows(db, kind, url) {
     }
     const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
-      (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
-      (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text
       FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
       ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=result.results||[];
+    results=await attachSources(db,"organization",result.results||[],"organization_id");
   } else {
     const search=adminListFilter(page,"e",["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"],"events");
     if(!page.all){
@@ -523,11 +519,9 @@ async function listAdminRows(db, kind, url) {
     }
     const result=await db.prepare(`SELECT e.*,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
-      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
-      (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
       FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=result.results||[];
+    results=await attachSources(db,"event",result.results||[],"event_id");
   }
   if(page.all)total=results.length;
   const summary=kind==="films"&&!page.all?await adminFilmSummary(db):null;
@@ -1642,9 +1636,7 @@ async function handleAdmin(request, env, db, url, origin) {
             WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
             WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
             ELSE NULL
-          END AS entity_name,
-          (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id
-            ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+          END AS entity_name
         FROM active_media m
         WHERE m.asset_role IN ('poster','logo') AND (
           m.public_url IS NULL OR TRIM(m.public_url)='' OR m.direct_image_candidate=0
@@ -1657,7 +1649,7 @@ async function handleAdmin(request, env, db, url, origin) {
           WHEN m.approval_status<>'approved' THEN 2 ELSE 3 END,m.created_at DESC
         LIMIT 40
       `).all();
-      const samples=(sampleResult.results||[]).map(item=>{
+      const samples=(await attachMediaSources(db,sampleResult.results||[])).map(item=>{
         const issues=[];
         if(!item.public_url||!String(item.public_url).trim()) issues.push("URL gambar kosong");
         else if(!Number(item.direct_image_candidate)) issues.push("URL bukan kandidat file gambar langsung");
@@ -1692,10 +1684,10 @@ async function handleAdmin(request, env, db, url, origin) {
         WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
         WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
         ELSE NULL
-      END AS entity_name,
-      (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+      END AS entity_name
       FROM media_assets m WHERE ${mediaWhere.join(" AND ")} ORDER BY m.created_at DESC LIMIT 500`).bind(...mediaBinds).all();
-    return json({ok:true,status:mediaStatus,count:rows.results?.length||0,results:rows.results||[]},200,origin);
+    const media=await attachMediaSources(db,rows.results||[]);
+    return json({ok:true,status:mediaStatus,count:media.length,results:media},200,origin);
   }
   if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
     const assetId=decodeURIComponent(url.pathname.slice("/api/v1/admin/media/".length));
@@ -2450,13 +2442,11 @@ async function listPublicFilms(db, url) {
           AND m.archived_at IS NULL AND m.approval_status='approved'
         ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
     ) AS poster_alt_text,
-    (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
-    (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title,
     am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug
     FROM (SELECT * FROM films f WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id LIMIT ? OFFSET ?) f
     LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
     ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id`).bind(...binds,limit,offset).all();
-  return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,result.results||[]) };
+  return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,await attachSources(db,"film",result.results||[],"film_id","poster_source_url","poster_source_title")) };
 }
 
 
@@ -2481,13 +2471,40 @@ async function ensureV7(db) {
   v7Ready = true;
 }
 
+// D1 menghitung setiap baris yang dipindai. Subquery per baris ke tabel tanpa indeks
+// memindai seluruh tabel sources untuk tiap film, jadi sumber dibaca sekali per daftar.
+async function attachSources(db, entityType, rows, idField, urlKey = "source_url", titleKey = "source_title") {
+  const ids = [...new Set(rows.map(row => row[idField]).filter(Boolean))];
+  const latest = new Map();
+  if (ids.length) {
+    const found = await db.prepare("SELECT entity_id,source_url,source_title FROM sources WHERE entity_type=? AND entity_id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC")
+      .bind(entityType, JSON.stringify(ids)).all();
+    for (const source of found.results || []) if (!latest.has(source.entity_id)) latest.set(source.entity_id, source);
+  }
+  return rows.map(row => {
+    const source = latest.get(row[idField]);
+    const next = { ...row, [urlKey]: source?.source_url ?? null };
+    if (titleKey) next[titleKey] = source?.source_title ?? null;
+    return next;
+  });
+}
+// Antrean media berisi beberapa jenis entitas; satu pembacaan per jenis.
+async function attachMediaSources(db, rows) {
+  const byAsset = new Map();
+  for (const type of new Set(rows.map(row => row.entity_type))) {
+    const group = rows.filter(row => row.entity_type === type);
+    for (const row of await attachSources(db, type, group, "entity_id", "reference_source_url", null)) byAsset.set(row.asset_id, row);
+  }
+  return rows.map(row => byAsset.get(row.asset_id));
+}
+
 async function attachV7FilmBanners(db, rows) {
   if(!Array.isArray(rows)||!rows.length) return rows||[];
   await ensureV7(db);
   const keyed=[...new Set(rows.map(row=>titleKey(row.title)).filter(Boolean))];
   if(!keyed.length)return rows;
   const byKey=new Map();
-  for(let offset=0;offset<keyed.length;offset+=400){
+  for(let offset=0;offset<keyed.length;offset+=90){
     const chunk=keyed.slice(offset,offset+90),placeholders=chunk.map(()=>"?").join(",");
     const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner' AND film_key IN ("+placeholders+")").bind(...chunk).all();
     for(const item of result.results||[])byKey.set(item.film_key,item.url);
@@ -3971,13 +3988,15 @@ async function handleRequest(request, env) {
         if(q){where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?)");const p=`%${q}%`;binds.push(p,p,p);}
         const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,am.social_account_text AS archive_social_account,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text,
-          (SELECT s.source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_url,
-          (SELECT s.source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_title,
-          (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
-        const results=[...(r.results||[])];
+        const results=await attachSources(db,"organization",r.results||[],"organization_id","logo_source_url","logo_source_title");
+        const slugRows=await db.prepare("SELECT linked_organization_id,slug FROM public_profiles WHERE profile_visibility='public' AND linked_organization_id IN (SELECT value FROM json_each(?))")
+          .bind(JSON.stringify(results.map(row=>row.organization_id))).all();
+        const slugs=new Map();
+        for(const row of slugRows.results||[])if(!slugs.has(row.linked_organization_id))slugs.set(row.linked_organization_id,row.slug);
+        for(const row of results)row.profile_slug=slugs.get(row.organization_id)??null;
         const linkedIds=results.map(row=>row.organization_id).filter(Boolean);
         if(linkedIds.length){
           const placeholders=linkedIds.map(()=>"?").join(",");
@@ -4012,9 +4031,10 @@ async function handleRequest(request, env) {
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
-        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,(SELECT s.source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,(SELECT s.source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title FROM festival_events e WHERE e.archived_at IS NULL`;
+        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url FROM festival_events e WHERE e.archived_at IS NULL`;
         const r=valid.includes(status)?await db.prepare(sql+" AND e.status=? ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(status,limit).all():await db.prepare(sql+" ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(limit).all();
-        return cachePublicResponse(json({ok:true,count:r.results.length,results:r.results},200,origin),origin,600);
+        const events=await attachSources(db,"event",r.results||[],"event_id","poster_source_url","poster_source_title");
+        return cachePublicResponse(json({ok:true,count:events.length,results:events},200,origin),origin,600);
       }
       // Read-only routes backed by the additive D1 v6 migration.
       const mediaMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/media$/);
