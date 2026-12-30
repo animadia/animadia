@@ -249,7 +249,7 @@
 
         for (const item of Array.isArray(items) ? items : []) {
           const kind = item.kind === "organization" ? "Organisasi" :
-            item.kind === "event" ? "Acara" : "Film";
+            item.kind === "event" ? "Acara" : item.kind === "ip" ? "IP" : "Film";
           addLink(item.title || item.name || item.id, item.archive_url, kind, item.id);
           for (const source of Array.isArray(item.source_links) ? item.source_links : []) {
             addLink(source.label || "Sumber terkait", source.url, "Sumber", item.id);
