@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#76283d">
+  <meta name="description" content="Tanya Siparaloka tentang karya, kreator, studio, komunitas, dan festival animasi Indonesia dari arsip terverifikasi.">
+  <link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=4">
+  <meta name="siparaloka-api-base" content="https://siparaloka-ai.augies270.workers.dev">
+  <title>Tanya Siparaloka | AnimaSipar</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#261f22;background:#f7f3f1;font-synthesis:none}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,rgba(118,40,61,.12),transparent 34rem),#f7f3f1}
+    a{color:inherit}
+    .shell{width:min(100% - 32px,980px);margin:0 auto;padding:24px 0 36px}
+    .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+    .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;font-weight:850;font-size:19px;letter-spacing:-.5px}
+    .brand img{width:34px;height:34px;object-fit:contain}
+    .back{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 15px;border:1px solid #e4d7d9;border-radius:999px;background:#fff;color:#76283d;text-decoration:none;font-size:13px;font-weight:750}
+    .intro{padding:26px 28px 23px;border-radius:24px;background:#76283d;color:#fff;box-shadow:0 20px 55px rgba(91,28,47,.16);position:relative;overflow:hidden}
+    .intro:after{content:"";position:absolute;width:240px;height:240px;border:1px solid rgba(255,255,255,.15);border-radius:50%;right:-80px;top:-115px;box-shadow:0 0 0 25px rgba(255,255,255,.035),0 0 0 55px rgba(255,255,255,.025)}
+    .eyebrow{font-size:10px;font-weight:850;letter-spacing:2px;text-transform:uppercase;color:#f1ccd5}
+    h1{font-size:clamp(27px,5vw,42px);line-height:1.08;letter-spacing:-1.5px;margin:9px 0 11px;max-width:680px}
+    .intro p{font-size:14px;line-height:1.7;color:#f4e8eb;margin:0;max-width:670px}
+    .note{display:flex;align-items:flex-start;gap:8px;margin-top:16px;font-size:11px;line-height:1.5;color:#f7dfe6}
+    .chat-card{margin-top:18px;background:#fff;border:1px solid #eadfe1;border-radius:23px;box-shadow:0 16px 45px rgba(53,31,37,.06);overflow:hidden}
+    .chat-head{padding:17px 20px;border-bottom:1px solid #f0e8e9;display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .chat-head strong{font-size:14px}
+    .beta{font-size:10px;font-weight:800;letter-spacing:.5px;color:#76283d;background:#f8eaee;padding:7px 10px;border-radius:999px}
+    .messages{min-height:330px;max-height:58vh;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:14px}
+    .message{display:flex;gap:9px;align-items:flex-start;max-width:88%}
+    .message.user{align-self:flex-end;flex-direction:row-reverse}
+    .avatar{width:30px;height:30px;flex:0 0 30px;border-radius:11px;background:#f4e8eb;color:#76283d;display:grid;place-items:center;font-size:10px;font-weight:900}
+    .message.user .avatar{background:#76283d;color:#fff}
+    .bubble{padding:12px 14px;border-radius:15px;background:#f7f3f1;color:#30272b;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+    .message.user .bubble{background:#76283d;color:#fff;border-top-right-radius:5px}
+    .message.assistant .bubble{border-top-left-radius:5px}
+    .message.error .bubble{background:#fff0ec;color:#913b2d}
+    .typing{display:inline-flex;gap:5px;align-items:center;color:#8c777e;font-size:12px}
+    .typing i{width:5px;height:5px;border-radius:50%;background:#a97b89;animation:pulse 1s infinite}
+    .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+    @keyframes pulse{0%,70%,100%{opacity:.3;transform:translateY(0)}35%{opacity:1;transform:translateY(-3px)}}
+    .sources{display:none;padding:0 22px 18px}
+    .sources.visible{display:block}
+    .sources h2{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#907d83;margin:0 0 9px}
+    .source-list{display:flex;flex-wrap:wrap;gap:7px}
+    .source{display:inline-flex;align-items:center;gap:7px;text-decoration:none;border:1px solid #eadfe1;border-radius:11px;padding:8px 10px;background:#fff;font-size:10px;max-width:100%}
+    .source b{color:#76283d}
+    .source span{color:#897b80;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+    .source small{color:#8c777e}
+    .source-summary{margin:10px 0 0;color:#99888d;font-size:10px}
+    .suggestions{padding:0 22px 18px;display:flex;gap:8px;flex-wrap:wrap}
+    .suggestions button{border:1px solid #eadfe1;border-radius:999px;padding:8px 11px;background:#fff;color:#654d55;font:650 11px/1.2 system-ui,sans-serif;cursor:pointer}
+    .suggestions button:hover{border-color:#b77b8d;color:#76283d}
+    .composer{padding:15px 16px 17px;border-top:1px solid #f0e8e9;background:#fffcfb}
+    .composer label{display:block;font-size:11px;color:#76666c;font-weight:750;margin:0 0 7px 3px}
+    .compose-row{display:flex;align-items:flex-end;gap:10px}
+    textarea{width:100%;min-height:54px;max-height:150px;resize:vertical;border:1px solid #e6dadd;border-radius:14px;padding:13px 14px;background:#fff;color:#2a2225;font:13px/1.5 system-ui,sans-serif;outline:none}
+    textarea:focus{border-color:#a6546d;box-shadow:0 0 0 3px rgba(118,40,61,.09)}
+    .send{height:48px;min-width:94px;border:0;border-radius:13px;padding:0 15px;background:#76283d;color:#fff;font-size:12px;font-weight:850;cursor:pointer}
+    .send:disabled{opacity:.55;cursor:not-allowed}
+    .footnote{display:flex;justify-content:space-between;gap:12px;margin:10px 3px 0;color:#9a898e;font-size:10px;line-height:1.45}
+    .page-foot{padding:19px 3px 0;display:flex;justify-content:space-between;gap:12px;color:#927f86;font-size:10px}
+    .page-foot a{color:#76283d;text-decoration:none;font-weight:800}
+    @media(max-width:600px){
+      .shell{width:min(100% - 20px,980px);padding-top:13px}
+      .topbar{margin-bottom:15px}
+      .intro{padding:23px 19px 20px;border-radius:19px}
+      .intro p{font-size:13px}
+      .chat-card{border-radius:18px}
+      .messages{padding:16px;min-height:320px;max-height:55vh}
+      .message{max-width:96%}
+      .sources{padding:0 16px 16px}
+      .suggestions{padding:0 16px 15px}
+      .compose-row{align-items:stretch}
+      .send{min-width:76px;height:auto}
+      .footnote{font-size:9px}
+      .page-foot{flex-direction:column}
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Kembali ke AnimaSipar">
+        <img src="/animasipar-logo.svg?v=4" alt="">
+        <span>Anima<span style="color:#76283d">Sipar</span></span>
+      </a>
+      <a class="back" href="/">← Kembali ke arsip</a>
+    </header>
+
+    <section class="intro">
+      <div class="eyebrow">SIPARALOKA · ARCHIVE ASSISTANT</div>
+      <h1>Tanya arsip. Temukan jejak animasi Indonesia.</h1>
+      <p>Tanyakan film, kreator, studio, sekolah, komunitas, atau festival animasi Indonesia. Siparaloka menelusuri catatan terverifikasi di AnimaSipar dan menyertakan rujukan pada jawabannya.</p>
+      <div class="note"><span aria-hidden="true">✦</span><span>Siparaloka adalah mesin AI di belakang chat ini. Jika data pendukung tidak ditemukan, ia tidak akan mengarang jawaban.</span></div>
+    </section>
+
+    <section class="chat-card" aria-label="Percakapan dengan Siparaloka">
+      <div class="chat-head"><strong>Siparaloka · Asisten Arsip</strong><span class="beta">BETA</span></div>
+      <div id="messages" class="messages" aria-live="polite">
+        <div class="message assistant">
+          <div class="avatar" aria-hidden="true">AS</div>
+          <div class="bubble">Halo! Aku asisten arsip AnimaSipar. Kamu bisa mulai dengan bertanya tentang sebuah film, nama kreator, studio, festival, atau meminta gambaran dari data yang tercatat.</div>
+        </div>
+      </div>
+      <section id="sources" class="sources" aria-label="Sumber jawaban">
+        <h2>Record yang dirujuk</h2>
+        <div id="sourceList" class="source-list"></div>
+        <p id="sourceSummary" class="source-summary"></p>
+      </section>
+      <div class="suggestions" aria-label="Contoh pertanyaan">
+        <button type="button" data-prompt="Apa saja film animasi Indonesia yang tercatat pada tahun 2018?">Film tahun 2018</button>
+        <button type="button" data-prompt="Apa yang tercatat tentang Nussa di arsip AnimaSipar?">Jejak Nussa</button>
+        <button type="button" data-prompt="Studio animasi Indonesia apa saja yang muncul di arsip publik?">Studio animasi</button>
+        <button type="button" data-prompt="Ceritakan gambaran perjalanan animasi Indonesia berdasarkan arsip yang tersedia.">Perjalanan animasi</button>
+      </div>
+      <form id="askForm" class="composer">
+        <label for="question">Pertanyaan kamu</label>
+        <div class="compose-row">
+          <textarea id="question" name="question" placeholder="Contoh: Siapa kreator film ...?" rows="2" maxlength="800" required></textarea>
+          <button id="send" class="send" type="submit">Tanyakan ↗</button>
+        </div>
+        <div class="footnote">
+          <span>Jawaban mengikuti data arsip yang dapat diakses saat pertanyaan dikirim.</span>
+          <span id="counter">0 / 800</span>
+        </div>
+      </form>
+    </section>
+    <footer class="page-foot">
+      <span>© 2026 AnimaSipar · Arsip Animasi Indonesia</span>
+      <a href="/">Jelajahi katalog utama ↗</a>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+      const API = (document.querySelector('meta[name="siparaloka-api-base"]')?.content || "https://siparaloka-ai.augies270.workers.dev").replace(/\\/$/, "");
+      const form = document.getElementById("askForm");
+      const input = document.getElementById("question");
+      const send = document.getElementById("send");
+      const messages = document.getElementById("messages");
+      const sources = document.getElementById("sources");
+      const sourceList = document.getElementById("sourceList");
+      const sourceSummary = document.getElementById("sourceSummary");
+      const counter = document.getElementById("counter");
+      let loading = false;
+
+      function scrollToBottom() {
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      function appendMessage(role, content, state) {
+        const article = document.createElement("article");
+        article.className = "message " + role + (state ? " " + state : "");
+        const avatar = document.createElement("div");
+        avatar.className = "avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = role === "user" ? "Kamu" : "AS";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = content;
+        article.append(avatar, bubble);
+        messages.append(article);
+        scrollToBottom();
+        return article;
+      }
+
+      function showLoading() {
+        const article = appendMessage("assistant", "");
+        article.id = "ai-loading";
+        const bubble = article.querySelector(".bubble");
+        bubble.textContent = "";
+        const typing = document.createElement("span");
+        typing.className = "typing";
+        typing.append("Sedang menelusuri arsip");
+        for (let i = 0; i < 3; i += 1) {
+          const dot = document.createElement("i");
+          typing.append(dot);
+        }
+        bubble.append(typing);
+        scrollToBottom();
+      }
+
+      function renderSources(items, meta) {
+        sourceList.replaceChildren();
+        let total = 0;
+
+        const addLink = (label, url, type, id) => {
+          if (!url || !/^https:\/\//i.test(url)) return;
+          const node = document.createElement("a");
+          node.className = "source";
+          node.href = url;
+          node.target = "_blank";
+          node.rel = "noopener noreferrer";
+          const kind = document.createElement("b");
+          kind.textContent = type || "Arsip";
+          const title = document.createElement("span");
+          title.textContent = label || id || "Record arsip";
+          const reference = document.createElement("small");
+          reference.textContent = id || "";
+          node.append(kind, title, reference);
+          sourceList.append(node);
+          total += 1;
+        };
+
+        for (const item of Array.isArray(items) ? items : []) {
+          const kind = item.kind === "organization" ? "Organisasi" :
+            item.kind === "event" ? "Acara" : "Film";
+          addLink(item.title || item.name || item.id, item.archive_url, kind, item.id);
+          for (const source of Array.isArray(item.source_links) ? item.source_links : []) {
+            addLink(source.label || "Sumber terkait", source.url, "Sumber", item.id);
+          }
+        }
+
+        const warnings = Array.isArray(meta?.source_warnings) && meta.source_warnings.length
+          ? " Sebagian sumber sedang tidak tersedia."
+          : "";
+        sourceSummary.textContent = total
+          ? total + " tautan rujukan dari " + Number(meta?.records_used || 0) + " record arsip." + warnings
+          : "Tidak ada record terverifikasi yang cocok ditemukan.";
+        sources.classList.toggle("visible", total > 0);
+      }
+
+      async function ask(question) {
+        const clean = String(question || "").trim();
+        if (!clean || loading) return;
+        appendMessage("user", clean);
+        input.value = "";
+        counter.textContent = "0 / 800";
+        loading = true;
+        send.disabled = true;
+        send.textContent = "Mencari…";
+        showLoading();
+        sources.classList.remove("visible");
+
+        try {
+          const response = await fetch(API + "/api/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ message: clean })
+          });
+          const data = await response.json().catch(() => ({}));
+          document.getElementById("ai-loading")?.remove();
+          if (!response.ok || !data.ok) {
+            appendMessage("assistant", data.error || "Belum berhasil menghubungi asisten arsip.", "error");
+            renderSources([], null);
+            return;
+          }
+          const answer = String(data.answer || "Belum ada jawaban yang bisa ditampilkan.");
+          appendMessage("assistant", answer);
+          renderSources(data.sources, data.meta);
+        } catch (error) {
+          document.getElementById("ai-loading")?.remove();
+          appendMessage("assistant", "Koneksi ke asisten arsip terputus. Periksa koneksi lalu coba lagi.", "error");
+          renderSources([], null);
+        } finally {
+          loading = false;
+          send.disabled = false;
+          send.textContent = "Tanyakan ↗";
+          input.focus();
+        }
+      }
+
+      form.addEventListener("submit", event => {
+        event.preventDefault();
+        ask(input.value);
+      });
+      input.addEventListener("input", () => {
+        counter.textContent = input.value.length + " / 800";
+      });
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          form.requestSubmit();
+        }
+      });
+      document.querySelectorAll("[data-prompt]").forEach(button => {
+        button.addEventListener("click", () => ask(button.dataset.prompt || ""));
+      });
+    })();
+  </script>
+</body>
+</html>
