@@ -73,6 +73,12 @@ jobs:
           node scripts/check_asset_backup.mjs
           node --check website/admin-backup.js
 
+      - name: Test organization merge and aliases
+        run: |
+          node scripts/check_organization_merge.mjs
+          node --check website/org-aliases.js
+          node --check website/admin-merge.js
+
       - name: Run repository and archive audit
         run: python scripts/audit_source.py
 

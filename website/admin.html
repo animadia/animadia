@@ -864,7 +864,7 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
 <div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook arsip atau CSV. Selain format internal <b>FILM</b>/<b>ORGANISASI</b>/<b>FESTIVAL_ACARA</b>, sistem mengenali workbook Indonesia v5: <b>Tabel Final</b> untuk film, rekap <b>Recap Studio</b>, <b>Recap Kampus &amp; SMK</b>, <b>Recap Asosiasi &amp; Komunitas</b> untuk organisasi, dan <b>Recap Festival</b> untuk festival/platform. CSV Tabel Final juga didukung. Sistem mencocokkan ID atau nama/judul, lalu menampilkan pratinjau pembaruan dan data baru. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Pratinjau media</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn secondary hidden" id="importReport">Unduh daftar gagal (CSV)</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="/admin-import.js?v=2"></script>
+<script src="/admin-import.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script>
 <script>
 const API='https://animasipar-api.augies270.workers.dev';
@@ -2345,8 +2345,14 @@ $('previewImport').onclick=async()=>{const file=$('importFile').files?.[0];if(!f
   stage='File terbaca, tetapi data lama gagal diambil dari server';
   $('importSummary').textContent='File terbaca ('+prepared.length+' baris). Mengambil data lama untuk mencocokkan ID dan nama…';
   const existing=unwrap(await request('/api/v1/admin/'+kind+'?all=1'));
+  let moved;
+  if(['organizations','films','ips'].includes(kind)){
+   // Baris atau rujukan yang memakai ID/nama hasil penggabungan tidak boleh kembali ke data yang sudah diarsipkan.
+   const merge=await request('/api/v1/admin/organization-merge').catch(()=>null);
+   if(merge?.ready)moved=AnimaImport.movedOrganizations(merge);
+  }
   stage='Gagal memeriksa data';
-  importPlan=AnimaImport.planImport(prepared,existing,cfg,kind,{validate:importValue,titleOf});
+  importPlan=AnimaImport.planImport(prepared,existing,cfg,kind,{validate:importValue,titleOf,moved});
   const count={update:0,create:0,same:0,invalid:0};for(const x of importPlan)count[x.state]++;
   const sheets=[...new Set(prepared.map(x=>x.sheet).filter(Boolean))].join(', ');
   $('importSummary').textContent=`Pratinjau (belum ada yang disimpan). Sumber: ${sheets||file.name} · ${prepared.length} baris · ${count.update} akan diperbarui · ${count.create} baru · ${count.same} dilewati (sama) · ${count.invalid} gagal pemeriksaan.`+(ignored.length?` Kolom diabaikan: ${ignored.slice(0,12).join(', ')}.`:'');
@@ -2399,5 +2405,5 @@ const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value
   button?.addEventListener('click',()=>apply(root.dataset.theme==='dark'?'light':'dark'));
 })();
 </script><script src="/logo-registry.js"></script><script src="/org-logos.js"></script><script src="/admin-logos.js"></script>
-<script src="/admin-backup.js"></script>
+<script src="/admin-backup.js"></script><script src="/admin-merge.js"></script>
 </body></html>
