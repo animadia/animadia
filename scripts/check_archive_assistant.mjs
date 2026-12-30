@@ -58,6 +58,7 @@ assert.equal(payload.ok, true);
 assert.match(payload.answer, /Nussa/);
 assert.ok(payload.sources.some(source => source.id === "film_nussa"));
 assert.ok(calls.some(call => call.sql.includes("publication_status='published'") && call.sql.includes("verification_status='verified'")));
+assert.ok(calls.some(call => call.sql.includes("CAST(COALESCE(f.release_year,'') AS TEXT)")), "year must be searchable");
 assert.ok(calls.every(call => !/\b(?:INSERT|UPDATE|DELETE|DROP)\b/i.test(call.sql)), "assistant retrieval must stay read-only");
 
 const noAi = await worker.fetch(request(), { DB: env.DB });
