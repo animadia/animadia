@@ -2132,7 +2132,7 @@ async function handleAdmin(request, env, db, url, origin) {
       if(accountStatus){clauses.push("a.account_status=?");binds.push(accountStatus);}
       if(query){
         clauses.push("(a.full_name LIKE ? OR a.username LIKE ? OR a.display_name LIKE ? OR a.account_type LIKE ? OR a.account_id LIKE ?)");
-        const term="%"+query+"%";binds.push(term,term,term,term,term);
+        const term="%"+query+"%";binds.push(term,term,term,term,term,term,term,term,term);
       }
       const where=clauses.length?"WHERE "+clauses.join(" AND "):"";
       const count=await db.prepare("SELECT COUNT(*) AS total FROM v8_accounts a "+where).bind(...binds).first();
@@ -4114,7 +4114,7 @@ async function handleRequest(request, env) {
         await ensureIpArchiveSchema(db);
         const q=String(url.searchParams.get("q")||"").trim().slice(0,100),stage=String(url.searchParams.get("stage")||"").trim(),category=String(url.searchParams.get("category")||"").trim(),status=String(url.searchParams.get("status")||"").trim();
         const limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),offset=Math.max(0,Math.min(Number(url.searchParams.get("offset")||0)||0,10000)),where=["i.archived_at IS NULL","i.publication_status='published'","i.verification_status='verified'"],binds=[];
-        if(q){where.push("(i.ip_name LIKE ? OR i.ip_name_alt LIKE ? OR i.ip_slug LIKE ? OR i.creator_name LIKE ? OR i.owner_organization_name LIKE ?)");const term="%"+q.replace(/[%_]/g,"")+"%";binds.push(term,term,term,term,term);}
+        if(q){where.push("(i.ip_name LIKE ? OR i.ip_name_alt LIKE ? OR i.ip_slug LIKE ? OR i.ip_stage LIKE ? OR i.ip_type LIKE ? OR i.ip_category LIKE ? OR i.status LIKE ? OR i.creator_name LIKE ? OR i.owner_organization_name LIKE ?)");const term="%"+q.replace(/[%_]/g,"")+"%";binds.push(term,term,term,term,term);}
         if(stage){where.push("i.ip_stage=?");binds.push(stage);}
         if(category){where.push("i.ip_category=?");binds.push(category);}
         if(status){where.push("i.status=?");binds.push(status);}
@@ -4127,7 +4127,7 @@ async function handleRequest(request, env) {
       if(publicIpMatch&&request.method==="GET"){
         await ensureIpArchiveSchema(db);
         const slug=decodeURIComponent(publicIpMatch[1]);
-        const row=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE i.ip_slug=? AND i.archived_at IS NULL AND i.publication_status='published' LIMIT 1").bind(slug).first();
+        const row=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE i.ip_slug=? AND i.archived_at IS NULL AND i.publication_status='published' AND i.verification_status='verified' LIMIT 1").bind(slug).first();
         return row?json({ok:true,ip:row},200,origin):json({error:"IP tidak ditemukan atau belum dipublikasikan."},404,origin);
       }
       if(url.pathname==="/api/v1/events"){
