@@ -1473,8 +1473,64 @@ async function ensureIpArchiveSchema(db) {
   ipArchiveSchemaReady = true;
 }
 
+async function proxySiparalokaKnowledgeAdmin(request,env,url,origin){
+  const token=String(env.SIPARALOKA_KB_ADMIN_TOKEN||"");
+  if(token.length<32)return json({
+    error:"Koneksi Knowledge Center belum dikonfigurasi. Secret server SIPARALOKA_KB_ADMIN_TOKEN belum tersedia.",
+    code:"knowledge_proxy_not_configured"
+  },503,origin);
+  if(!["GET","POST","PATCH"].includes(request.method)){
+    return json({error:"Metode Knowledge Center tidak diizinkan."},405,origin);
+  }
+  const base=String(env.SIPARALOKA_KB_API_BASE||"https://siparaloka-ai.augies270.workers.dev").replace(/\/$/,"");
+  let target;
+  try{
+    target=new URL(url.pathname+url.search,base);
+    if(target.protocol!=="https:")throw new Error("HTTPS required");
+  }catch{
+    return json({error:"Alamat layanan Knowledge Center tidak valid."},503,origin);
+  }
+  const headers=new Headers({
+    "Accept":"application/json",
+    "Authorization":"Bearer "+token
+  });
+  let body;
+  if(request.method!=="GET"){
+    const contentType=request.headers.get("Content-Type")||"";
+    if(!contentType.toLowerCase().includes("application/json")){
+      return json({error:"Knowledge Center hanya menerima application/json."},415,origin);
+    }
+    body=await request.text();
+    if(new TextEncoder().encode(body).length>750000){
+      return json({error:"Payload Knowledge Center melebihi 750 KB."},413,origin);
+    }
+    headers.set("Content-Type","application/json");
+  }
+  try{
+    const upstream=await fetch(target.toString(),{
+      method:request.method,
+      headers,
+      ...(body!==undefined?{body}:{}),
+      redirect:"manual"
+    });
+    const raw=await upstream.text();
+    let data;
+    try{data=raw?JSON.parse(raw):{ok:upstream.ok};}
+    catch{return json({error:"Layanan Siparaloka mengirim respons non-JSON.",code:"knowledge_upstream_invalid"},502,origin);}
+    return json(data,upstream.status,origin);
+  }catch(error){
+    return json({
+      error:"Tidak dapat menghubungi layanan Knowledge Center Siparaloka.",
+      code:"knowledge_upstream_unavailable"
+    },502,origin);
+  }
+}
+
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+  if(url.pathname.startsWith("/api/v1/admin/knowledge")){
+    return await proxySiparalokaKnowledgeAdmin(request,env,url,origin);
+  }
   if (request.method !== "GET") adminListCountCache.clear();
 
 
