@@ -1486,12 +1486,12 @@ async function handleAdmin(request, env, db, url, origin) {
     if(request.method==="GET"&&!id){
       const page=adminListWindow(url);
       const search=adminSearchFilter(page.q,["i.ip_id","i.ip_name","i.ip_slug","i.ip_name_alt","i.ip_stage","i.ip_type","i.ip_category","i.creator_name","i.owner_organization_name","i.description"]);
-      const where=["i.archived_at IS NULL"],binds=[...search.binds];
-      if(search.sql)where.push(search.sql.replace(/^ WHERE /,""));
       const verification=String(url.searchParams.get("verification")||"");
       const publication=String(url.searchParams.get("publication")||"");
+      const where=publication==="archived"?["(i.archived_at IS NOT NULL OR i.publication_status='archived')"]:["i.archived_at IS NULL"],binds=[...search.binds];
+      if(search.sql)where.push(search.sql.replace(/^ WHERE /,""));
       if(["needs_review","pending","verified","unverified","rejected"].includes(verification)){where.push("i.verification_status=?");binds.push(verification);}
-      if(["draft","published","archived"].includes(publication)){where.push("i.publication_status=?");binds.push(publication);}
+      if(["draft","published"].includes(publication)){where.push("i.publication_status=?");binds.push(publication);}
       const status=String(url.searchParams.get("status")||"");
       if(status){where.push("i.status=?");binds.push(status);}
       const count=page.all?null:await cachedAdminListCount("ips|"+page.q.toLocaleLowerCase("id-ID")+"|"+verification+"|"+publication+"|"+status,db.prepare("SELECT COUNT(*) AS total FROM ip_registry i WHERE "+where.join(" AND ")).bind(...binds));
