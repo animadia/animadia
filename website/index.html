@@ -2504,6 +2504,7 @@ function App() {
         finally{if(active)setIpLoading(false);}
       };
       loadIpArchive();return()=>{active=false;};
+    },[page]);
 
     useEffect(() => {
       if (!selectedOrg) return;
@@ -4209,6 +4210,53 @@ function App() {
                     React.createElement("b", null, "Riwayat masih kosong."),
                     React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
+
+            page === 'ips' && React.createElement(React.Fragment,null,
+              !selectedIpSlug ? React.createElement(React.Fragment,null,
+                React.createElement("section",{className:"page-intro ip-page-intro"},
+                  React.createElement("div",null,
+                    React.createElement("div",{className:"eyebrow ink"},"ARSIP KEKAYAAN INTELEKTUAL"),
+                    React.createElement("h1",null,"Arsip IP animasi Indonesia"),
+                    React.createElement("p",null,"Menelusuri intellectual property lintas film, serial, game, karakter, dan bentuk kreatif lain. Status verifikasi selalu ditampilkan sesuai catatan arsip.")),
+                  React.createElement("span",{className:"resultcount"},filteredIpRecords.length.toLocaleString('id-ID')+" IP")),
+                React.createElement("section",{className:"ip-filter-panel"},
+                  React.createElement("label",{className:"ip-search"},React.createElement("span",null,"⌕"),React.createElement("input",{value:ipSearchTerm,onChange:e=>setIpSearchTerm(e.target.value),placeholder:"Cari nama IP, alias, kreator, pemilik…","aria-label":"Cari Arsip IP"})),
+                  React.createElement("label",null,React.createElement("span",null,"Tahap"),React.createElement("select",{value:ipStageFilter,onChange:e=>setIpStageFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua tahap"),ipStages.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Kategori"),React.createElement("select",{value:ipCategoryFilter,onChange:e=>setIpCategoryFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua kategori"),ipCategories.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Urutan"),React.createElement("select",{value:ipSort,onChange:e=>setIpSort(e.target.value)},React.createElement("option",{value:"name"},"Nama A–Z"),React.createElement("option",{value:"year"},"Tahun terbaru"))),
+                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpSort('name');}},"Reset")),
+                ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat Arsip IP…"):
+                ipError?React.createElement("div",{className:"ip-empty",role:"alert"},ipError):
+                filteredIpRecords.length?React.createElement("div",{className:"ip-grid"},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onClick:()=>go('ips',{slug:ip.ip_slug})},
+                  ip.poster_url||ip.banner_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url||ip.banner_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},"IP"),
+                  React.createElement("span",{className:"ip-card-kicker"},[ip.ip_stage,ip.ip_category].filter(Boolean).join(" · ")||"Kategori belum tercatat"),
+                  React.createElement("b",null,ip.ip_name),
+                  React.createElement("small",null,[ip.first_release_year,ip.owner_organization_name].filter(Boolean).join(" · ")||"Detail belum tercatat"),
+                  ip.verification_status!=="verified"?React.createElement("em",{className:"ip-review-badge"},"Perlu ditinjau"):React.createElement("em",{className:"ip-verified-badge"},"Terverifikasi")
+                )):React.createElement("div",{className:"ip-empty"},
+                  React.createElement("b",null,"Belum ada IP yang dipublikasikan."),
+                  React.createElement("p",null,"Data IP akan tampil setelah IP Registry diimpor melalui Admin dan status publikasinya diatur ke Terbit."))):
+              selectedIpRecord?React.createElement("article",{className:"ip-detail"},
+                React.createElement("button",{type:"button",className:"ip-back",onClick:()=>go('ips')},"← Semua IP"),
+                React.createElement("div",{className:"ip-detail-layout"},
+                  React.createElement("div",{className:"ip-detail-visual"},selectedIpRecord.poster_url||selectedIpRecord.banner_url?React.createElement("img",{src:selectedIpRecord.poster_url||selectedIpRecord.banner_url,alt:selectedIpRecord.poster_alt_text||("Visual "+selectedIpRecord.ip_name)}):React.createElement("span",null,"IP")),
+                  React.createElement("div",{className:"ip-detail-copy"},
+                    React.createElement("div",{className:"eyebrow ink"},"ARSIP IP"),
+                    React.createElement("h1",null,selectedIpRecord.ip_name),
+                    React.createElement("div",{className:"ip-detail-badges"},
+                      selectedIpRecord.verification_status==="verified"?React.createElement("span",{className:"ip-verified-badge"},"Terverifikasi"):React.createElement("span",{className:"ip-review-badge"},"Perlu ditinjau"),
+                      selectedIpRecord.status?React.createElement("span",{className:"ip-status-badge"},selectedIpRecord.status):null),
+                    selectedIpRecord.description?React.createElement("p",null,selectedIpRecord.description):React.createElement("p",{className:"muted"},"Deskripsi belum tercatat."))),
+                React.createElement("section",{className:"ip-detail-facts"},
+                  [["Tahap",selectedIpRecord.ip_stage],["Jenis",selectedIpRecord.ip_type],["Kategori",selectedIpRecord.ip_category],["Tahun rilis pertama",selectedIpRecord.first_release_year],["Kreator",selectedIpRecord.creator_name],["Pemilik",selectedIpRecord.owner_organization_name]].map(([label,value])=>React.createElement("div",{className:"ip-fact",key:label},React.createElement("small",null,label),React.createElement("b",null,value||"Belum tercatat")))),
+                selectedIpRecord.notes?React.createElement("section",{className:"ip-detail-note"},React.createElement("h2",null,"Catatan arsip"),React.createElement("p",null,selectedIpRecord.notes)):null,
+                selectedIpRecord.owner_organization_name?React.createElement("button",{type:"button",className:"ip-owner-link",onClick:()=>{
+                  const owner=directory.find(item=>(selectedIpRecord.owner_organization_id&&String(item.organizationId||'')===String(selectedIpRecord.owner_organization_id))||norm(item.name||'')===norm(selectedIpRecord.owner_organization_name||''));
+                  if(owner){window.history.pushState({page:'studios'},'','/studios');setPage('studios');setSelectedIpSlug('');setSelectedOrg(owner);window.scrollTo({top:0,behavior:'smooth'});}else go('studios');
+                }},"Lihat organisasi pemilik: "+selectedIpRecord.owner_organization_name+" →"):null,
+                selectedIpRecord.source_url?React.createElement("a",{className:"ip-source-link",href:selectedIpRecord.source_url,target:"_blank",rel:"noopener noreferrer"},"Sumber: "+(selectedIpRecord.source_title||"Referensi IP")+" ↗"):null
+              ):ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat detail IP…"):React.createElement("div",{className:"ip-empty"},"Detail IP tidak ditemukan atau belum dipublikasikan.")
+            ),
             page === 'profile' && renderProfilePage(),
             page === 'knowledge' && React.createElement(React.Fragment, null,
  React.createElement("section",{className:"principle-story"},
@@ -4446,6 +4494,7 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                                 React.createElement("div", { className: "org-profile-social-copy" },
                                     React.createElement("b", null, item.label),
                                     item.href ? React.createElement("a", { href: item.href, target: item.href.startsWith("http") ? "_blank" : undefined, rel: item.href.startsWith("http") ? "noopener noreferrer" : undefined }, item.value) : React.createElement("span", null, item.value)))))),
+                    selectedOrgIpRecords.length>0 && React.createElement("section",{className:"org-profile-related"},React.createElement("h3",null,"IP yang tercatat"),React.createElement("div",{className:"org-profile-film-row"},selectedOrgIpRecords.map(ip=>React.createElement("button",{className:"org-profile-film",key:ip.ip_id,onClick:()=>{closeOrgOverlay();go('ips',{slug:ip.ip_slug});}},React.createElement("span",{className:"org-profile-film-poster"},ip.poster_url||ip.banner_url?React.createElement("img",{src:ip.poster_url||ip.banner_url,alt:ip.ip_name,loading:"lazy"}):React.createElement("span",{className:"org-profile-film-placeholder"},"IP")),React.createElement("b",null,ip.ip_name))))),
                     React.createElement("section", { className: "org-profile-related" },
                         React.createElement("h3", null, "Judul terkait"),
                         React.createElement("div", { className: "org-profile-film-row" },
