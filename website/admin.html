@@ -2237,6 +2237,57 @@ function archiveV5Conflicts(records){
 function prepareArchiveWorkbook(book){
  const records=[];
  const first=book.SheetNames?.[0],firstSheet=first?book.Sheets[first]:null;
+ // Arsip IP: gunakan IP_REGISTRY bila sudah memiliki baris data.
+ // Bila masih header-only, ambil hanya baris FILM dengan kategori yang menyebut IP.
+ if(kind==='ips'){
+  const registry=book.Sheets['IP_REGISTRY'];
+  if(registry){
+   const matrix=XLSX.utils.sheet_to_json(registry,{header:1,defval:'',raw:true,blankrows:false});
+   const table=AnimaImport.readTable(matrix,configs.ips);
+   if(table?.rows?.length)return table.rows.map(item=>({...item,sheet:'IP_REGISTRY'}));
+  }
+  const filmSheet=book.Sheets['FILM'];
+  if(filmSheet){
+   const matrix=XLSX.utils.sheet_to_json(filmSheet,{header:1,defval:'',raw:true,blankrows:false});
+   const table=AnimaImport.readTable(matrix,configs.films);
+   if(table?.rows?.length){
+    const usedSlugs=new Set();
+    for(const item of table.rows){
+     const source=item.row||{};
+     const category=archiveValue(source.production_category);
+     if(!/\\bIP\\b/i.test(category))continue;
+     const name=archiveValue(source.title);
+     if(!name)continue;
+     const baseSlug=name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+      .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'ip';
+     let slug=baseSlug,n=2;
+     while(usedSlugs.has(slug))slug=baseSlug+'-'+n++;
+     usedSlugs.add(slug);
+     const poster=archiveValue(source.poster_url);
+     const filmId=archiveValue(source.film_id);
+     const row={
+      ip_name:name,
+      ip_slug:slug,
+      ip_category:category,
+      first_release_year:archiveValue(source.release_year),
+      creator_name:archiveValue(source.legacy_creator_text),
+      owner_organization_name:archiveValue(source.legacy_studio_text),
+      description:archiveValue(source.synopsis),
+      source_url:archiveValue(source.source_url),
+      source_title:archiveValue(source.source_title||source.source_label),
+      notes:'Sumber pemetaan dari sheet FILM'+(filmId?' · film_id: '+filmId:'')+' · kategori asal: '+category,
+      collection_note:'Dipetakan otomatis dari sheet FILM karena kategori memuat IP. Periksa data sebelum dipublikasikan.'
+     };
+     if(poster&&isDirectArchiveImage(poster))row.poster_url=poster;
+     const posterAlt=archiveValue(source.poster_alt_text);
+     if(posterAlt&&row.poster_url)row.poster_alt_text=posterAlt;
+     records.push({row,sheet:'FILM → Arsip IP',line:item.line});
+    }
+    return records;
+   }
+  }
+  return null;
+ }
  if(kind==='films'){
   const v5=book.Sheets['Tabel Final'];
   if(v5){
