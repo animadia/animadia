@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const files = ["website/index.html", "website/admin.html"];
+const files = ["website/index.html", "website/admin.html", "website/ai.html"];
 const jsTypes = new Set(["", "text/javascript", "application/javascript", "module"]);
 
 for (const file of files) {
