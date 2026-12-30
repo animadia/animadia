@@ -2258,7 +2258,7 @@ function prepareArchiveWorkbook(book){
      if(!/\bIP\b/i.test(category))continue;
      const name=archiveValue(source.title);
      if(!name)continue;
-     const baseSlug=name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
+     const baseSlug=name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
       .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||'ip';
      let slug=baseSlug,n=2;
      while(usedSlugs.has(slug))slug=baseSlug+'-'+n++;
