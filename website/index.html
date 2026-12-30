@@ -8,6 +8,7 @@
       (window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
     document.documentElement.dataset.theme=effective;
     document.documentElement.dataset.themePreference=preference;
+    if(readCookie('animasipar_skin')==='ainaki'){document.documentElement.dataset.theme='light';document.documentElement.dataset.skin='ainaki';}
   }catch{}
 })();
 </script><script>
@@ -1541,6 +1542,25 @@ header .account-trigger>span:not(.anonymous-avatar):not(.avatar){display:none}
 .kb-head{padding-left:72px;padding-right:12px;text-align:left}
 .kb-head h1{font-size:34px}
 }
+
+/* Mode ketiga (easter egg), di atas mode terang. SEMENTARA: warna dan huruf belum dicocokkan
+   dengan situs acuan (ainaki.or.id); cukup ubah variabel di blok pertama. */
+.theme-toggle,.skin-toggle{touch-action:manipulation}
+.skin-toggle{animation:skin-pop .35s ease-out}
+html[data-theme] .iconbtn.skin-toggle[aria-pressed="true"]{background:var(--red);color:#fff;border-color:var(--red)}
+@keyframes skin-pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.skin-toggle{animation:none}}
+html[data-theme="light"][data-skin="ainaki"]{
+  --bg:#ffffff;--panel:#ffffff;--panel2:#f2f5f9;--ink:#17202d;--muted:#566274;
+  --red:#1c57ad;--red2:#2a6cc9;--red3:#5f93dc;--soft:#e8f0fb;--line:#dbe2ec;
+  --shadow:0 2px 10px #0f1f3a0f;--shadow-hover:0 12px 28px #0f1f3a1f;--radius:6px;
+}
+html[data-theme="light"][data-skin="ainaki"] body{background:#fff;color:var(--ink);font-family:Poppins,"Segoe UI",system-ui,sans-serif}
+html[data-theme="light"][data-skin="ainaki"] .site-header{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 14px #0f1f3a0d}
+html[data-theme="light"][data-skin="ainaki"] :is(.filter-panel,.directory-item,.film-video-feature,.film-video-choice,.detail,.profile-modal,.empty-state){background:#fff;border-color:var(--line);border-radius:6px}
+html[data-theme="light"][data-skin="ainaki"] :is(.iconbtn:not([aria-pressed="true"]),.search input,.field,select,textarea){background:#fff;border-color:var(--line)}
+html[data-theme="light"][data-skin="ainaki"] .hero{border-radius:6px;background:linear-gradient(116deg,#10305f 0%,#1c57ad 62%,#2a6cc9 100%);box-shadow:var(--shadow-hover)}
+html[data-theme="light"][data-skin="ainaki"] .hero .primary{background:#fff;color:#10305f;border-radius:999px}
 </style>
 </head><body><div id="root"></div><script>
 (function(){
@@ -2452,7 +2472,11 @@ function App() {
     if (getCk(oldThemeCookieKey)) document.cookie = oldThemeCookieKey + '=;path=/;max-age=0;SameSite=Lax';
     const [theme, setTheme] = useState(priorTheme);
     const [sysDark, setSysDark] = useState(window.matchMedia('(prefers-color-scheme: dark)').matches);
-    const effTheme = theme === 'system' ? (sysDark ? 'dark' : 'light') : theme;
+    // Mode ketiga (easter egg): muncul setelah tombol terang/gelap diketuk dua kali dengan cepat.
+    const [skin, setSkin] = useState(getCk('animasipar_skin') === 'ainaki' ? 'ainaki' : '');
+    const [skinButtonShown, setSkinButtonShown] = useState(skin !== '');
+    const themeTap = useRef({ at: 0, before: priorTheme });
+    const effTheme = skin ? 'light' : theme === 'system' ? (sysDark ? 'dark' : 'light') : theme;
     useEffect(() => { const mq = window.matchMedia('(prefers-color-scheme: dark)'); const f = e => setSysDark(e.matches); mq.addEventListener('change', f); return () => mq.removeEventListener('change', f); }, []);
     const [page, setPage] = useState(() => readAppRoute().page), [query, setQuery] = useState(() => readAppRoute().query);
     const [selectedIpSlug,setSelectedIpSlug]=useState(()=>readAppRoute().ipSlug||'');
@@ -2841,6 +2865,24 @@ function App() {
     const posterAltForFilm = film => String(film?.posterAlt || ("Poster " + (film?.title || "film")));
     const currentAccount = authUser ? { ...authUser, name: authUser.display_name || authUser.full_name, role: authUser.account_type } : null;
     useEffect(() => { document.documentElement.dataset.theme = effTheme; if (theme !== 'system') document.cookie = 'animasipar_theme=' + theme + ';path=/;max-age=31536000;SameSite=Lax'; }, [theme, effTheme]);
+    useEffect(() => {
+      if (skin) document.documentElement.dataset.skin = skin; else delete document.documentElement.dataset.skin;
+      document.cookie = 'animasipar_skin=' + skin + ';path=/;max-age=' + (skin ? 31536000 : 0) + ';SameSite=Lax';
+    }, [skin]);
+    const tapThemeButton = () => {
+      const now = Date.now();
+      if (now - themeTap.current.at < 400) {
+        // Ketukan kedua: kembalikan tema seperti sebelum ketukan pertama, lalu tampilkan tombol rahasia.
+        const before = themeTap.current.before;
+        themeTap.current = { at: 0, before };
+        setTheme(before);
+        if (before === 'system') document.cookie = 'animasipar_theme=;path=/;max-age=0;SameSite=Lax';
+        setSkinButtonShown(true);
+        return;
+      }
+      themeTap.current = { at: now, before: theme };
+      if (skin) setSkin(''); else setTheme(effTheme === 'light' ? 'dark' : 'light');
+    };
     useEffect(() => saveStore('animasipar.v3.ratings', ratings), [ratings]);
     useEffect(() => saveStore('animasipar.v3.comments', comments), [comments]);
     useEffect(() => saveStore('animasipar.v3.history', history), [history]);
@@ -3881,7 +3923,8 @@ function App() {
                           React.createElement("span", { className: "suggest-profile-copy" },
                             React.createElement("b", null, person.display_name || person.full_name),
                             React.createElement("small", null, "@"+person.username+(person.verification_status==='verified'?' · Terverifikasi':'')))))))),
-                React.createElement("button", { className: "iconbtn theme-toggle", title: "Mode terang / gelap", onClick: () => setTheme(effTheme === 'light' ? 'dark' : 'light') }, effTheme === 'light' ? '☾' : '☀'),
+                React.createElement("button", { className: "iconbtn theme-toggle", title: "Mode terang / gelap", onClick: tapThemeButton }, effTheme === 'light' ? '☾' : '☀'),
+                skinButtonShown && React.createElement("button", { type: "button", className: "iconbtn skin-toggle", title: "Mode rahasia", "aria-label": "Mode rahasia", "aria-pressed": skin === 'ainaki', onClick: () => setSkin(skin ? '' : 'ainaki') }, '✦'),
                 React.createElement("button", { className: "userbtn account-trigger", onClick: () => { setAuthMessage(null); setAccountAddMode(false); if(!authUser) setAuthMode('signup'); setModal(authUser ? 'account-menu' : 'account'); } },
                     authUser?.avatar_url ? React.createElement("img", { src: authUser.avatar_url, alt: "Profil" }) : authUser ? React.createElement("span", { className: "account-trigger-avatar" }, initials(authUser.display_name || authUser.full_name)) : React.createElement("span", { className: "anonymous-avatar" }, "♙"),
                     authUser ? React.createElement("span", null, authUser.display_name || authUser.full_name) : React.createElement("span", null, "Signup")))),
