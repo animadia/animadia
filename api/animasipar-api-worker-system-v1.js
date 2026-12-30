@@ -3905,10 +3905,11 @@ async function retrieveArchiveAssistantContext(db, query) {
     const filmConditions = terms.map(() =>
       "(lower(f.title) LIKE ? OR lower(COALESCE(f.legacy_creator_text,'')) LIKE ? OR " +
       "lower(COALESCE(f.legacy_studio_text,'')) LIKE ? OR lower(COALESCE(f.synopsis,'')) LIKE ? OR " +
-      "lower(COALESCE(f.year_or_period_note,'')) LIKE ? OR lower(COALESCE(f.festival_or_path,'')) LIKE ?)"
+      "lower(COALESCE(f.year_or_period_note,'')) LIKE ? OR lower(COALESCE(f.festival_or_path,'')) LIKE ? OR " +
+      "CAST(COALESCE(f.release_year,'') AS TEXT) LIKE ?)"
     ).join(" OR ");
     const filmBinds = terms.flatMap(term => {
-      const p = pattern(term); return [p,p,p,p,p,p];
+      const p = pattern(term); return [p,p,p,p,p,p,p];
     });
     const films = await db.prepare(
       "SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category," +
@@ -3962,7 +3963,7 @@ async function retrieveArchiveAssistantContext(db, query) {
     "(SELECT COUNT(*) FROM festival_events WHERE archived_at IS NULL) AS event_records"
   ).first();
 
-  if (!filmRows.length && !organizationRows.length && !eventRows.length) {
+  if (!terms.length && !filmRows.length && !organizationRows.length && !eventRows.length) {
     const fallback = await db.prepare(
       "SELECT f.film_id,f.title,f.release_year,f.year_or_period_note,f.production_category," +
       "f.festival_or_path,f.legacy_creator_text,f.legacy_studio_text,f.synopsis,f.source_label," +
@@ -4060,8 +4061,9 @@ async function handleArchiveAssistant(request, env, db, origin) {
     .map(item => ({ role: item.role, content: String(item.content || "").trim().slice(0,1200) }))
     .filter(item => item.content);
 
-  const retrievalQuery = history.filter(item => item.role === "user").slice(-2)
-    .map(item => item.content).concat(question).join(" ");
+  const retrievalQuery = [question].concat(
+    history.filter(item => item.role === "user").slice(-2).map(item => item.content)
+  ).join(" ");
   const context = await retrieveArchiveAssistantContext(db,retrievalQuery);
   const systemPrompt = [
     "Kamu adalah asisten arsip resmi AnimaSipar, sebuah arsip dan katalog karya animasi Indonesia.",
@@ -4077,12 +4079,19 @@ async function handleArchiveAssistant(request, env, db, origin) {
     "Jika jawaban bertumpu pada record tertentu, sebutkan judul/nama dan ID record-nya dalam format [ID: ...]."
   ].join(" ");
 
-  const messages = [{ role: "system", content: systemPrompt }];
+  const hasMatchingRecords = Boolean(
+    context.films.length || context.organizations.length || context.events.length
+  );
+  const contextPrompt = [
+    "KONTEKS ARSIP ANIMASIPAR (data publik hasil pencarian saat ini):",
+    JSON.stringify(context),
+    hasMatchingRecords
+      ? "Gunakan record di atas hanya untuk klaim yang benar-benar didukung."
+      : "Tidak ada record spesifik yang cocok. Katakan bahwa data spesifik belum ditemukan pada arsip publik; jangan menggunakan contoh yang tidak berkaitan untuk menebak jawaban."
+  ].join("\n");
+
+  const messages = [{ role: "system", content: systemPrompt + "\n\n" + contextPrompt }];
   messages.push(...history);
-  messages.push({
-    role: "system",
-    content: "KONTEKS ARSIP ANIMASIPAR (data publik hasil pencarian saat ini):\n" + JSON.stringify(context)
-  });
   messages.push({ role: "user", content: question });
 
   try {
