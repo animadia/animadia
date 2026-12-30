@@ -1276,7 +1276,7 @@ function setupArchiveSearchPicker(inputName,hiddenName,menuId,kind){
     const data=await request(endpoint);
     if(current!==sequence||input.value.trim()!==query)return;
     const results=unwrap(data);
-    const normalized=value=>String(value||'').normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g,' ').trim();
+    const normalized=value=>String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('id-ID').replace(/[^a-z0-9]+/g,' ').trim();
     const exact=results.some(item=>{
      const candidates=kind==='creator'?[item.display_name,item.username]:[item.organization_name,item.profile_slug];
      return candidates.some(value=>normalized(value)===normalized(query));
@@ -2255,7 +2255,7 @@ function prepareArchiveWorkbook(book){
     for(const item of table.rows){
      const source=item.row||{};
      const category=archiveValue(source.production_category);
-     if(!/\\bIP\\b/i.test(category))continue;
+     if(!/\bIP\b/i.test(category))continue;
      const name=archiveValue(source.title);
      if(!name)continue;
      const baseSlug=name.normalize('NFKD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()
