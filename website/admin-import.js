@@ -153,6 +153,7 @@
         if (!(patch[field] ?? cleanCell(row[field]))) return fail("Field wajib kosong: " + field);
       }
       if (kind === "films") { patch.verification_status = "needs_review"; patch.publication_status = "draft"; }
+      if (kind === "ips") { patch.verification_status = "needs_review"; patch.publication_status = "draft"; }
       if (kind === "organizations") patch.verification_status = "needs_review";
       if (kind === "events") { patch.status = patch.status || "needs_review"; patch.verification_status = "needs_review"; }
       if (kind === "documents") { patch.publication_status = "draft"; patch.verification_status = "needs_review"; patch.rights_status = "unknown"; }
