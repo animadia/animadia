@@ -4113,15 +4113,15 @@ async function handleRequest(request, env) {
       if(url.pathname==="/api/v1/ips"){
         await ensureIpArchiveSchema(db);
         const q=String(url.searchParams.get("q")||"").trim().slice(0,100),stage=String(url.searchParams.get("stage")||"").trim(),category=String(url.searchParams.get("category")||"").trim(),status=String(url.searchParams.get("status")||"").trim();
-        const limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),where=["i.archived_at IS NULL","i.publication_status='published'"],binds=[];
+        const limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),offset=Math.max(0,Math.min(Number(url.searchParams.get("offset")||0)||0,10000)),where=["i.archived_at IS NULL","i.publication_status='published'"],binds=[];
         if(q){where.push("(i.ip_name LIKE ? OR i.ip_name_alt LIKE ? OR i.ip_slug LIKE ? OR i.creator_name LIKE ? OR i.owner_organization_name LIKE ?)");const term="%"+q.replace(/[%_]/g,"")+"%";binds.push(term,term,term,term,term);}
         if(stage){where.push("i.ip_stage=?");binds.push(stage);}
         if(category){where.push("i.ip_category=?");binds.push(category);}
         if(status){where.push("i.status=?");binds.push(status);}
         const sort=String(url.searchParams.get("sort")||"name"),order=sort==="year"?"i.first_release_year IS NULL,i.first_release_year DESC,i.ip_name COLLATE NOCASE":"i.ip_name COLLATE NOCASE";
-        const rows=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ?").bind(...binds,limit).all();
+        const rows=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,offset).all();
         const results=rows.results||[];
-        return cachePublicResponse(json({ok:true,count:results.length,results,complete:results.length<limit},200,origin),origin,300);
+        return cachePublicResponse(json({ok:true,count:results.length,offset,limit,results,complete:results.length<limit},200,origin),origin,300);
       }
       const publicIpMatch=url.pathname.match(/^\/api\/v1\/ips\/([^/]+)$/);
       if(publicIpMatch&&request.method==="GET"){
