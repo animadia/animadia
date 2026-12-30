@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#76283d">
+  <script>if(new URLSearchParams(location.search).get("embed")==="1")document.documentElement.classList.add("embed-mode");</script>
   <meta name="description" content="Tanya Siparaloka tentang karya, kreator, studio, komunitas, dan festival animasi Indonesia dari arsip terverifikasi.">
   <link rel="icon" type="image/svg+xml" href="/asipar-favicon.svg?v=4">
   <meta name="siparaloka-api-base" content="https://siparaloka-ai.augies270.workers.dev">
@@ -78,6 +79,45 @@
       .footnote{font-size:9px}
       .page-foot{flex-direction:column}
     }
+
+    :root{color-scheme:light;--as-bg:#f7f3f1;--as-panel:#fffaf8;--as-panel2:#f2e9e5;--as-ink:#281d20;--as-muted:#89797b;--as-red:#812b3f;--as-red2:#a24255;--as-line:#e7d8d4;--as-soft:#f2e1e1;--as-shadow:0 12px 32px rgba(40,20,25,.12)}
+    [data-theme="dark"]{color-scheme:dark;--as-bg:#191315;--as-panel:#251c1e;--as-panel2:#302427;--as-ink:#f5ebea;--as-muted:#b5a3a3;--as-red:#b34d5e;--as-red2:#d06c79;--as-line:#49363a;--as-soft:#38272b;--as-shadow:0 12px 32px rgba(0,0,0,.35)}
+    body{background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--as-red) 12%,transparent),transparent 34rem),var(--as-bg);color:var(--as-ink);transition:background .22s,color .22s}
+    .chat-card{background:var(--as-panel);border-color:var(--as-line);box-shadow:var(--as-shadow)}
+    .chat-head,.composer{border-color:var(--as-line);background:var(--as-panel)}
+    .chat-head strong{color:var(--as-ink)}
+    .beta{color:var(--as-red);background:var(--as-soft);display:inline-flex;align-items:center;gap:6px}
+    .beta-dot{width:7px;height:7px;display:inline-block;border-radius:50%;background:#d58a38;box-shadow:0 0 0 3px color-mix(in srgb,#d58a38 18%,transparent)}
+    .beta-dot.is-active{background:#20a464;box-shadow:0 0 0 3px color-mix(in srgb,#20a464 18%,transparent)}
+    .beta-dot.is-inactive{background:#d58a38;box-shadow:0 0 0 3px color-mix(in srgb,#d58a38 18%,transparent)}
+    .messages{background:var(--as-panel)}
+    .bubble{background:var(--as-panel2);color:var(--as-ink)}
+    .avatar{background:var(--as-soft);color:var(--as-red)}
+    .message.user .bubble,.message.user .avatar{background:var(--as-red);color:#fff}
+    .source,.suggestions button{background:var(--as-panel);border-color:var(--as-line);color:var(--as-ink)}
+    .source b,.source-summary,.sources h2,.source span,.source small{color:var(--as-muted)}
+    .composer label,.footnote{color:var(--as-muted)}
+    textarea{background:var(--as-panel);border-color:var(--as-line);color:var(--as-ink)}
+    .send{background:var(--as-red);color:#fff}
+    .chat-head-actions{display:flex;align-items:center;gap:9px}
+    .chat-close{display:none;border:0;border-radius:50%;width:28px;height:28px;background:var(--as-panel2);color:var(--as-ink);font:700 20px/1 system-ui;cursor:pointer}
+    .embed-mode,.embed-mode body{width:100%;height:100%;min-height:0;margin:0;overflow:hidden}
+    .embed-mode body{background:var(--as-bg)}
+    .embed-mode .shell{width:100%;height:100%;margin:0;padding:0;display:flex;flex-direction:column}
+    .embed-mode .topbar,.embed-mode .intro,.embed-mode .page-foot{display:none}
+    .embed-mode .chat-card{margin:0;width:100%;height:100%;min-height:0;max-height:100%;border:0;border-radius:18px;box-shadow:none;display:flex;flex-direction:column}
+    .embed-mode .chat-head{padding:13px 15px;flex:0 0 auto}
+    .embed-mode .chat-close{display:inline-grid;place-items:center}
+    .embed-mode .messages{flex:1 1 auto;min-height:0;max-height:none;padding:15px;overscroll-behavior:contain}
+    .embed-mode .sources{flex:0 0 auto;max-height:92px;overflow:auto;padding:0 15px 12px}
+    .embed-mode .suggestions{flex:0 0 auto;max-height:76px;overflow:auto;padding:0 15px 10px}
+    .embed-mode .composer{flex:0 0 auto;padding:11px 12px calc(12px + env(safe-area-inset-bottom))}
+    .embed-mode .composer label{margin-bottom:5px}
+    .embed-mode textarea{min-height:48px;max-height:105px;padding:10px 12px}
+    .embed-mode .send{height:46px;min-width:78px}
+    .embed-mode .footnote{font-size:9px;margin-top:7px}
+    @media(max-width:600px){.embed-mode .chat-card{border-radius:16px}.embed-mode .messages{padding:12px}.embed-mode .suggestions{gap:6px}.embed-mode .suggestions button{font-size:10px;padding:7px 9px}}
+
   </style>
 </head>
 <body>
@@ -98,7 +138,7 @@
     </section>
 
     <section class="chat-card" aria-label="Percakapan dengan Siparaloka">
-      <div class="chat-head"><strong>Siparaloka · Asisten Arsip</strong><span class="beta">BETA</span></div>
+      <div class="chat-head"><strong>Siparaloka · Asisten Arsip</strong><div class="chat-head-actions"><span class="beta"><i id="betaDot" class="beta-dot is-inactive" aria-hidden="true"></i>BETA</span><button id="chatClose" class="chat-close" type="button" aria-label="Tutup Tanya AI">×</button></div></div>
       <div id="messages" class="messages" aria-live="polite">
         <div class="message assistant">
           <div class="avatar" aria-hidden="true">AS</div>
@@ -137,7 +177,7 @@
   <script>
     (() => {
       "use strict";
-      const API = (document.querySelector('meta[name="siparaloka-api-base"]')?.content || "https://siparaloka-ai.augies270.workers.dev").replace(/\\/$/, "");
+      const API = (document.querySelector('meta[name="siparaloka-api-base"]')?.content || "https://siparaloka-ai.augies270.workers.dev").replace(/\/$/, "");
       const form = document.getElementById("askForm");
       const input = document.getElementById("question");
       const send = document.getElementById("send");
@@ -146,7 +186,8 @@
       const sourceList = document.getElementById("sourceList");
       const sourceSummary = document.getElementById("sourceSummary");
       const counter = document.getElementById("counter");
-      const thread = [];\n      let loading = false;
+      const thread = [];
+      let loading = false;
 
       function scrollToBottom() {
         messages.scrollTop = messages.scrollHeight;
@@ -228,6 +269,7 @@
         const clean = String(question || "").trim();
         if (!clean || loading) return;
         appendMessage("user", clean);
+        thread.push({ role: "user", content: clean });
         input.value = "";
         counter.textContent = "0 / 800";
         loading = true;
@@ -240,7 +282,7 @@
           const response = await fetch(API + "/api/ask", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: clean, history })
+            body: JSON.stringify({ message: clean, history: thread.slice(-3) })
           });
           const data = await response.json().catch(() => ({}));
           document.getElementById("ai-loading")?.remove();
@@ -263,6 +305,41 @@
           input.focus();
         }
       }
+
+
+      const embedMode = new URLSearchParams(location.search).get("embed") === "1";
+      const betaDot = document.getElementById("betaDot");
+      async function checkAssistantHealth() {
+        try {
+          const response = await fetch(API + "/health", { cache: "no-store", headers: { "Accept": "application/json" } });
+          const data = await response.json().catch(() => ({}));
+          const active = response.ok && data.ok === true;
+          betaDot?.classList.toggle("is-active", active);
+          betaDot?.classList.toggle("is-inactive", !active);
+          betaDot?.setAttribute("aria-label", active ? "Siparaloka aktif" : "Siparaloka tidak aktif");
+          betaDot?.setAttribute("title", active ? "Siparaloka aktif" : "Siparaloka tidak aktif");
+        } catch {
+          betaDot?.classList.remove("is-active");
+          betaDot?.classList.add("is-inactive");
+          betaDot?.setAttribute("aria-label", "Siparaloka tidak aktif");
+          betaDot?.setAttribute("title", "Siparaloka tidak aktif");
+        }
+      }
+      window.addEventListener("message", event => {
+        if (event.source !== window.parent || event.origin !== location.origin) return;
+        if (event.data?.type === "animasipar-theme" && ["light", "dark"].includes(event.data.theme)) {
+          document.documentElement.dataset.theme = event.data.theme;
+        }
+      });
+      try {
+        const parentTheme = window.parent.document.documentElement.dataset.theme;
+        if (["light", "dark"].includes(parentTheme)) document.documentElement.dataset.theme = parentTheme;
+      } catch {}
+      document.getElementById("chatClose")?.addEventListener("click", () => {
+        if (embedMode) window.parent.postMessage({ type: "asipar-chat-close" }, location.origin);
+      });
+      checkAssistantHealth();
+      window.setInterval(checkAssistantHealth, 45000);
 
       form.addEventListener("submit", event => {
         event.preventDefault();
