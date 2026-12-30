@@ -4233,7 +4233,7 @@ function App() {
                   React.createElement("b",null,ip.ip_name),
                   React.createElement("small",null,[ip.first_release_year,ip.owner_organization_name].filter(Boolean).join(" · ")||"Detail belum tercatat"),
                   ip.verification_status!=="verified"?React.createElement("em",{className:"ip-review-badge"},"Perlu ditinjau"):React.createElement("em",{className:"ip-verified-badge"},"Terverifikasi")
-                )):React.createElement("div",{className:"ip-empty"},
+                ))):React.createElement("div",{className:"ip-empty"},
                   React.createElement("b",null,"Belum ada IP yang dipublikasikan."),
                   React.createElement("p",null,"Data IP akan tampil setelah IP Registry diimpor melalui Admin dan status publikasinya diatur ke Terbit."))):
               selectedIpRecord?React.createElement("article",{className:"ip-detail"},
