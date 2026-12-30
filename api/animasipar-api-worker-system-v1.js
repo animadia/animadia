@@ -57,7 +57,7 @@ function cachePublicResponse(response, origin, ttlSeconds = 600) {
 // Cache-Control alone does not make Cloudflare store a Worker response, so every visit reached D1.
 // Each isolate keeps successful public catalogue responses for a short time instead.
 const publicReadCache = new Map();
-const PUBLIC_READ_TTL_SECONDS = { "/api/v1/films": 300, "/api/v1/organizations": 300, "/api/v1/events": 600, "/api/v1/popular": 300, "/api/v1/ratings": 60, "/api/v1/media-map": 300, "/api/v1/home-curation": 300 };
+const PUBLIC_READ_TTL_SECONDS = { "/api/v1/films": 300, "/api/v1/organizations": 300, "/api/v1/events": 600, "/api/v1/ips": 300, "/api/v1/popular": 300, "/api/v1/ratings": 60, "/api/v1/media-map": 300, "/api/v1/home-curation": 300 };
 const PUBLIC_READ_CACHE_MAX = 80;
 
 async function withPublicReadCache(request, url, produce) {
@@ -1448,9 +1448,108 @@ async function handleAssetBackups(request, env, db, url, origin) {
   return json(result.body, result.status, origin);
 }
 
+
+let ipArchiveSchemaReady = false;
+async function ensureIpArchiveSchema(db) {
+  if (ipArchiveSchemaReady) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS ip_registry (
+      ip_id TEXT PRIMARY KEY, ip_name TEXT NOT NULL, ip_slug TEXT NOT NULL UNIQUE,
+      ip_stage TEXT, ip_type TEXT, ip_category TEXT, first_release_year INTEGER,
+      creator_name TEXT, owner_organization_name TEXT, status TEXT, description TEXT,
+      ip_name_alt TEXT, notes TEXT, source_url TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'needs_review',
+      publication_status TEXT NOT NULL DEFAULT 'draft',
+      source_title TEXT, collection_note TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archived_at TEXT,
+      owner_organization_id TEXT, owner_profile_slug TEXT,
+      banner_url TEXT, poster_url TEXT, poster_alt_text TEXT
+    )`),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_public ON ip_registry(publication_status, archived_at, ip_name)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_owner ON ip_registry(owner_organization_id, archived_at)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_stage_category ON ip_registry(ip_stage, ip_category)")
+  ]);
+  ipArchiveSchemaReady = true;
+}
+
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
   if (request.method !== "GET") adminListCountCache.clear();
+
+
+  const ipAdminMatch=url.pathname.match(/^\/api\/v1\/admin\/ips(?:\/([^/]+)(\/archive)?)?$/);
+  if(ipAdminMatch){
+    try{await ensureIpArchiveSchema(db);}catch(error){return json({error:"Skema Arsip IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
+    const id=ipAdminMatch[1]?decodeURIComponent(ipAdminMatch[1]):null;
+    const archive=!!ipAdminMatch[2];
+    if(request.method==="GET"&&!id){
+      const page=adminListWindow(url);
+      const search=adminSearchFilter(page.q,["i.ip_id","i.ip_name","i.ip_slug","i.ip_name_alt","i.ip_stage","i.ip_type","i.ip_category","i.creator_name","i.owner_organization_name","i.description"]);
+      const where=["i.archived_at IS NULL"],binds=[...search.binds];
+      if(search.sql)where.push(search.sql.replace(/^ WHERE /,""));
+      const verification=String(url.searchParams.get("verification")||"");
+      const publication=String(url.searchParams.get("publication")||"");
+      if(["needs_review","pending","verified","unverified","rejected"].includes(verification)){where.push("i.verification_status=?");binds.push(verification);}
+      if(["draft","published","archived"].includes(publication)){where.push("i.publication_status=?");binds.push(publication);}
+      const status=String(url.searchParams.get("status")||"");
+      if(status){where.push("i.status=?");binds.push(status);}
+      const count=page.all?null:await cachedAdminListCount("ips|"+page.q.toLocaleLowerCase("id-ID")+"|"+verification+"|"+publication+"|"+status,db.prepare("SELECT COUNT(*) AS total FROM ip_registry i WHERE "+where.join(" AND ")).bind(...binds));
+      const rows=await db.prepare("SELECT i.* FROM ip_registry i WHERE "+where.join(" AND ")+" ORDER BY i.ip_name COLLATE NOCASE LIMIT ? OFFSET ?").bind(...binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(count||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
+    }
+    if(request.method==="POST"&&!id){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
+      const name=String(body.ip_name||"").trim().slice(0,240),slug=String(body.ip_slug||"").trim().toLowerCase();
+      const ipId=String(body.ip_id||("ip_"+crypto.randomUUID().replace(/-/g,""))).trim();
+      if(!name||!slug)return json({error:"Nama IP dan slug wajib diisi."},400,origin);
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
+      if(!/^[A-Za-z0-9_-]{2,120}$/.test(ipId))return json({error:"ip_id tidak valid."},400,origin);
+      const year=body.first_release_year==null||body.first_release_year===""?null:Number(body.first_release_year);
+      if(year!==null&&(!Number.isInteger(year)||year<1800||year>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
+      for(const field of ["source_url","banner_url","poster_url"]){const value=String(body[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      const verification=String(body.verification_status||"needs_review"),publication=String(body.publication_status||"draft");
+      if(!["needs_review","pending","verified","unverified","rejected"].includes(verification)||!["draft","published","archived"].includes(publication))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
+      const fields=["ip_stage","ip_type","ip_category","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
+      const values=fields.map(field=>String(body[field]??"").trim()||null);
+      try{
+        await db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug,"+fields.join(",")+",first_release_year,verification_status,publication_status,created_at,updated_at) VALUES(?,?,?,"+fields.map(()=>"?").join(",")+",?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+          .bind(ipId,name,slug,...values,year,verification,publication).run();
+      }catch(error){return json({error:/UNIQUE|constraint/i.test(String(error?.message||error))?"ID atau slug IP sudah digunakan.":String(error?.message||error).slice(0,240)},409,origin);}
+      return json({ok:true,id:ipId,ip_id:ipId,message:"Entri IP tersimpan sebagai arsip untuk ditinjau."},201,origin);
+    }
+    if(request.method==="PATCH"&&id&&!archive){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
+      const current=await db.prepare("SELECT * FROM ip_registry WHERE ip_id=? AND archived_at IS NULL").bind(id).first();
+      if(!current)return json({error:"Entri IP tidak ditemukan."},404,origin);
+      const allowed=["ip_name","ip_slug","ip_stage","ip_type","ip_category","first_release_year","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","verification_status","publication_status","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
+      const data={};
+      for(const field of allowed)if(Object.prototype.hasOwnProperty.call(body,field))data[field]=body[field]==="__CLEAR__"?null:(typeof body[field]==="string"?body[field].trim():body[field]);
+      const merged={...current,...data};
+      if(!String(merged.ip_name||"").trim()||!String(merged.ip_slug||"").trim())return json({error:"Nama IP dan slug wajib diisi."},400,origin);
+      merged.ip_slug=String(merged.ip_slug).toLowerCase();
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merged.ip_slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
+      if(merged.first_release_year!==null&&merged.first_release_year!==""&&(!Number.isInteger(Number(merged.first_release_year))||Number(merged.first_release_year)<1800||Number(merged.first_release_year)>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
+      if(!["needs_review","pending","verified","unverified","rejected"].includes(String(merged.verification_status))||!["draft","published","archived"].includes(String(merged.publication_status)))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
+      for(const field of ["source_url","banner_url","poster_url"]){const value=String(merged[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      const fields=Object.keys(data);
+      if(fields.length){
+        try{
+          const sets=fields.map(field=>field+"=?").concat(["updated_at=CURRENT_TIMESTAMP"]).join(",");
+          await db.prepare("UPDATE ip_registry SET "+sets+" WHERE ip_id=?").bind(...fields.map(field=>field==="first_release_year"?(data[field]===""?null:data[field]):data[field]),id).run();
+        }catch(error){return json({error:/UNIQUE|constraint/i.test(String(error?.message||error))?"Slug IP sudah digunakan.":String(error?.message||error).slice(0,240)},409,origin);}
+      }
+      return json({ok:true,ip_id:id,changes:fields.length},200,origin);
+    }
+    if(request.method==="POST"&&id&&archive){
+      const result=await db.prepare("UPDATE ip_registry SET archived_at=CURRENT_TIMESTAMP,publication_status='archived',updated_at=CURRENT_TIMESTAMP WHERE ip_id=? AND archived_at IS NULL").bind(id).run();
+      return result.meta?.changes?json({ok:true,archived:true},200,origin):json({error:"Entri IP tidak ditemukan."},404,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
 
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
@@ -4009,6 +4108,27 @@ async function handleRequest(request, env) {
         const archivedRows=await db.prepare("SELECT organization_name FROM organizations WHERE archived_at IS NOT NULL AND organization_name IS NOT NULL AND trim(organization_name)<>'' ORDER BY organization_name LIMIT 1000").all();
         const suppressedNames=[...new Set((archivedRows.results||[]).map(row=>String(row.organization_name||'').trim()).filter(Boolean))];
         return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit),suppressed_names:suppressedNames,complete:true},200,origin),origin,60);
+      }
+
+      if(url.pathname==="/api/v1/ips"){
+        await ensureIpArchiveSchema(db);
+        const q=String(url.searchParams.get("q")||"").trim().slice(0,100),stage=String(url.searchParams.get("stage")||"").trim(),category=String(url.searchParams.get("category")||"").trim(),status=String(url.searchParams.get("status")||"").trim();
+        const limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),where=["i.archived_at IS NULL","i.publication_status='published'"],binds=[];
+        if(q){where.push("(i.ip_name LIKE ? OR i.ip_name_alt LIKE ? OR i.ip_slug LIKE ? OR i.creator_name LIKE ? OR i.owner_organization_name LIKE ?)");const term="%"+q.replace(/[%_]/g,"")+"%";binds.push(term,term,term,term,term);}
+        if(stage){where.push("i.ip_stage=?");binds.push(stage);}
+        if(category){where.push("i.ip_category=?");binds.push(category);}
+        if(status){where.push("i.status=?");binds.push(status);}
+        const sort=String(url.searchParams.get("sort")||"name"),order=sort==="year"?"i.first_release_year IS NULL,i.first_release_year DESC,i.ip_name COLLATE NOCASE":"i.ip_name COLLATE NOCASE";
+        const rows=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ?").bind(...binds,limit).all();
+        const results=rows.results||[];
+        return cachePublicResponse(json({ok:true,count:results.length,results,complete:results.length<limit},200,origin),origin,300);
+      }
+      const publicIpMatch=url.pathname.match(/^\/api\/v1\/ips\/([^/]+)$/);
+      if(publicIpMatch&&request.method==="GET"){
+        await ensureIpArchiveSchema(db);
+        const slug=decodeURIComponent(publicIpMatch[1]);
+        const row=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE i.ip_slug=? AND i.archived_at IS NULL AND i.publication_status='published' LIMIT 1").bind(slug).first();
+        return row?json({ok:true,ip:row},200,origin):json({error:"IP tidak ditemukan atau belum dipublikasikan."},404,origin);
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
