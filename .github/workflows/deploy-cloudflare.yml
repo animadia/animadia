@@ -1,6 +1,14 @@
 name: Deploy AnimaSipar to Cloudflare
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-cloudflare.yml"
+      - "api/animasipar-api-worker-system-v1.js"
+      - "api/wrangler.jsonc"
+      - "database/migrations/**"
   workflow_dispatch:
     inputs:
       target:
