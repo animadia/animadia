@@ -29,7 +29,8 @@ assert.ok(admin.includes('data-kind="knowledge"'),"Admin sidebar must expose Kno
 assert.ok(admin.includes('id="knowledgePanel"'),"Knowledge Center panel markup must exist");
 assert.ok(admin.includes('/admin-knowledge.js?v=1'),"Admin must load the Knowledge Center UI");
 assert.ok(ui.includes('request("/api/v1/admin/knowledge/import"'),"Knowledge Center UI must use the AnimaSipar Admin proxy");
-assert.ok(ui.includes('verification_status:"needs_review",publication_status:"draft"')===false,"UI must leave publication state to the server-side import policy");
+assert.ok(ui.includes('Simpan sebagai draft'),"UI must present new knowledge as a draft workflow");
+assert.ok(!ui.includes('publication_status:"published"'),"Browser must not directly publish imported documents");
 assert.ok(ui.includes('window.loadKnowledgeCenter=load'),"Admin tab handler must be able to load the module");
 assert.ok(!/SIPARALOKA_KB_ADMIN_TOKEN|KB_ADMIN_TOKEN|Bearer\\s/.test(ui),"No Siparaloka Admin token may appear in public browser JavaScript");
 assert.ok(ui.includes('method:"PATCH"'),"Knowledge Center UI must edit drafts through the proxy");
