@@ -2457,7 +2457,7 @@ function App() {
     const [page, setPage] = useState(() => readAppRoute().page), [query, setQuery] = useState(() => readAppRoute().query);
     const [selectedIpSlug,setSelectedIpSlug]=useState(()=>readAppRoute().ipSlug||'');
     const [ipRecords,setIpRecords]=useState([]),[ipLoading,setIpLoading]=useState(false),[ipError,setIpError]=useState('');
-    const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name');
+    const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipStatusFilter,setIpStatusFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name');
     const [activeFlashbackYear,setActiveFlashbackYear] = useState(null);
     const [filmVisibleCount,setFilmVisibleCount] = useState(48);
     const filmLoadMoreRef = useRef(null);
@@ -2971,7 +2971,8 @@ function App() {
     const selectedIpRecord=selectedIpSlug?ipRecords.find(ip=>String(ip.ip_slug||'')===selectedIpSlug):null;
     const ipStages=[...new Set(ipRecords.map(ip=>String(ip.ip_stage||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
     const ipCategories=[...new Set(ipRecords.map(ip=>String(ip.ip_category||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
-    const filteredIpRecords=ipRecords.filter(ip=>(!ipSearchTerm.trim()||norm([ip.ip_name,ip.ip_name_alt,ip.ip_slug,ip.creator_name,ip.owner_organization_name].filter(Boolean).join(' ')).includes(norm(ipSearchTerm)))&&(ipStageFilter==='Semua'||ip.ip_stage===ipStageFilter)&&(ipCategoryFilter==='Semua'||ip.ip_category===ipCategoryFilter)).sort((a,b)=>ipSort==='year'?(Number(b.first_release_year||0)-Number(a.first_release_year||0)||String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id')):String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id'));
+    const ipStatuses=[...new Set(ipRecords.map(ip=>String(ip.status||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+    const filteredIpRecords=ipRecords.filter(ip=>(!ipSearchTerm.trim()||norm([ip.ip_name,ip.ip_name_alt,ip.ip_slug,ip.creator_name,ip.owner_organization_name].filter(Boolean).join(' ')).includes(norm(ipSearchTerm)))&&(ipStageFilter==='Semua'||ip.ip_stage===ipStageFilter)&&(ipCategoryFilter==='Semua'||ip.ip_category===ipCategoryFilter)&&(ipStatusFilter==='Semua'||ip.status===ipStatusFilter)).sort((a,b)=>ipSort==='year'?(Number(b.first_release_year||0)-Number(a.first_release_year||0)||String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id')):String(a.ip_name||'').localeCompare(String(b.ip_name||''),'id'));
     const selectedOrgIpRecords=selectedOrg?ipRecords.filter(ip=>(selectedOrg.organizationId&&String(ip.owner_organization_id||'')===String(selectedOrg.organizationId))||(!ip.owner_organization_id&&norm(ip.owner_organization_name||'')===norm(selectedOrg.name||''))):[];
     const todayJakarta = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
     const pastFestivalEvents = verifiedFestivalEvents.filter(event => event.end_date && String(event.end_date).slice(0,10) < todayJakarta);
@@ -4223,8 +4224,9 @@ function App() {
                   React.createElement("label",{className:"ip-search"},React.createElement("span",null,"⌕"),React.createElement("input",{value:ipSearchTerm,onChange:e=>setIpSearchTerm(e.target.value),placeholder:"Cari nama IP, alias, kreator, pemilik…","aria-label":"Cari Arsip IP"})),
                   React.createElement("label",null,React.createElement("span",null,"Tahap"),React.createElement("select",{value:ipStageFilter,onChange:e=>setIpStageFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua tahap"),ipStages.map(value=>React.createElement("option",{key:value,value},value)))),
                   React.createElement("label",null,React.createElement("span",null,"Kategori"),React.createElement("select",{value:ipCategoryFilter,onChange:e=>setIpCategoryFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua kategori"),ipCategories.map(value=>React.createElement("option",{key:value,value},value)))),
+                  React.createElement("label",null,React.createElement("span",null,"Status IP"),React.createElement("select",{value:ipStatusFilter,onChange:e=>setIpStatusFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua status"),ipStatuses.map(value=>React.createElement("option",{key:value,value},value)))),
                   React.createElement("label",null,React.createElement("span",null,"Urutan"),React.createElement("select",{value:ipSort,onChange:e=>setIpSort(e.target.value)},React.createElement("option",{value:"name"},"Nama A–Z"),React.createElement("option",{value:"year"},"Tahun terbaru"))),
-                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpSort('name');}},"Reset")),
+                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpStatusFilter('Semua');setIpSort('name');}},"Reset")),
                 ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat Arsip IP…"):
                 ipError?React.createElement("div",{className:"ip-empty",role:"alert"},ipError):
                 filteredIpRecords.length?React.createElement("div",{className:"ip-grid"},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onClick:()=>go('ips',{slug:ip.ip_slug})},
@@ -4943,4 +4945,5 @@ window.ANIMASIPAR_SYSTEM_STATUS = new URLSearchParams(location.search).get('anim
   .catch(() => null);
 </script>
 <script src="/date-picker.js" defer></script>
+<script src="/siparaloka-widget.js?v=1" defer></script>
 </body></html>
