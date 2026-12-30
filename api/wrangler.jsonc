@@ -6,7 +6,8 @@
   "vars": {
     "GITHUB_REPOSITORY": "animadia/animadia",
     "POSTER_AUTO_ARCHIVE_ENABLED": "false",
-    "POSTER_AUTO_ARCHIVE_RIGHTS_ACKNOWLEDGED": "false"
+    "POSTER_AUTO_ARCHIVE_RIGHTS_ACKNOWLEDGED": "false",
+    "SIPARALOKA_KB_API_BASE": "https://siparaloka-ai.augies270.workers.dev"
   },
   "d1_databases": [
     {
