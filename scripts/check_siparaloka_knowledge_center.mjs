@@ -28,6 +28,9 @@ assert.ok(!proxy.includes('request.headers.get("Authorization")'),"proxy must no
 assert.ok(api.slice(adminStart,adminStart+1100).includes('startsWith("/api/v1/admin/knowledge")'),"knowledge routes must be protected by existing Admin authorization before proxying");
 
 assert.ok(config.vars.SIPARALOKA_KB_API_BASE==="https://siparaloka-ai.augies270.workers.dev","AnimaSipar must use the configured Siparaloka Worker endpoint");
+assert.ok(Array.isArray(config.services)&&config.services.some(service=>service.binding==="SIPARALOKA_KB"&&service.service==="siparaloka-ai"),"AnimaSipar API must use a Cloudflare Service Binding to Siparaloka");
+assert.ok(proxy.includes("service.fetch(upstreamRequest)"),"Knowledge Center proxy must use the internal Siparaloka Service Binding");
+
 assert.ok(admin.includes('data-kind="knowledge"'),"Admin sidebar must expose Knowledge Center");
 assert.ok(admin.includes('id="knowledgePanel"'),"Knowledge Center panel markup must exist");
 assert.ok(admin.includes('/admin-knowledge.js?v=2'),"Admin must load the Knowledge Center UI");
