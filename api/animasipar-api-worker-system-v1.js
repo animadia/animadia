@@ -3476,6 +3476,15 @@ async function v8Session(request,db,requireCsrf=false) {
   await db.prepare("UPDATE v8_sessions SET last_used_at=CURRENT_TIMESTAMP WHERE session_id=?").bind(row.session_id).run();
   return {session:row,deviceHash};
 }
+async function v8OptionalSession(request,db) {
+  // Public submissions may be anonymous, but a browser session must prove CSRF
+  // before it can be attached to a comment or contribution.
+  const auth=await v8Session(request,db,true);
+  if(auth) return {auth,csrfInvalid:false};
+  if(!v8CookieValue(request,V8_COOKIE)) return {auth:null,csrfInvalid:false};
+  const existingSession=await v8Session(request,db,false);
+  return {auth:null,csrfInvalid:!!existingSession};
+}
 async function v8DeviceAccounts(db,deviceHash) {
   const r=await db.prepare("SELECT a.account_id,a.account_type,a.full_name,a.username,a.display_name,a.verification_status,COALESCE(p.avatar_url,a.avatar_url) AS avatar_url,d.display_order FROM v8_device_accounts d JOIN v8_accounts a ON a.account_id=d.account_id LEFT JOIN v8_profiles p ON p.account_id=a.account_id WHERE d.device_hash=? AND d.expires_at>CURRENT_TIMESTAMP AND a.account_status='active' ORDER BY d.display_order LIMIT 5")
     .bind(deviceHash).all();
@@ -4063,7 +4072,9 @@ async function handleV8(request,env,db,url,origin) {
     if(!await getPublicFilmRecord(db,filmId)) return json({error:"Film tidak ditemukan atau belum dipublikasikan."},404,origin);
     const recent=await db.prepare("SELECT comment_id FROM v8_comments WHERE visitor_hash=? AND created_at>datetime('now','-20 seconds') LIMIT 1").bind(vh).first();
     if(recent) return json({error:"Tunggu sebentar sebelum mengirim komentar lagi."},429,origin);
-    const auth=await v8Session(request,db,false);
+    const optionalAuth=await v8OptionalSession(request,db);
+    if(optionalAuth.csrfInvalid) return json({error:"Token keamanan tidak valid. Muat ulang halaman sebelum mengirim komentar."},403,origin);
+    const auth=optionalAuth.auth;
     const name=auth?v8CleanText(auth.session.display_name,120):v8CleanText(body.display_name,120)||"Anonim";
     const parent=body.parent_id?v8CleanText(body.parent_id,100):null;
     if(parent){
@@ -4127,7 +4138,9 @@ async function handleV8(request,env,db,url,origin) {
     if(!allowed.has(type)||title.length<2||!vh) return json({error:"Jenis kontribusi, judul, atau pengenal pengunjung tidak valid."},400,origin);
     if(body.source_url&&!source) return json({error:"URL sumber harus HTTPS."},400,origin);
     if(date&&!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({error:"Tanggal harus memakai format YYYY-MM-DD."},400,origin);
-    const auth=await v8Session(request,db,false);
+    const optionalAuth=await v8OptionalSession(request,db);
+    if(optionalAuth.csrfInvalid) return json({error:"Token keamanan tidak valid. Muat ulang halaman sebelum mengirim kontribusi."},403,origin);
+    const auth=optionalAuth.auth;
     if(type==="documentation_submission"){
       if(contributionEntityType!=="film") return json({error:"Dokumentasi harus terkait dengan satu film."},400,origin);
       const requestedFilm=contributionEntityId?await db.prepare("SELECT film_id,title FROM films WHERE film_id=? AND archived_at IS NULL").bind(contributionEntityId).first():null;
