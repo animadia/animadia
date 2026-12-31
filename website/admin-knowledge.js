@@ -137,6 +137,8 @@
   async function load() {
     $("kcList").innerHTML='<div class="empty">Memuat Knowledge Base…</div>';
     try {
+      const diagnostic=await request("/api/v1/admin/knowledge/diagnostics");
+      if(diagnostic.ok!==true)throw new Error(diagnostic.error||"Pemeriksaan koneksi Knowledge Center gagal.");
       const params=new URLSearchParams({limit:String(PAGE_SIZE),offset:String(state.offset)});
       if(state.status)params.set("status",state.status);
       if(state.query)params.set("q",state.query);
@@ -148,7 +150,7 @@
       state.rows=listResult.results||[];
       state.total=Number(listResult.total||0);
       render();
-      setNotice("Dokumen baru dan hasil impor selalu masuk sebagai draft. Verifikasi dan publikasi dilakukan melalui dua tindakan terpisah.","");
+      setNotice((diagnostic.message||"Koneksi Knowledge Center berhasil.")+" Dokumen baru dan hasil impor selalu masuk sebagai draft. Verifikasi dan publikasi dilakukan melalui dua tindakan terpisah.","");
     } catch(error) {
       state.rows=[];
       state.total=0;
