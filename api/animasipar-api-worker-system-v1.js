@@ -1922,7 +1922,7 @@ async function handleAdmin(request, env, db, url, origin) {
 
   const ipAdminMatch=url.pathname.match(/^\/api\/v1\/admin\/ips(?:\/([^/]+)(\/archive)?)?$/);
   if(ipAdminMatch){
-    try{await ensureIpArchiveSchema(db);await ensureIpArchiveRightsSchema(db);}catch(error){return json({error:"Skema Arsip IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
+    try{await ensureIpArchiveSchema(db);}catch(error){return json({error:"Skema Arsip IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
     const id=ipAdminMatch[1]?decodeURIComponent(ipAdminMatch[1]):null;
     const archive=!!ipAdminMatch[2];
     if(request.method==="GET"&&!id){
@@ -1942,6 +1942,7 @@ async function handleAdmin(request, env, db, url, origin) {
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
+      try{await ensureIpArchiveRightsSchema(db);}catch(error){return json({error:"Skema metadata hak IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
       const body=await request.json().catch(()=>null);
       if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
       const name=String(body.ip_name||"").trim().slice(0,240),slug=String(body.ip_slug||"").trim().toLowerCase();
@@ -1967,6 +1968,7 @@ async function handleAdmin(request, env, db, url, origin) {
       return json({ok:true,id:ipId,ip_id:ipId,message:"Entri IP tersimpan sebagai arsip untuk ditinjau."},201,origin);
     }
     if(request.method==="PATCH"&&id&&!archive){
+      try{await ensureIpArchiveRightsSchema(db);}catch(error){return json({error:"Skema metadata hak IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
       const body=await request.json().catch(()=>null);
       if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
       const current=await db.prepare("SELECT * FROM ip_registry WHERE ip_id=? AND archived_at IS NULL").bind(id).first();
