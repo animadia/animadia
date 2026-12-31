@@ -793,7 +793,18 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
 .kc-pagination{display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 0;color:var(--muted);font-size:12px}
 .kc-modal{max-height:min(90vh,900px);overflow:auto}.kc-modal .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc-modal .field:has(textarea){grid-column:1/-1}
 @media(max-width:760px){.kc-heading{display:block}.kc-heading-actions{justify-content:flex-start;margin-top:12px}.kc-stats{grid-template-columns:1fr}.kc-toolbar{align-items:stretch}.kc-toolbar .admin-status-filter{justify-content:space-between}.kc-toolbar select{flex:1}.kc-modal .formgrid{grid-template-columns:1fr}.kc-modal .field:has(textarea){grid-column:auto}}
-</style></head>
+</style><style id="admin-adjust">
+#workspace .row-action-menu.floating{position:fixed;z-index:100060;right:auto;max-height:70vh;overflow:auto}
+.date-picker-popover{position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);z-index:100050;width:min(340px,92vw);max-height:90vh;overflow:auto;box-shadow:0 20px 70px #0007}
+#adminSkinToggle[hidden]{display:none}
+html[data-theme][data-skin="ainaki"]{--red:#b3121d;--soft:#f6ecec;--line:#e8e2e2}
+html[data-theme="light"][data-skin="ainaki"]{--bg:#fff;--panel:#fff;--surface:#f5f3f3;--ink:#1c1718;--muted:#655b5d}
+html[data-theme="dark"][data-skin="ainaki"]{--bg:#141112;--panel:#1d191a;--surface:#272122;--ink:#f4eeee;--muted:#b3a7a9;--red:#d8222f;--soft:#2c1b1d;--line:#342c2d}
+html[data-skin="ainaki"] *,html[data-skin="ainaki"] *::before,html[data-skin="ainaki"] *::after{border-radius:0!important}
+html[data-skin="ainaki"] body,html[data-skin="ainaki"] :is(button,input,select,textarea){font-family:Poppins,"Segoe UI",system-ui,sans-serif!important;letter-spacing:.035em}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap">
+</head>
 <body><main class="wrap">
 <header class="top">
 <div class="admin-connection-panel" id="adminConnectionPanel" aria-label="Koneksi administrasi">
@@ -829,7 +840,7 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
   </div>
 </section>
 <div class="toolbar"><div><h2 id="listTitle">Data film</h2><div class="note" id="listHint">Kelola data film di database AnimaSipar.</div></div><div class="actions"><button class="btn secondary" id="exportBtn">Ekspor Excel</button><button class="btn secondary" id="importBtn">Impor Excel</button><button class="btn" id="newBtn">+ Tambah data</button></div></div>
-<div class="list-tools" id="listTools"><label class="admin-search"><span>⌕</span><input id="adminSearch" type="search" placeholder="Cari judul, nama, ID, jenis, atau status…"></label><label class="admin-status-filter hidden" id="adminPublicationWrap"><span>Publikasi</span><select id="adminPublicationFilter" aria-label="Filter status publikasi"><option value="">Semua publikasi</option><option value="draft">Draft</option><option value="published">Terbit</option><option value="archived">Arsip</option></select></label><label class="admin-status-filter"><span>Status</span><select id="adminStatusFilter" aria-label="Filter status"><option value="">Semua status</option><option value="needs_review">Perlu ditinjau</option><option value="pending">Menunggu</option><option value="verified">Terverifikasi</option><option value="unverified">Belum diverifikasi</option><option value="rejected">Ditolak</option><option value="published">Terbit</option><option value="draft">Draft</option><option value="archived">Arsip</option><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option></select></label><label class="admin-status-filter"><span>Per halaman</span><select id="adminPageSize" aria-label="Jumlah data per halaman"><option>25</option><option>50</option><option selected>100</option><option>200</option></select></label><div id="paginationTop" class="pagination"></div></div>
+<div class="list-tools" id="listTools"><label class="admin-search"><span>⌕</span><input id="adminSearch" type="search" placeholder="Cari judul, nama, ID, jenis, atau status…"></label><label class="admin-status-filter hidden" id="adminSortWrap"><span>Urutkan</span><select id="adminSort" aria-label="Urutkan daftar"><option value="">Bawaan</option><option value="name_asc">Nama A–Z</option><option value="name_desc">Nama Z–A</option><option value="unverified">Belum terverifikasi dulu</option><option value="verified">Sudah terverifikasi dulu</option></select></label><label class="admin-status-filter hidden" id="adminPublicationWrap"><span>Publikasi</span><select id="adminPublicationFilter" aria-label="Filter status publikasi"><option value="">Semua publikasi</option><option value="draft">Draft</option><option value="published">Terbit</option><option value="archived">Arsip</option></select></label><label class="admin-status-filter"><span>Status</span><select id="adminStatusFilter" aria-label="Filter status"><option value="">Semua status</option><option value="needs_review">Perlu ditinjau</option><option value="pending">Menunggu</option><option value="verified">Terverifikasi</option><option value="unverified">Belum diverifikasi</option><option value="rejected">Ditolak</option><option value="published">Terbit</option><option value="draft">Draft</option><option value="archived">Arsip</option><option value="active">Aktif</option><option value="suspended">Ditangguhkan</option></select></label><label class="admin-status-filter"><span>Per halaman</span><select id="adminPageSize" aria-label="Jumlah data per halaman"><option>25</option><option>50</option><option selected>100</option><option>200</option></select></label><div id="paginationTop" class="pagination"></div></div>
 <div class="film-bulk-toolbar hidden" id="filmBulkToolbar">
   <div class="film-bulk-selection">
     <label class="bulk-select-all"><input type="checkbox" id="filmSelectAllPage"><span>Pilih semua di halaman ini</span></label>
@@ -1412,11 +1423,15 @@ function openEditor(row=null){
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
  $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));
 }
+function readPref(name){try{return localStorage.getItem('animasipar_admin_'+name);}catch{return null;}}
+function writePref(name,value){try{localStorage.setItem('animasipar_admin_'+name,value);}catch{}}
+$('adminSort').addEventListener('change',e=>{writePref('sort_'+kind,e.target.value);loadRows(1);});
 async function loadRows(targetPage=adminPage){
  const requestedKind=kind,requestedQuery=adminSearchTerm.trim(),pageNumber=Math.max(1,Number(targetPage)||1),requestVersion=++loadRowsSequence;
- const cfg=configs[requestedKind],userMode=requestedKind==='accounts',statusFilter=$('adminStatusFilter')?.value||'',publication=['films','ips'].includes(requestedKind)?$('adminPublicationFilter').value:'',serverFilter=['films','organizations','events','ips'].includes(requestedKind),cacheKey=requestedKind+'|'+pageNumber+'|'+ADMIN_PAGE_SIZE+'|'+requestedQuery+'|'+statusFilter+'|'+publication,cached=adminPageCache.get(cacheKey)||null;
+ const cfg=configs[requestedKind],userMode=requestedKind==='accounts',statusFilter=$('adminStatusFilter')?.value||'',publication=['films','ips'].includes(requestedKind)?$('adminPublicationFilter').value:'',serverFilter=['films','organizations','events','ips'].includes(requestedKind),sortable=['films','organizations','events','ips'].includes(requestedKind),sort=sortable?(readPref('sort_'+requestedKind)||''):'',cacheKey=sort+'|'+requestedKind+'|'+pageNumber+'|'+ADMIN_PAGE_SIZE+'|'+requestedQuery+'|'+statusFilter+'|'+publication,cached=adminPageCache.get(cacheKey)||null;
  adminPage=pageNumber;
  $('listTitle').textContent=cfg.title;
+ $('adminSortWrap').classList.toggle('hidden',!sortable);$('adminSort').value=sort;
  $('newBtn').classList.toggle('hidden',userMode);$('importBtn').classList.toggle('hidden',userMode);$('exportBtn').classList.toggle('hidden',userMode);
  $('adminPublicationWrap').classList.toggle('hidden',!['films','ips'].includes(requestedKind));
  $('listHint').textContent='Kelola '+cfg.singular+'; pencarian mencakup seluruh data dan gunakan '+ADMIN_PAGE_SIZE+' data per halaman.'+(requestedKind==='films'?' Website hanya menampilkan film Published + Verified + belum diarsipkan. Status poster dijelaskan terpisah.':'');
@@ -1431,6 +1446,7 @@ async function loadRows(targetPage=adminPage){
  try{
   const params=new URLSearchParams({page:String(pageNumber),limit:String(ADMIN_PAGE_SIZE)});
   if(requestedQuery)params.set('q',requestedQuery);
+  if(sort)params.set('sort',sort);
   if(serverFilter&&statusFilter)params.set(['needs_review','pending','verified','unverified','rejected'].includes(statusFilter)?'verification':'status',statusFilter);
   if(publication)params.set('publication',publication);
   if(userMode&&statusFilter){if(['active','suspended'].includes(statusFilter))params.set('account_status',statusFilter);else params.set('status',statusFilter);}
@@ -2482,6 +2498,40 @@ const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value
       node = node.parentElement;
     }
   }, {passive:false, capture:true});
+})();
+</script>
+<script>
+(function(){
+ const root=document.documentElement,read=n=>{try{return localStorage.getItem('animasipar_admin_'+n);}catch{return null;}},write=(n,v)=>{try{localStorage.setItem('animasipar_admin_'+n,v);}catch{}};
+ /* Theme ainaki: ketuk dua kali tombol theme untuk memunculkan tombol kedua. */
+ const toggle=document.getElementById('adminThemeToggle'),skin=document.createElement('button');
+ skin.id='adminSkinToggle';skin.type='button';skin.className='theme-toggle';skin.textContent='✦';skin.title='Theme ainaki';skin.setAttribute('aria-label','Theme ainaki');
+ toggle.title='Theme terang / gelap';toggle.after(skin);
+ const setSkin=on=>{if(on)root.dataset.skin='ainaki';else delete root.dataset.skin;skin.setAttribute('aria-pressed',String(on));write('skin',on?'ainaki':'');};
+ setSkin(read('skin')==='ainaki');skin.hidden=!root.dataset.skin;
+ let last=0;
+ toggle.addEventListener('click',()=>{const now=Date.now();if(now-last<400)skin.hidden=false;last=now;});
+ skin.addEventListener('click',()=>setSkin(!root.dataset.skin));
+ /* Sidebar bisa ditarik lebar/sempit; klik dua kali di tepinya mengembalikan ukuran awal. */
+ const work=document.getElementById('workspace'),tabs=work.querySelector(':scope>.tabs');
+ const width=w=>{const v=Math.round(Math.max(170,Math.min(440,w)));root.style.setProperty('--admin-sidebar',v+'px');return v;};
+ if(read('sidebar'))width(Number(read('sidebar')));
+ const atEdge=e=>window.innerWidth>900&&Math.abs(e.clientX-tabs.getBoundingClientRect().right)<9;
+ let dragging=false;
+ document.addEventListener('pointerdown',e=>{if(atEdge(e)&&work.contains(e.target)){dragging=true;e.preventDefault();}},true);
+ document.addEventListener('pointermove',e=>{if(dragging)write('sidebar',width(e.clientX-tabs.getBoundingClientRect().left));else tabs.style.cursor=work.style.cursor=atEdge(e)?'col-resize':'';});
+ document.addEventListener('pointerup',()=>{dragging=false;});
+ work.addEventListener('dblclick',e=>{if(atEdge(e)){root.style.removeProperty('--admin-sidebar');write('sidebar','');}});
+ /* Menu titik tiga melayang di atas halaman, tidak mendorong tabel. */
+ document.addEventListener('toggle',e=>{
+  const d=e.target;if(!d.classList?.contains('row-actions'))return;const m=d.querySelector('.row-action-menu');
+  if(!d.open){m.classList.remove('floating');return;}
+  document.querySelectorAll('details.row-actions[open]').forEach(x=>{if(x!==d)x.open=false;});
+  m.classList.add('floating');const r=d.getBoundingClientRect(),h=m.offsetHeight,w=m.offsetWidth;
+  m.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.right-w))+'px';
+  m.style.top=(r.bottom+h+8>window.innerHeight?Math.max(8,r.top-h-5):r.bottom+5)+'px';
+ },true);
+ window.addEventListener('scroll',e=>{if(e.target===document)document.querySelectorAll('details.row-actions[open]').forEach(x=>x.open=false);},true);
 })();
 </script>
 </body></html>
