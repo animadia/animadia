@@ -774,6 +774,25 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
  #workspace .admin-status-filter select{flex:1}
  #workspace .admin-data-table{min-width:780px}
 }
+/* Siparaloka Knowledge Center */
+#workspace>#knowledgePanel{grid-column:2;grid-row:7;min-width:0}
+.kc-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin:0 0 18px;padding:3px 0 15px;border-bottom:1px solid var(--line)}
+.kc-heading h2{font-size:22px;margin:3px 0 4px;letter-spacing:-.02em}.kc-heading .note{max-width:720px;margin:0}
+.kc-heading-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.kc-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 16px}
+.kc-stats article{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:14px 15px;min-width:0}
+.kc-stats span,.kc-stats small{display:block;color:var(--muted);font-size:12px}.kc-stats strong{display:block;font-size:25px;line-height:1.35;margin:4px 0}
+.kc-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0}.kc-toolbar .admin-search{flex:1 1 260px}
+.kc-toolbar .admin-status-filter{display:flex;align-items:center;gap:8px}.kc-toolbar select{min-height:40px;min-width:155px;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--ink);font:inherit}
+.kc-notice{padding:10px 12px;margin:8px 0 12px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:12px;background:var(--surface)}
+.kc-list{display:grid;gap:10px}.kc-card{border:1px solid var(--line);border-radius:11px;background:var(--panel);padding:15px;min-width:0}
+.kc-card h3{font-size:15px;margin:0 0 6px;line-height:1.4;overflow-wrap:anywhere}.kc-card p{margin:6px 0;color:var(--muted);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.kc-meta{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}.kc-chip{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-size:10px;color:var(--muted)}
+.kc-chip.status-verified,.kc-chip.status-published{color:var(--green)}.kc-chip.status-needs_review,.kc-chip.status-draft,.kc-chip.status-disputed{color:var(--warning,var(--muted))}.kc-chip.status-rejected,.kc-chip.status-archived{color:var(--red)}
+.kc-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}.kc-card-actions button{font-size:11px;padding:7px 10px}.kc-source-link{color:var(--red);font-size:12px;overflow-wrap:anywhere}
+.kc-pagination{display:flex;align-items:center;justify-content:center;gap:12px;padding:15px 0;color:var(--muted);font-size:12px}
+.kc-modal{max-height:min(90vh,900px);overflow:auto}.kc-modal .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.kc-modal .field:has(textarea){grid-column:1/-1}
+@media(max-width:760px){.kc-heading{display:block}.kc-heading-actions{justify-content:flex-start;margin-top:12px}.kc-stats{grid-template-columns:1fr}.kc-toolbar{align-items:stretch}.kc-toolbar .admin-status-filter{justify-content:space-between}.kc-toolbar select{flex:1}.kc-modal .formgrid{grid-template-columns:1fr}.kc-modal .field:has(textarea){grid-column:auto}}
 </style></head>
 <body><main class="wrap">
 <header class="top">
@@ -787,7 +806,7 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
 <a class="link icon-link" href="/editor.html" aria-label="Buka editor website" title="Buka editor website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></a>
 <a class="link icon-link" href="/" aria-label="Kembali ke website" title="Kembali ke website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg></a>
 </div></header>
-<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="dashboard">Dashboard</button><span class="nav-group-title">ARSIP KARYA</span><button class="tab" data-kind="films">Film</button><button class="tab" data-kind="ips">Arsip IP</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><span class="nav-group-title">EKOSISTEM</span><button class="tab" data-kind="organizations">Organisasi & studio</button><button class="tab" data-kind="events">Festival & acara</button><span class="nav-group-title">PENGGUNA</span><button class="tab" data-kind="accounts">Daftar pengguna</button><button class="tab" data-kind="review">Verifikasi & moderasi</button><span class="nav-group-title">REFERENSI</span><button class="tab" data-kind="external-ratings">Rating Eksternal</button> <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button></div>
+<section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="dashboard">Dashboard</button><span class="nav-group-title">ARSIP KARYA</span><button class="tab" data-kind="films">Film</button><button class="tab" data-kind="ips">Arsip IP</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><span class="nav-group-title">EKOSISTEM</span><button class="tab" data-kind="organizations">Organisasi & studio</button><button class="tab" data-kind="events">Festival & acara</button><span class="nav-group-title">PENGGUNA</span><button class="tab" data-kind="accounts">Daftar pengguna</button><button class="tab" data-kind="review">Verifikasi & moderasi <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button><span class="nav-group-title">REFERENSI</span><button class="tab" data-kind="external-ratings">Rating Eksternal</button><button class="tab" data-kind="knowledge">Knowledge Center</button></div>
 <section id="dashboardPanel" class="dashboard-panel">
   <div class="dashboard-heading"><div><div class="eyebrow">ANIMASIPAR · PANEL PENGELOLAAN</div><h1>Dashboard</h1><p class="note">Pusat kendali arsip, ekosistem, dan pemeriksaan kontribusi.</p></div><span class="dashboard-live"><i></i> Sesi admin aktif</span></div>
   <div class="dashboard-stats">
@@ -859,12 +878,33 @@ main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
   </div>
   <p class="note">Admin hanya melihat metadata akun. Password dan hash kredensial tidak disediakan oleh API ini.</p>
 </div>
+<section id="knowledgePanel" class="hidden" aria-labelledby="knowledgeTitle">
+<div class="kc-heading"><div><div class="eyebrow">SIPARALOKA · KNOWLEDGE BASE</div><h2 id="knowledgeTitle">Knowledge Center</h2><p class="note">Kumpulan riset, sejarah, isu, wawancara, teknik, dan pengetahuan animasi Indonesia yang dapat ditelusuri sumbernya.</p></div><div class="kc-heading-actions"><button type="button" class="btn secondary" id="kcRefresh">Muat ulang</button><button type="button" class="btn secondary" id="kcGithubImport">Impor batch GitHub</button><button type="button" class="btn" id="kcAdd">+ Tambah pengetahuan</button></div></div>
+<div class="kc-stats"><article><span>Dokumen cocok</span><strong id="kcTotal">—</strong><small id="kcTotalNote">Memuat…</small></article><article><span>Perlu ditinjau</span><strong id="kcDrafts">—</strong><small>Draft / belum diverifikasi</small></article><article><span>Sudah terbit</span><strong id="kcPublished">—</strong><small>Eligible untuk retrieval publik</small></article></div>
+<div class="kc-toolbar"><label class="admin-search"><span>⌕</span><input id="kcSearch" type="search" placeholder="Cari judul, ringkasan, atau ID…"></label><label class="admin-status-filter"><span>Status</span><select id="kcStatus"><option value="">Semua status</option><option value="draft" selected>Draft / review</option><option value="published">Terbit</option><option value="archived">Diarsipkan</option></select></label><label class="admin-status-filter"><span>Domain</span><select id="kcDomain"><option value="">Semua domain</option><option value="history">Sejarah</option><option value="works_and_ip">Karya & IP</option><option value="people_and_credits">Tokoh & kredit</option><option value="studios_and_organizations">Studio & organisasi</option><option value="education_and_workforce">Pendidikan & tenaga kerja</option><option value="industry_and_economy">Industri & ekonomi</option><option value="issues_and_policy">Isu & kebijakan</option><option value="audience_and_popularity">Penonton & popularitas</option><option value="festivals_and_awards">Festival & penghargaan</option><option value="production_and_technology">Produksi & teknologi</option><option value="interviews_and_quotes">Wawancara & kutipan</option><option value="culture_and_community">Budaya & komunitas</option><option value="glossary_and_reference">Glosarium & referensi</option><option value="research_and_reports">Riset & laporan</option></select></label></div>
+<div id="kcNotice" class="kc-notice" role="status" aria-live="polite">Dokumen baru masuk sebagai draft dan harus ditinjau sebelum diterbitkan.</div><div id="kcList" class="kc-list"><div class="empty">Belum dimuat.</div></div>
+<div class="kc-pagination"><button type="button" class="btn secondary" id="kcPrev" disabled>Sebelumnya</button><span id="kcPageLabel">Halaman 1</span><button type="button" class="btn secondary" id="kcNext" disabled>Berikutnya</button></div>
 </section>
+</section>
+<div class="modal-backdrop hidden" id="kcEditorBackdrop"><section class="modal-card kc-modal" role="dialog" aria-modal="true" aria-labelledby="kcEditorTitle"><div class="modal-head"><h2 id="kcEditorTitle">Tambah pengetahuan</h2><button type="button" class="close-btn" id="kcEditorClose" aria-label="Tutup">×</button></div><p class="note">Masukkan ringkasan orisinal dan informasi sumber. Jangan menyalin artikel, transkrip, atau dokumen berhak cipta secara penuh tanpa izin.</p><form id="kcEditorForm"><div class="formgrid">
+<div class="field"><label for="kcDocTitle">Judul dokumen *</label><input id="kcDocTitle" required maxlength="500"></div>
+<div class="field"><label for="kcDocType">Jenis dokumen *</label><select id="kcDocType"><option value="historical_article">Artikel sejarah</option><option value="timeline_entry">Peristiwa kronologi</option><option value="news_article">Berita</option><option value="industry_report">Laporan industri</option><option value="academic_research">Penelitian akademik</option><option value="interview">Wawancara</option><option value="quote">Kutipan</option><option value="opinion">Opini</option><option value="issue_brief">Ringkasan isu</option><option value="case_study">Studi kasus</option><option value="technical_guide">Panduan teknis</option><option value="event_announcement">Pengumuman acara</option><option value="award_result">Hasil penghargaan</option><option value="popularity_snapshot">Snapshot popularitas</option><option value="glossary_entry">Glosarium</option><option value="oral_history">Sejarah lisan</option><option value="official_statement">Pernyataan resmi</option><option value="other">Lainnya</option></select></div>
+<div class="field"><label for="kcDocDomain">Domain pengetahuan *</label><select id="kcDocDomain"><option value="history">Sejarah</option><option value="works_and_ip">Karya & IP</option><option value="people_and_credits">Tokoh & kredit</option><option value="studios_and_organizations">Studio & organisasi</option><option value="education_and_workforce">Pendidikan & tenaga kerja</option><option value="industry_and_economy">Industri & ekonomi</option><option value="issues_and_policy">Isu & kebijakan</option><option value="audience_and_popularity">Penonton & popularitas</option><option value="festivals_and_awards">Festival & penghargaan</option><option value="production_and_technology">Produksi & teknologi</option><option value="interviews_and_quotes">Wawancara & kutipan</option><option value="culture_and_community">Budaya & komunitas</option><option value="glossary_and_reference">Glosarium & referensi</option><option value="research_and_reports">Riset & laporan</option></select></div>
+<div class="field"><label for="kcLanguage">Bahasa</label><select id="kcLanguage"><option value="id">Indonesia</option><option value="en">Inggris</option><option value="ja">Jepang</option></select></div>
+<div class="field kc-source-field"><label for="kcSourceTitle">Judul sumber *</label><input id="kcSourceTitle" required maxlength="500"></div>
+<div class="field kc-source-field"><label for="kcPublisher">Penerbit / pemilik sumber *</label><input id="kcPublisher" required maxlength="250"></div>
+<div class="field kc-source-field"><label for="kcSourceUrl">URL sumber HTTPS *</label><input id="kcSourceUrl" type="url" required placeholder="https://…" maxlength="2048"></div>
+<div class="field kc-source-field"><label for="kcSourceType">Kategori sumber</label><select id="kcSourceType"><option value="official_primary">Primer resmi</option><option value="personal_primary">Primer personal</option><option value="editorial_secondary" selected>Media / editorial</option><option value="academic">Akademik</option><option value="community_public">Komunitas publik</option><option value="data_aggregator">Agregator data</option></select></div>
+<div class="field kc-source-field"><label for="kcRights">Hak penggunaan</label><select id="kcRights"><option value="metadata_only">Metadata & ringkasan saja</option><option value="summary_allowed" selected>Ringkasan diizinkan</option><option value="short_quote_allowed">Kutipan pendek diizinkan</option><option value="licensed_copy">Salinan berlisensi</option><option value="unknown">Belum diketahui</option><option value="restricted">Terbatas</option></select></div>
+<div class="field"><label for="kcSummary">Ringkasan netral *</label><textarea id="kcSummary" required maxlength="3000" rows="4"></textarea></div>
+<div class="field"><label for="kcContent">Catatan / sintesis kurator (opsional)</label><textarea id="kcContent" maxlength="50000" rows="6" placeholder="Tulis analisis atau sintesis orisinal."></textarea></div>
+</div><div class="form-actions"><button type="button" class="btn secondary" id="kcEditorCancel">Batal</button><button type="submit" class="btn" id="kcEditorSave">Simpan sebagai draft</button></div></form></section></div>
+<div class="modal-backdrop hidden" id="kcReviewBackdrop"><section class="modal-card kc-modal" role="dialog" aria-modal="true" aria-labelledby="kcReviewTitle"><div class="modal-head"><h2 id="kcReviewTitle">Tinjau dokumen</h2><button type="button" class="close-btn" id="kcReviewClose" aria-label="Tutup">×</button></div><p class="note" id="kcReviewHint">Tindakan ini dicatat pada audit log.</p><form id="kcReviewForm"><div class="formgrid"><div class="field"><label for="kcReviewer">Nama / peran reviewer *</label><input id="kcReviewer" required maxlength="120" value="Admin AnimaSipar"></div><div class="field"><label for="kcReason">Alasan / catatan pemeriksaan *</label><textarea id="kcReason" required maxlength="1000" rows="4"></textarea></div></div><div class="form-actions"><button type="button" class="btn secondary" id="kcReviewCancel">Batal</button><button type="submit" class="btn" id="kcReviewSave">Konfirmasi tindakan</button></div></form></section></div>
 <div class="modal-backdrop hidden" id="editorBackdrop"><section class="modal-card" id="editor" role="dialog" aria-modal="true" aria-labelledby="editorTitle"><div class="modal-head"><h2 id="editorTitle">Tambah data</h2><button type="button" class="close-btn" id="closeEditor" aria-label="Tutup">×</button></div><p class="note">Film yang sudah berstatus publikasi <b>published</b> tetap tampil sebagai arsip. Film baru hanya dapat diterbitkan setelah verifikasi data <b>verified</b>. Status verifikasi data bukan klaim kepemilikan atau hak cipta.</p><form id="dataForm"><div class="formgrid" id="formFields"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelBtn">Batal</button><button type="submit" class="btn" id="saveBtn">Simpan</button></div></form></section></div>
 <div class="modal-backdrop hidden" id="importBackdrop"><section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="importTitle"><div class="modal-head"><h2 id="importTitle">Impor pembaruan dari Excel</h2><button type="button" class="close-btn" id="closeImport" aria-label="Tutup">×</button></div><p class="note">Pilih workbook arsip atau CSV. Selain format internal <b>FILM</b>/<b>ORGANISASI</b>/<b>FESTIVAL_ACARA</b>, sistem mengenali workbook Indonesia v5: <b>Tabel Final</b> untuk film, rekap <b>Recap Studio</b>, <b>Recap Kampus &amp; SMK</b>, <b>Recap Asosiasi &amp; Komunitas</b> untuk organisasi, dan <b>Recap Festival</b> untuk festival/platform. CSV Tabel Final juga didukung. Sistem mencocokkan ID atau nama/judul, lalu menampilkan pratinjau pembaruan dan data baru. ID tetap dipertahankan. Kolom poster_url/logo_url menerima tautan gambar HTTPS, trailer_url untuk teaser YouTube, dan source_url untuk sumber referensi. Sel kosong tidak mengubah data lama; gunakan __CLEAR__ untuk menghapus nilai.</p><div class="field"><label for="importFile">File Excel atau CSV</label><input type="file" id="importFile" accept=".xlsx,.xls,.csv"></div><div class="import-options"><button type="button" class="btn secondary" id="previewImport">Periksa & tampilkan pratinjau</button><label class="note"><input type="checkbox" id="onlyChanged" checked> Tampilkan perubahan saja</label></div><div id="importSummary" class="import-summary">Belum ada file yang diperiksa.</div><div class="preview-wrap hidden" id="previewWrap"><table class="preview-table"><thead><tr><th>Data</th><th>ID</th><th>Status</th><th>Pratinjau media</th><th>Perubahan yang akan dikirim</th></tr></thead><tbody id="previewBody"></tbody></table></div><div id="importProgress" class="import-progress"></div><div class="form-actions"><button type="button" class="btn secondary" id="cancelImport">Tutup</button><button type="button" class="btn secondary hidden" id="importReport">Unduh daftar gagal (CSV)</button><button type="button" class="btn" id="applyImport" disabled>Terapkan pembaruan</button></div></section></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="/admin-import.js?v=2"></script>
+<script src="/admin-import.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/hash-wasm@4.13.0/dist/argon2.umd.min.js"></script>
 <script>
 const API='https://animasipar-api.augies270.workers.dev';
@@ -2074,7 +2114,7 @@ $('scanPosterMigration').onclick=runPosterMigrationScan;
 $('stagePosterMigration').onclick=startPosterMigration;
 $('publishPosterMigration').onclick=publishPosterMigration;
 $('reviewMediaStatus').onchange=()=>loadReview();
-window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},15000);
+window.setInterval(()=>{if(key&&document.visibilityState!=='hidden')refreshReviewBadge(true);},60000); // tiap cek membaca kuota D1
 window.addEventListener('focus',()=>{if(key)refreshReviewBadge(false);});
 document.addEventListener('visibilitychange',()=>{if(key&&document.visibilityState==='visible')refreshReviewBadge(true);});
 $('adminSearch').addEventListener('input',e=>{adminSearchTerm=e.target.value||'';adminPage=1;clearTimeout(adminSearchTimer);adminSearchTimer=setTimeout(()=>loadRows(1),280);});
@@ -2099,20 +2139,23 @@ document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
  closeEditor();
- if(b.dataset.kind==='dashboard'){showDashboard();await refreshReviewBadge(false);return;}
+ if(b.dataset.kind==='dashboard'){$('knowledgePanel').classList.add('hidden');showDashboard();await refreshReviewBadge(false);return;}
  $('dashboardPanel').classList.add('hidden');
  if(kind==='films'&&b.dataset.kind!=='films')clearSelectedFilms();
  const review=b.dataset.kind==='review';
+ const knowledge=b.dataset.kind==='knowledge';
+ $('knowledgePanel').classList.toggle('hidden',!knowledge);
  reviewIsOpen=review;
  syncBulkFilmToolbar();
  $('reviewPanel').classList.toggle('hidden',!review);
- $('rows').classList.toggle('hidden',review);
- $('listTools').classList.toggle('hidden',review);
- $('listSummary').classList.toggle('hidden',review);
- $('paginationTop').classList.toggle('hidden',review);
- $('paginationBottom').classList.toggle('hidden',review);
- document.querySelector('.toolbar').classList.toggle('hidden',review);
+ $('rows').classList.toggle('hidden',review||knowledge);
+ $('listTools').classList.toggle('hidden',review||knowledge);
+ $('listSummary').classList.toggle('hidden',review||knowledge);
+ $('paginationTop').classList.toggle('hidden',review||knowledge);
+ $('paginationBottom').classList.toggle('hidden',review||knowledge);
+ document.querySelector('.toolbar').classList.toggle('hidden',review||knowledge);
  if(review){loadRowsSequence++;kind='films';rows=[];adminTotal=0;staleListData=false;adminPage=1;$('rows').innerHTML='';$('adminStatusFilter').value='';$('adminPublicationFilter').value='';await loadReview();await refreshReviewBadge(false);}
+ else if(knowledge){loadRowsSequence++;kind='knowledge';if(window.loadKnowledgeCenter)await window.loadKnowledgeCenter();}
  else {loadRowsSequence++;kind=b.dataset.kind;configureAdminStatusFilter(kind);syncBulkFilmToolbar();rows=[];adminTotal=0;staleListData=false;adminPage=1;adminSearchTerm='';$('adminStatusFilter').value='';$('adminPublicationFilter').value='';$('adminSearch').value='';$('listSummary').textContent='';$('paginationTop').innerHTML='';$('paginationBottom').innerHTML='';$('rows').innerHTML='<div class="empty">Memuat data…</div>';await loadRows();}
 });
 
@@ -2345,8 +2388,14 @@ $('previewImport').onclick=async()=>{const file=$('importFile').files?.[0];if(!f
   stage='File terbaca, tetapi data lama gagal diambil dari server';
   $('importSummary').textContent='File terbaca ('+prepared.length+' baris). Mengambil data lama untuk mencocokkan ID dan nama…';
   const existing=unwrap(await request('/api/v1/admin/'+kind+'?all=1'));
+  let moved;
+  if(['organizations','films','ips'].includes(kind)){
+   // Baris atau rujukan yang memakai ID/nama hasil penggabungan tidak boleh kembali ke data yang sudah diarsipkan.
+   const merge=await request('/api/v1/admin/organization-merge').catch(()=>null);
+   if(merge?.ready)moved=AnimaImport.movedOrganizations(merge);
+  }
   stage='Gagal memeriksa data';
-  importPlan=AnimaImport.planImport(prepared,existing,cfg,kind,{validate:importValue,titleOf});
+  importPlan=AnimaImport.planImport(prepared,existing,cfg,kind,{validate:importValue,titleOf,moved});
   const count={update:0,create:0,same:0,invalid:0};for(const x of importPlan)count[x.state]++;
   const sheets=[...new Set(prepared.map(x=>x.sheet).filter(Boolean))].join(', ');
   $('importSummary').textContent=`Pratinjau (belum ada yang disimpan). Sumber: ${sheets||file.name} · ${prepared.length} baris · ${count.update} akan diperbarui · ${count.create} baru · ${count.same} dilewati (sama) · ${count.invalid} gagal pemeriksaan.`+(ignored.length?` Kolom diabaikan: ${ignored.slice(0,12).join(', ')}.`:'');
@@ -2398,6 +2447,7 @@ const saved=sessionStorage.getItem(ADMIN_SESSION_KEY);if(saved)$('apiKey').value
   apply(root.dataset.theme||'dark');
   button?.addEventListener('click',()=>apply(root.dataset.theme==='dark'?'light':'dark'));
 })();
-</script><script src="/assets/Logo/logos.js"></script><script src="/org-logos.js"></script><script src="/admin-logos.js"></script>
+</script><script src="/logo-registry.js"></script><script src="/org-logos.js"></script><script src="/admin-logos.js"></script>
 <script src="/admin-backup.js"></script>
+<script src="/admin-knowledge.js?v=3"></script><script src="/admin-merge.js"></script>
 </body></html>

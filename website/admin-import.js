@@ -78,21 +78,45 @@
     throw new Error("Tidak ada sheet dengan kolom " + config.title + " yang dikenali. Sheet di file: " + sheetNames.join(", ") + ".");
   }
 
+  // Dari data Admin gabung: ID yang sudah digabung dan nama lain, masing-masing menunjuk ke ID utama.
+  function movedOrganizations(data) {
+    const active = new Map((data.organizations || []).filter(org => !org.archived_at).map(org => [org.organization_id, org]));
+    const ids = new Map(), names = new Map();
+    for (const merge of data.merges || []) {
+      if (!merge.undone_at && active.has(merge.kept_id)) ids.set(merge.merged_id, active.get(merge.kept_id));
+    }
+    const official = new Set([...active.values()].map(org => normalizedName(org.organization_name)));
+    for (const alias of data.aliases || []) {
+      const key = normalizedName(alias.alias_name);
+      if (!official.has(key) && active.has(alias.organization_id)) names.set(key, active.get(alias.organization_id));
+    }
+    return { ids, names };
+  }
+
   /* items: [{row, sheet, line, conflict?}], existing: baris dari API.
-     checks: {validate(meta, raw) -> {skip|invalid|clear|value}, titleOf(row)} */
+     checks: {validate(meta, raw) -> {skip|invalid|clear|value}, titleOf(row), moved?} */
   function planImport(items, existing, config, kind, checks) {
     const byId = new Map(), byName = new Map();
     for (const row of existing) {
       const id = String(row[config.id] || row.id || "");
       if (id) byId.set(id, row);
+      if (kind === "organizations" && checks.moved?.ids.has(id)) continue; // sudah digabung: jangan cocokkan lewat nama
       const name = normalizedName(checks.titleOf(row));
       if (!byName.has(name)) byName.set(name, []);
       byName.get(name).push(row);
     }
     const seenIds = new Map(), seenNames = new Map();
 
+    const merged = kind === "organizations" ? checks.moved : null;
+
     return items.map((item, index) => {
-      const row = item.row, line = item.line || index + 2;
+      let row = item.row;
+      const line = item.line || index + 2;
+      // Rujukan ke organisasi yang sudah digabung (pemilik IP, studio film) dipindah ke ID utama.
+      for (const ref of ["studio_organization_id", "owner_organization_id"]) {
+        const target = checks.moved?.ids.get(cleanCell(row[ref]));
+        if (target) row = { ...row, [ref]: target.organization_id };
+      }
       const id = cleanCell(row[config.id]);
       const name = cleanCell(row.title || row.ip_name || row.organization_name || row.event_name);
       const title = name || "Baris " + line;
@@ -108,6 +132,9 @@
         if (seen.has(seenKey)) return fail("Duplikat di dalam file (sama dengan baris " + seen.get(seenKey) + ").");
         seen.set(seenKey, line);
       }
+
+      const moved = merged && (merged.ids.get(id) || (!id && merged.names.get(normalizedName(name))));
+      if (moved) return fail("Sudah digabung ke " + moved.organization_name + " (" + moved.organization_id + "). Pakai ID itu di file.");
 
       let match = id ? byId.get(id) : null;
       if (!match && name) {
@@ -163,5 +190,5 @@
     });
   }
 
-  root.AnimaImport = { cleanCell, normalizedName, cellText, readTable, findSheet, planImport, PROTECTED };
+  root.AnimaImport = { cleanCell, normalizedName, cellText, readTable, findSheet, movedOrganizations, planImport, PROTECTED };
 })(typeof window !== "undefined" ? window : globalThis);

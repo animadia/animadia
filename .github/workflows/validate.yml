@@ -40,8 +40,11 @@ jobs:
       - name: Check API Worker for undefined names
         run: npx --yes eslint@9.39.5 --no-config-lookup --rule no-undef:error --global fetch,Response,Request,URL,URLSearchParams,crypto,console,btoa,atob,TextEncoder,TextDecoder,ReadableStream,setTimeout,clearTimeout,AbortController,FormData,Headers api/animasipar-api-worker-system-v1.js
 
-      - name: Check browser date picker syntax
-        run: node --check website/date-picker.js
+      - name: Test Siparaloka Knowledge Center proxy
+        run: node scripts/check_siparaloka_knowledge_center.mjs
+
+      - name: Check browser Admin scripts syntax
+        run: node --check website/date-picker.js && node --check website/admin-knowledge.js
 
       - name: Check public website and Admin inline scripts
         run: node scripts/check_inline_scripts.mjs
@@ -72,6 +75,12 @@ jobs:
         run: |
           node scripts/check_asset_backup.mjs
           node --check website/admin-backup.js
+
+      - name: Test organization merge and aliases
+        run: |
+          node scripts/check_organization_merge.mjs
+          node --check website/org-aliases.js
+          node --check website/admin-merge.js
 
       - name: Run repository and archive audit
         run: python scripts/audit_source.py

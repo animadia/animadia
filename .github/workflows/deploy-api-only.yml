@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/deploy-api-only.yml"
       - "api/animasipar-api-worker-system-v1.js"
+      - "scripts/check_siparaloka_knowledge_center.mjs"
       - "api/wrangler.jsonc"
 
 permissions:
@@ -32,6 +33,7 @@ jobs:
       - name: Validate API syntax and source integrity
         run: |
           node --check api/animasipar-api-worker-system-v1.js
+          node scripts/check_siparaloka_knowledge_center.mjs
           python scripts/audit_source.py
 
   deploy:
