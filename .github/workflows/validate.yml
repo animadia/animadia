@@ -64,6 +64,9 @@ jobs:
       - name: Test identity claim approval safeguards
         run: node scripts/check_identity_claim_review.mjs
 
+      - name: Test atomic Admin permission reviews
+        run: node scripts/check_admin_permission_review.mjs
+
       - name: Test unambiguous archive identity matching
         run: node scripts/check_archive_identity.mjs
 
