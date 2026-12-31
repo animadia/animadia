@@ -47,7 +47,7 @@ const call = async (path, method = "GET", body) => {
 const created = await call("/api/v1/admin/ips", "POST", {
   ip_name: "Komik Uji", ip_slug: "komik-uji", work_format: "comic",
   rights_holder_name: "Kreator Uji", rights_status: "creator_claimed",
-  rights_evidence_url: "https://example.org/bukti", djki_recordation_status: "not_recorded"
+  rights_evidence_url: "https://example.org/bukti", djki_recordation_status: "unknown"
 });
 assert.equal(created.status, 201);
 const row = db.prepare("SELECT * FROM ip_registry WHERE ip_id=?").get(created.body.ip_id);
@@ -58,7 +58,7 @@ assert.equal(row.djki_recordation_status, "not_recorded");
 const defaults = await call("/api/v1/admin/ips", "POST", { ip_name: "Karakter Uji", ip_slug: "karakter-uji" });
 assert.equal(defaults.status, 201);
 const defaultRow = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id=?").get(defaults.body.ip_id);
-assert.deepEqual(defaultRow, { rights_status: "unknown", djki_recordation_status: "not_recorded" });
+assert.deepEqual(defaultRow, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
 const invalidRights = await call("/api/v1/admin/ips", "POST", { ip_name: "Bad", ip_slug: "bad-ip", rights_status: "owned_by_everyone" });
 assert.equal(invalidRights.status, 400);
