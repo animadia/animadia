@@ -22,7 +22,8 @@ const statement = (sql, args = []) => ({
 const env = { ADMIN_API_KEY: "k".repeat(40), GITHUB_TOKEN: "t".repeat(40), GITHUB_REPOSITORY: "test/repo",
   DB: { prepare: sql => statement(sql), batch: async list => Promise.all(list.map(s => s.run())) } };
 
-const logo = readFileSync("website/assets/Logo/little-giantz_logogram.png");
+// File contoh: uji tidak bergantung pada isi folder logo.
+const logo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
 const poster = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
 const stored = new Map();
 let branch = false, failPut = false, puts = 0;
@@ -35,7 +36,7 @@ globalThis.fetch = async (input, options = {}) => {
   if (path === "/git/ref/heads/animasipar-asset-backup") return branch ? reply(200, { object: { sha: "a" } }) : reply(404, {});
   if (path === "/git/ref/heads/main") return reply(200, { object: { sha: "m" } });
   if (path === "/git/refs") { branch = true; return reply(201, {}); }
-  if (path === "/contents/website/assets/Logo/little-giantz_logogram.png") return reply(200, { content: logo.toString("base64") });
+  if (path === "/contents/website/assets/Logo/contoh.png") return reply(200, { content: logo.toString("base64") });
   const file = path.replace("/contents/", "");
   if (method === "GET") return stored.has(file) ? reply(200, {}) : reply(404, {});
   assert.equal(method, "PUT");
@@ -62,7 +63,7 @@ assert.equal((await backup("logo-1")).status, 409);
 sqlite.exec(readFileSync("database/migrations/0015_asset_backups.sql", "utf8"));
 
 const add = sqlite.prepare("INSERT INTO media_assets (asset_id,entity_type,entity_id,asset_role,public_url,source_url,license_status,approval_status) VALUES (?,?,?,?,?,?,?,?)");
-add.run("logo-1", "organization", "org-1", "logo", "/assets/Logo/little-giantz_logogram.png", "https://src.test/lg", "permission_granted", "approved");
+add.run("logo-1", "organization", "org-1", "logo", "/assets/Logo/contoh.png", "https://src.test/lg", "permission_granted", "approved");
 add.run("poster-1", "film", "film-1", "poster", "https://img.test/p.jpg", "https://src.test/p", "licensed", "approved");
 add.run("poster-2", "film", "film-2", "poster", "https://img.test/q.jpg", "https://src.test/q", "unknown", "approved");
 

@@ -1,21 +1,23 @@
 #!/usr/bin/env python3
 """Registri aset logo dari website/assets/Logo + CSV B8/B9.
 
-Menulis website/assets/Logo/logos.js. Status:
+Menulis website/logo-registry.js (di luar folder logo, agar website tetap utuh
+bila folder itu dikosongkan). Status:
   approved    - CSV berstatus OK tanpa "PERLU CEK"; dipasang di website
   needs_check - ada catatan yang harus diverifikasi; tidak dipasang
   unlisted    - file ada tetapi tidak tercatat di CSV; tidak dipasang
   alternate   - varian yang tidak dipakai
   missing     - gagal/ditolak, atau CSV menyebut file yang tidak ada
 Kolom organization_id dan tanggal dipertahankan dari registri sebelumnya.
-Pakai --check untuk memastikan file terdaftar tidak ditimpa diam-diam.
+Pakai --check untuk memastikan file terdaftar tidak ditimpa atau hilang diam-diam.
+File baru yang belum terdaftar hanya diberi peringatan: tidak akan tampil di website.
 """
 import csv, hashlib, json, re, struct, sys
 from datetime import date
 from pathlib import Path
 
 LOGO = Path(__file__).resolve().parents[1] / "website/assets/Logo"
-OUT = LOGO / "logos.js"
+OUT = LOGO.parents[1] / "logo-registry.js"
 PREFIX = "window.ANIMASIPAR_LOGOS="
 
 # Nama lain untuk entitas yang sama (dipakai bila organization_id belum diisi).
@@ -89,7 +91,9 @@ def check():
                 problems.append("hilang: " + item["file"])
             elif hashlib.sha256(path.read_bytes()).hexdigest() != item["sha256"]:
                 problems.append("isi berubah, simpan sebagai file baru: " + item["file"])
-    problems += ["belum terdaftar: " + p.name for p in LOGO.glob("*.png") if p.name not in registered]
+    for p in sorted(LOGO.glob("*.png")):
+        if p.name not in registered:
+            print("WARN belum terdaftar, tidak ditampilkan:", p.name)
     if problems:
         raise SystemExit("FAIL logo registry\n" + "\n".join(problems))
     print("logo registry: passed", len(registered), "entries")

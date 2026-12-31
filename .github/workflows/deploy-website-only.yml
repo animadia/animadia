@@ -18,6 +18,10 @@ on:
       - "website/asipar-favicon.svg"
       - "website/date-picker.js"
       - "website/admin-import.js"
+      - "website/logo-registry.js"
+      - "website/org-logos.js"
+      - "website/admin-logos.js"
+      - "website/admin-backup.js"
       - "website/assets/**"
       - "wrangler.jsonc"
 
