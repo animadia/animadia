@@ -34,7 +34,7 @@ assert.ok(proxy.includes("service.fetch(upstreamRequest)"),"Knowledge Center pro
 assert.ok(admin.includes('data-kind="knowledge"'),"Admin sidebar must expose Knowledge Center");
 assert.ok(admin.includes('id="kcGithubImport"'),"Knowledge Center must expose the GitHub batch import action");
 assert.ok(ui.includes('request("/api/v1/admin/knowledge/import-github/batches")'),"GitHub importer must list canonical research batches");
-assert.ok(ui.includes('request("/api/v1/admin/knowledge/import-github")'),"GitHub importer must call the draft-only batch import endpoint");
+assert.ok(ui.includes('request("/api/v1/admin/knowledge/import-github",{'),"GitHub importer must call the draft-only batch import endpoint with a batch ID payload");
 assert.ok(ui.includes('jalankan ulang untuk melanjutkan tanpa menggandakan data'),"GitHub importer must explain safe retry after partial imports");
 assert.ok(admin.includes('id="knowledgePanel"'),"Knowledge Center panel markup must exist");
 assert.ok(admin.includes('/admin-knowledge.js?v=3'),"Admin must load the Knowledge Center UI");
