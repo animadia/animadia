@@ -58,6 +58,9 @@ jobs:
       - name: Test Admin import and list filters
         run: node --check website/admin-import.js && node scripts/check_admin_import.mjs && node scripts/check_admin_list.mjs
 
+      - name: Test CSRF protection for optional-auth submissions
+        run: node scripts/check_optional_auth_csrf.mjs
+
       - name: Test unambiguous archive identity matching
         run: node scripts/check_archive_identity.mjs
 
