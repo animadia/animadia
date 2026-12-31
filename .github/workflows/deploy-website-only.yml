@@ -22,6 +22,8 @@ on:
       - "website/org-logos.js"
       - "website/admin-logos.js"
       - "website/admin-backup.js"
+      - "website/org-aliases.js"
+      - "website/admin-merge.js"
       - "website/assets/**"
       - "wrangler.jsonc"
 
