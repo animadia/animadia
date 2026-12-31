@@ -137,7 +137,7 @@
   async function load() {
     $("kcList").innerHTML='<div class="empty">Memuat Knowledge Base…</div>';
     try {
-      const diagnostic=await request("/api/v1/admin/knowledge/diagnostics");
+      const diagnostic=await request("/api/v1/system/knowledge-proxy-status");
       if(diagnostic.ok!==true)throw new Error(diagnostic.error||"Pemeriksaan koneksi Knowledge Center gagal.");
       const params=new URLSearchParams({limit:String(PAGE_SIZE),offset:String(state.offset)});
       if(state.status)params.set("status",state.status);
