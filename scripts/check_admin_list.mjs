@@ -8,12 +8,12 @@ import { DatabaseSync } from "node:sqlite";
 
 const source = readFileSync("api/animasipar-api-worker-system-v1.js", "utf8");
 const copy = join(mkdtempSync(join(tmpdir(), "asipar-")), "worker.mjs");
-writeFileSync(copy, source + "\nexport { listAdminRows };\n");
-const { listAdminRows } = await import(pathToFileURL(copy));
+writeFileSync(copy, source + "\nexport { listAdminRows, listPublicFilms, attachMediaSources };\n");
+const { listAdminRows, listPublicFilms, attachMediaSources } = await import(pathToFileURL(copy));
 
 const db = new DatabaseSync(":memory:");
 db.exec(`CREATE TABLE films(film_id TEXT PRIMARY KEY,title TEXT,legacy_no TEXT,release_year INTEGER,year_or_period_note TEXT,production_category TEXT,
-  legacy_creator_text TEXT,legacy_studio_text TEXT,publication_status TEXT,verification_status TEXT,archived_at TEXT,updated_at TEXT,poster_asset_id TEXT);
+  legacy_creator_text TEXT,legacy_studio_text TEXT,publication_status TEXT,festival_or_path TEXT,trailer_url TEXT,official_watch_url TEXT,synopsis TEXT,source_label TEXT,verification_status TEXT,archived_at TEXT,updated_at TEXT,poster_asset_id TEXT);
   CREATE TABLE media_assets(asset_id TEXT,public_url TEXT,alt_text TEXT,approval_status TEXT,archived_at TEXT);
   CREATE TABLE film_media_assignments(asset_id TEXT,film_id TEXT,media_role TEXT,is_active INT,is_primary INT,archived_at TEXT,display_order INT,created_at TEXT,alt_text_override TEXT);
   CREATE TABLE sources(entity_type TEXT,entity_id TEXT,source_url TEXT,source_title TEXT,created_at TEXT);
@@ -64,4 +64,26 @@ for (const [query, total] of [["", 2], ["verification=verified", 1], ["status=ar
 for (const [query, total] of [["", 2], ["status=upcoming", 1], ["verification=needs_review", 1], ["q=Festival&status=completed", 1]]) {
   assert.equal((await other("events", query)).total, total, "events " + query);
 }
+// Sumber dibaca sekali per daftar (bukan sekali per baris) dan tetap memilih yang terbaru.
+const addSource = db.prepare("INSERT INTO sources VALUES(?,?,?,?,?)");
+for (let i = 0; i < 250; i++) {
+  addSource.run("film", "f" + i, "https://lama.test/" + i, "Lama", "2026-01-01");
+  addSource.run("film", "f" + i, "https://baru.test/" + i, "Baru", "2026-02-01");
+}
+addSource.run("organization", "o1", "https://org.test/1", "Org", "2026-01-01");
+let sourceReads = 0;
+const counted = { ...d1, prepare(sql) { if (/FROM sources/.test(sql)) sourceReads++; return d1.prepare(sql); } };
+const page = await listAdminRows(counted, "films", new URL("https://x.test/?limit=200"));
+assert.equal(sourceReads, 1);
+assert.ok(page.results.every(row => row.source_url === "https://baru.test/" + row.film_id.slice(1) && row.source_title === "Baru"));
+const orgs = await other("organizations", "");
+assert.deepEqual(orgs.results.map(row => row.source_url), ["https://org.test/1", null]);
+const media = await attachMediaSources(d1, [{ asset_id: "a", entity_type: "film", entity_id: "f1" }, { asset_id: "b", entity_type: "organization", entity_id: "o1" }, { asset_id: "c", entity_type: "event", entity_id: "e9" }]);
+assert.deepEqual(media.map(row => [row.asset_id, row.reference_source_url]), [["a", "https://baru.test/1"], ["b", "https://org.test/1"], ["c", null]]);
+sourceReads = 0;
+db.exec("UPDATE films SET verification_status='verified' WHERE publication_status='published'");
+const open = await listPublicFilms(counted, new URL("https://x.test/?limit=100"));
+assert.equal(open.results.length, 100);
+assert.equal(sourceReads, 1);
+assert.ok(open.results.every(row => row.poster_source_url === "https://baru.test/" + row.film_id.slice(1)));
 console.log("admin list: passed");

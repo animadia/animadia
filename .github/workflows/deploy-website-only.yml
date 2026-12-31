@@ -7,13 +7,23 @@ on:
     paths:
       - ".github/workflows/deploy-website-only.yml"
       - "website/index.html"
+      - "website/ai.html"
+      - "website/siparaloka-widget.js"
       - "website/prinsip-arsip.html"
       - "website/admin.html"
+      - "website/admin-knowledge.js"
+      - "scripts/check_siparaloka_knowledge_center.mjs"
       - "website/editor.html"
       - "website/home-curation.html"
       - "website/asipar-favicon.svg"
       - "website/date-picker.js"
       - "website/admin-import.js"
+      - "website/logo-registry.js"
+      - "website/org-logos.js"
+      - "website/admin-logos.js"
+      - "website/admin-backup.js"
+      - "website/org-aliases.js"
+      - "website/admin-merge.js"
       - "website/assets/**"
       - "wrangler.jsonc"
 
@@ -40,6 +50,8 @@ jobs:
       - name: Validate website and Admin scripts
         run: |
           node --check website/date-picker.js
+          node --check website/admin-knowledge.js
+          node scripts/check_siparaloka_knowledge_center.mjs
           node scripts/check_inline_scripts.mjs
           python scripts/audit_source.py
 

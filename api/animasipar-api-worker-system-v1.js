@@ -57,7 +57,7 @@ function cachePublicResponse(response, origin, ttlSeconds = 600) {
 // Cache-Control alone does not make Cloudflare store a Worker response, so every visit reached D1.
 // Each isolate keeps successful public catalogue responses for a short time instead.
 const publicReadCache = new Map();
-const PUBLIC_READ_TTL_SECONDS = { "/api/v1/films": 300, "/api/v1/organizations": 300, "/api/v1/events": 600, "/api/v1/popular": 300, "/api/v1/ratings": 60, "/api/v1/media-map": 300, "/api/v1/home-curation": 300 };
+const PUBLIC_READ_TTL_SECONDS = { "/api/v1/films": 300, "/api/v1/organizations": 300, "/api/v1/events": 600, "/api/v1/ips": 300, "/api/v1/popular": 300, "/api/v1/ratings": 60, "/api/v1/media-map": 300, "/api/v1/home-curation": 300 };
 const PUBLIC_READ_CACHE_MAX = 80;
 
 async function withPublicReadCache(request, url, produce) {
@@ -355,7 +355,9 @@ async function saveArchiveFilmMetadata(db, filmId, body) {
     if(!person) throw new Error("Profil orang arsip yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
   }
   if(organizationId){
-    const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND organization_group='studio' AND archived_at IS NULL LIMIT 1").bind(organizationId).first();
+    // Tautan yang sudah tersimpan boleh dipertahankan walau kelompoknya bukan studio (misalnya hasil gabung ke kampus).
+    const kept=organizationId===current.studio_organization_id;
+    const organization=await db.prepare("SELECT organization_id FROM organizations WHERE organization_id=? AND (organization_group='studio' OR ?=1) AND archived_at IS NULL LIMIT 1").bind(organizationId,kept?1:0).first();
     if(!organization) throw new Error("Profil studio yang dipilih tidak lagi tersedia. Cari ulang nama sebelum menyimpan.");
   }
   const studioSlug=values[keys.indexOf("studio_profile_slug")];
@@ -495,13 +497,11 @@ async function listAdminRows(db, kind, url) {
       (SELECT a.asset_id FROM film_media_assignments a JOIN media_assets m ON m.asset_id=a.asset_id
         WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.is_primary=1
           AND a.archived_at IS NULL AND m.archived_at IS NULL
-        ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id,
-      (SELECT source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+        ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id
       FROM (SELECT * FROM films f${search.sql} ORDER BY f.updated_at DESC,f.film_id LIMIT ? OFFSET ?) f
       LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
       ORDER BY f.updated_at DESC,f.film_id`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=await attachV7FilmBanners(db,result.results||[]);
+    results=await attachV7FilmBanners(db,await attachSources(db,"film",result.results||[],"film_id"));
   } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
     const search=adminListFilter(page,"o",["o.organization_name","o.organization_id","o.organization_group","o.organization_type","o.city_or_base","o.official_website","o.verification_status"],"organizations");
@@ -510,12 +510,10 @@ async function listAdminRows(db, kind, url) {
     }
     const result=await db.prepare(`SELECT o.*,am.social_account_text AS archive_social_account,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
-      (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text,
-      (SELECT source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text
       FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
       ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=result.results||[];
+    results=await attachSources(db,"organization",result.results||[],"organization_id");
   } else {
     const search=adminListFilter(page,"e",["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"],"events");
     if(!page.all){
@@ -523,11 +521,9 @@ async function listAdminRows(db, kind, url) {
     }
     const result=await db.prepare(`SELECT e.*,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
-      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text,
-      (SELECT source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_url,
-      (SELECT source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS source_title
+      (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
       FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
-    results=result.results||[];
+    results=await attachSources(db,"event",result.results||[],"event_id");
   }
   if(page.all)total=results.length;
   const summary=kind==="films"&&!page.all?await adminFilmSummary(db):null;
@@ -1448,9 +1444,527 @@ async function handleAssetBackups(request, env, db, url, origin) {
   return json(result.body, result.status, origin);
 }
 
+
+let ipArchiveSchemaReady = false;
+async function ensureIpArchiveSchema(db) {
+  if (ipArchiveSchemaReady) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS ip_registry (
+      ip_id TEXT PRIMARY KEY, ip_name TEXT NOT NULL, ip_slug TEXT NOT NULL UNIQUE,
+      ip_stage TEXT, ip_type TEXT, ip_category TEXT, first_release_year INTEGER,
+      creator_name TEXT, owner_organization_name TEXT, status TEXT, description TEXT,
+      ip_name_alt TEXT, notes TEXT, source_url TEXT,
+      verification_status TEXT NOT NULL DEFAULT 'needs_review',
+      publication_status TEXT NOT NULL DEFAULT 'draft',
+      source_title TEXT, collection_note TEXT,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, archived_at TEXT,
+      owner_organization_id TEXT, owner_profile_slug TEXT,
+      banner_url TEXT, poster_url TEXT, poster_alt_text TEXT
+    )`),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_public ON ip_registry(publication_status, archived_at, ip_name)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_owner ON ip_registry(owner_organization_id, archived_at)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS idx_ip_registry_stage_category ON ip_registry(ip_stage, ip_category)")
+  ]);
+  ipArchiveSchemaReady = true;
+}
+
+// Gabung organisasi ganda: nama lama jadi alias, data dipindah ke satu ID, bisa dibatalkan.
+// Aktif setelah database/migrations/0017_entity_merge.sql dijalankan.
+const orgNameKey = value => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
+  .toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const MERGE_FILL_FIELDS = ["organization_type", "foundation_year", "address", "city_or_base", "official_website", "notes", "logo_asset_id"];
+// Akun/izin yang menempel pada ID yang digabung tidak dipindah otomatis: itu akan memindahkan hak akses.
+const MERGE_BLOCKERS = [
+  ["v8_organization_memberships", "organization_id=? AND membership_status IN ('pending','active')", "anggota akun"],
+  ["organization_memberships", "organization_id=? AND membership_status IN ('pending','active')", "anggota akun lama"],
+  ["v8_content_edit_permissions", "entity_type='organization' AND entity_id=? AND is_active=1", "izin edit akun"],
+  ["film_edit_permissions", "organization_id=? AND permission_status IN ('pending','active')", "izin edit film"],
+  ["v8_organization_profile_links", "organization_id=?", "tautan profil dari pemilik akun"],
+  ["v8_organization_profile_posts", "organization_id=?", "postingan profil"],
+  ["organization_verification_requests", "organization_id=? AND request_status='pending'", "pengajuan verifikasi tertunda"],
+  ["v8_identity_claim_requests", "entity_type='organization' AND entity_id=? AND request_status='pending'", "klaim profil tertunda"],
+  ["v8_permission_requests", "entity_type='organization' AND entity_id=? AND request_status='pending'", "permintaan akses tertunda"]
+];
+const isEmptyValue = value => value === null || value === undefined || String(value).trim() === "";
+
+async function organizationAliases(db) {
+  try {
+    const rows = await db.prepare("SELECT a.alias_name,a.organization_id,a.merge_id,o.organization_name,o.organization_group FROM organization_aliases a JOIN organizations o ON o.organization_id=a.organization_id ORDER BY a.alias_name").all();
+    return rows.results || [];
+  } catch (error) {
+    // Migrasi 0017 belum dijalankan.
+    if (/no such table/i.test(String(error?.message || error))) return [];
+    throw error;
+  }
+}
+
+async function databaseTables(db) {
+  const rows = await db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+  return new Set((rows.results || []).map(row => row.name));
+}
+
+async function planOrganizationMerge(db, keepId, mergeId) {
+  if (!keepId || !mergeId) return { status: 400, error: "Pilih ID utama dan organisasi yang digabung." };
+  if (keepId === mergeId) return { status: 400, error: "Pilih dua organisasi yang berbeda." };
+  const find = db.prepare("SELECT * FROM organizations WHERE organization_id=?");
+  const keep = await find.bind(keepId).first(), merged = await find.bind(mergeId).first();
+  if (!keep || !merged) return { status: 404, error: "Organisasi tidak ditemukan." };
+  if (keep.archived_at) return { status: 409, error: "ID utama sedang diarsipkan. Pilih organisasi yang aktif." };
+  if (await db.prepare("SELECT 1 AS ok FROM organization_merges WHERE merged_id=? AND undone_at IS NULL").bind(mergeId).first()) {
+    return { status: 409, error: "Organisasi ini sudah pernah digabung. Batalkan dulu lewat Riwayat." };
+  }
+  const tables = await databaseTables(db);
+  const rows = async (table, sql, ...binds) => tables.has(table) ? (await db.prepare(sql).bind(...binds).all()).results || [] : [];
+
+  const blockers = [];
+  for (const [table, where, label] of MERGE_BLOCKERS) {
+    const [row] = await rows(table, "SELECT COUNT(*) AS n FROM " + table + " WHERE " + where, mergeId);
+    if (row?.n) blockers.push({ label, count: Number(row.n) });
+  }
+
+  const moved = {
+    films: await rows("film_archive_metadata", "SELECT film_id AS id,studio_profile_slug AS slug FROM film_archive_metadata WHERE studio_organization_id=?", mergeId),
+    film_links: (await rows("film_organizations", "SELECT rowid AS id FROM film_organizations WHERE organization_id=?", mergeId)).map(r => r.id),
+    sources: (await rows("sources", "SELECT source_id AS id FROM sources WHERE entity_type='organization' AND entity_id=?", mergeId)).map(r => r.id),
+    media: (await rows("media_assets", "SELECT asset_id AS id FROM media_assets WHERE entity_type='organization' AND entity_id=?", mergeId)).map(r => r.id),
+    social: (await rows("organization_social_links", "SELECT provider AS id FROM organization_social_links WHERE organization_id=? AND provider NOT IN (SELECT provider FROM organization_social_links WHERE organization_id=?)", mergeId, keepId)).map(r => r.id),
+    contributions: (await rows("v8_contributions", "SELECT contribution_id AS id FROM v8_contributions WHERE entity_type='organization' AND entity_id=? AND review_status='pending'", mergeId)).map(r => r.id),
+    ips: await rows("ip_registry", "SELECT ip_id AS id,owner_profile_slug AS slug FROM ip_registry WHERE owner_organization_id=?", mergeId),
+    profiles: []
+  };
+  const profiles = await rows("public_profiles", "SELECT public_profile_id AS id,slug,linked_organization_id AS owner FROM public_profiles WHERE linked_organization_id IN (?,?)", keepId, mergeId);
+  const keptProfile = profiles.find(row => row.owner === keepId);
+  if (!keptProfile) moved.profiles = profiles.filter(row => row.owner === mergeId).map(row => row.id);
+  const profileSlug = keptProfile?.slug || profiles.find(row => row.owner === mergeId)?.slug || null;
+
+  const filled = {};
+  for (const field of MERGE_FILL_FIELDS) {
+    if (field in keep && isEmptyValue(keep[field]) && !isEmptyValue(merged[field])) filled[field] = { from: keep[field] ?? null, to: merged[field] };
+  }
+  let accountText = null;
+  const texts = await rows("organization_archive_metadata", "SELECT organization_id,social_account_text FROM organization_archive_metadata WHERE organization_id IN (?,?)", keepId, mergeId);
+  const keptText = texts.find(row => row.organization_id === keepId), mergedText = texts.find(row => row.organization_id === mergeId);
+  if (!isEmptyValue(mergedText?.social_account_text) && isEmptyValue(keptText?.social_account_text)) {
+    accountText = { existed: Boolean(keptText), from: keptText?.social_account_text ?? null, to: mergedText.social_account_text };
+  }
+  // Film tanpa tautan ID tetapi memakai nama itu akan ikut lewat alias.
+  const mergedKey = orgNameKey(merged.organization_name);
+  const namedFilms = (await rows("films", "SELECT trim(legacy_studio_text) AS name,COUNT(*) AS n FROM films WHERE archived_at IS NULL AND legacy_studio_text IS NOT NULL GROUP BY trim(legacy_studio_text)"))
+    .filter(row => orgNameKey(row.name) === mergedKey).reduce((total, row) => total + Number(row.n), 0);
+  return { keep, merged, blockers, moved, filled, accountText, profileSlug, namedFilms };
+}
+
+function mergeSummary(plan) {
+  const brief = row => ({ organization_id: row.organization_id, organization_name: row.organization_name, organization_group: row.organization_group, verification_status: row.verification_status });
+  return {
+    keep: brief(plan.keep), merged: brief(plan.merged), blockers: plan.blockers,
+    changes: {
+      ips: plan.moved.ips.length, films: plan.moved.films.length, named_films: plan.namedFilms, film_links: plan.moved.film_links.length, sources: plan.moved.sources.length, media: plan.moved.media.length,
+      social_links: plan.moved.social, contributions: plan.moved.contributions.length, public_profile: plan.moved.profiles.length,
+      filled_fields: [...Object.keys(plan.filled), ...(plan.accountText ? ["social_account"] : [])]
+    }
+  };
+}
+
+async function applyOrganizationMerge(db, plan) {
+  const { keep, merged, moved, filled, accountText, profileSlug } = plan;
+  const keepId = keep.organization_id, mergeId = merged.organization_id;
+  const id = "merge_" + crypto.randomUUID().replace(/-/g, "");
+  const list = values => JSON.stringify(values);
+  const statements = [];
+  const move = (values, sql, ...binds) => { if (values.length) statements.push(db.prepare(sql).bind(...binds, list(values))); };
+
+  if (moved.films.length) statements.push(db.prepare("UPDATE film_archive_metadata SET studio_organization_id=?,studio_profile_slug=?,updated_at=CURRENT_TIMESTAMP WHERE studio_organization_id=?").bind(keepId, profileSlug, mergeId));
+  if (moved.ips.length) statements.push(db.prepare("UPDATE ip_registry SET owner_organization_id=?,owner_profile_slug=?,updated_at=CURRENT_TIMESTAMP WHERE owner_organization_id=?").bind(keepId, profileSlug, mergeId));
+  move(moved.film_links, "UPDATE OR IGNORE film_organizations SET organization_id=? WHERE rowid IN (SELECT value FROM json_each(?))", keepId);
+  move(moved.sources, "UPDATE sources SET entity_id=? WHERE source_id IN (SELECT value FROM json_each(?))", keepId);
+  move(moved.media, "UPDATE media_assets SET entity_id=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id IN (SELECT value FROM json_each(?))", keepId);
+  if (moved.social.length) statements.push(db.prepare("UPDATE organization_social_links SET organization_id=? WHERE organization_id=? AND provider IN (SELECT value FROM json_each(?))").bind(keepId, mergeId, list(moved.social)));
+  move(moved.contributions, "UPDATE v8_contributions SET entity_id=? WHERE contribution_id IN (SELECT value FROM json_each(?))", keepId);
+  move(moved.profiles, "UPDATE public_profiles SET linked_organization_id=? WHERE public_profile_id IN (SELECT value FROM json_each(?))", keepId);
+  if (accountText) statements.push(db.prepare("INSERT INTO organization_archive_metadata(organization_id,social_account_text,updated_at) VALUES (?,?,CURRENT_TIMESTAMP) ON CONFLICT(organization_id) DO UPDATE SET social_account_text=excluded.social_account_text,updated_at=CURRENT_TIMESTAMP").bind(keepId, accountText.to));
+  const fields = Object.keys(filled);
+  if (fields.length) statements.push(db.prepare("UPDATE organizations SET " + fields.map(field => field + "=?").join(",") + ",updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(...fields.map(field => filled[field].to), keepId));
+  statements.push(db.prepare("UPDATE organizations SET archived_at=COALESCE(archived_at,CURRENT_TIMESTAMP),updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(mergeId));
+
+  // Alias lama milik organisasi yang digabung ikut pindah; nama resminya menjadi alias baru.
+  const repointed = ((await db.prepare("SELECT alias_key FROM organization_aliases WHERE organization_id=?").bind(mergeId).all()).results || []).map(row => row.alias_key);
+  if (repointed.length) statements.push(db.prepare("UPDATE organization_aliases SET organization_id=? WHERE organization_id=?").bind(keepId, mergeId));
+  const aliasKey = orgNameKey(merged.organization_name);
+  const previousAlias = aliasKey ? await db.prepare("SELECT alias_name,organization_id,merge_id FROM organization_aliases WHERE alias_key=?").bind(aliasKey).first() : null;
+  if (aliasKey) statements.push(db.prepare("INSERT INTO organization_aliases(alias_key,alias_name,organization_id,merge_id) VALUES (?,?,?,?) ON CONFLICT(alias_key) DO UPDATE SET alias_name=excluded.alias_name,organization_id=excluded.organization_id,merge_id=excluded.merge_id").bind(aliasKey, merged.organization_name, keepId, id));
+
+  const changes = { moved, filled, accountText, profileSlug, mergedArchivedAt: merged.archived_at ?? null, repointed, aliasKey, previousAlias: previousAlias || null };
+  statements.push(db.prepare("INSERT INTO organization_merges(merge_id,kept_id,merged_id,kept_name,merged_name,changes_json) VALUES (?,?,?,?,?,?)")
+    .bind(id, keepId, mergeId, keep.organization_name, merged.organization_name, JSON.stringify(changes)));
+  await db.batch(statements);
+  return id;
+}
+
+async function undoOrganizationMerge(db, id) {
+  const merge = await db.prepare("SELECT * FROM organization_merges WHERE merge_id=?").bind(id).first();
+  if (!merge) return { status: 404, error: "Catatan penggabungan tidak ditemukan." };
+  if (merge.undone_at) return { status: 409, error: "Penggabungan ini sudah dibatalkan." };
+  if (await db.prepare("SELECT 1 AS ok FROM organization_merges WHERE merged_id=? AND undone_at IS NULL").bind(merge.kept_id).first()) {
+    return { status: 409, error: "ID utamanya sudah digabung lagi ke organisasi lain. Batalkan yang lebih baru dulu." };
+  }
+  const keepId = merge.kept_id, mergeId = merge.merged_id;
+  const c = JSON.parse(merge.changes_json), moved = c.moved;
+  const list = values => JSON.stringify(values);
+  const statements = [];
+  // Hanya baris yang masih menunjuk ke ID utama yang dikembalikan; perubahan sesudahnya tidak ditimpa.
+  const back = (values, sql) => { if (values.length) statements.push(db.prepare(sql).bind(mergeId, keepId, list(values))); };
+  for (const slug of new Set(moved.films.map(film => film.slug ?? null))) {
+    statements.push(db.prepare("UPDATE film_archive_metadata SET studio_organization_id=?,studio_profile_slug=?,updated_at=CURRENT_TIMESTAMP WHERE studio_organization_id=? AND film_id IN (SELECT value FROM json_each(?))")
+      .bind(mergeId, slug, keepId, list(moved.films.filter(film => (film.slug ?? null) === slug).map(film => film.id))));
+  }
+  for (const slug of new Set((moved.ips || []).map(ip => ip.slug ?? null))) {
+    statements.push(db.prepare("UPDATE ip_registry SET owner_organization_id=?,owner_profile_slug=?,updated_at=CURRENT_TIMESTAMP WHERE owner_organization_id=? AND ip_id IN (SELECT value FROM json_each(?))")
+      .bind(mergeId, slug, keepId, list(moved.ips.filter(ip => (ip.slug ?? null) === slug).map(ip => ip.id))));
+  }
+  back(moved.film_links, "UPDATE OR IGNORE film_organizations SET organization_id=? WHERE organization_id=? AND rowid IN (SELECT value FROM json_each(?))");
+  back(moved.sources, "UPDATE sources SET entity_id=? WHERE entity_id=? AND source_id IN (SELECT value FROM json_each(?))");
+  back(moved.media, "UPDATE media_assets SET entity_id=?,updated_at=CURRENT_TIMESTAMP WHERE entity_id=? AND asset_id IN (SELECT value FROM json_each(?))");
+  back(moved.social, "UPDATE organization_social_links SET organization_id=? WHERE organization_id=? AND provider IN (SELECT value FROM json_each(?))");
+  back(moved.contributions, "UPDATE v8_contributions SET entity_id=? WHERE entity_id=? AND contribution_id IN (SELECT value FROM json_each(?))");
+  back(moved.profiles, "UPDATE public_profiles SET linked_organization_id=? WHERE linked_organization_id=? AND public_profile_id IN (SELECT value FROM json_each(?))");
+  if (c.accountText) {
+    statements.push(c.accountText.existed
+      ? db.prepare("UPDATE organization_archive_metadata SET social_account_text=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND social_account_text=?").bind(c.accountText.from, keepId, c.accountText.to)
+      : db.prepare("DELETE FROM organization_archive_metadata WHERE organization_id=? AND social_account_text=?").bind(keepId, c.accountText.to));
+  }
+  for (const [field, value] of Object.entries(c.filled)) {
+    if (!MERGE_FILL_FIELDS.includes(field)) continue;
+    statements.push(db.prepare("UPDATE organizations SET " + field + "=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=? AND " + field + "=?").bind(value.from, keepId, value.to));
+  }
+  statements.push(db.prepare("UPDATE organizations SET archived_at=?,updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(c.mergedArchivedAt, mergeId));
+  if (c.repointed.length) statements.push(db.prepare("UPDATE organization_aliases SET organization_id=? WHERE organization_id=? AND alias_key IN (SELECT value FROM json_each(?))").bind(mergeId, keepId, list(c.repointed)));
+  if (c.aliasKey) {
+    statements.push(db.prepare("DELETE FROM organization_aliases WHERE alias_key=? AND merge_id=?").bind(c.aliasKey, id));
+    if (c.previousAlias) {
+      // Alias yang tadinya sudah ada dikembalikan seperti semula.
+      statements.push(db.prepare("INSERT OR IGNORE INTO organization_aliases(alias_key,alias_name,organization_id,merge_id) VALUES (?,?,?,?)")
+        .bind(c.aliasKey, c.previousAlias.alias_name, c.previousAlias.organization_id, c.previousAlias.merge_id));
+    }
+  }
+  statements.push(db.prepare("UPDATE organization_merges SET undone_at=CURRENT_TIMESTAMP WHERE merge_id=? AND undone_at IS NULL").bind(id));
+  await db.batch(statements);
+  return { status: 200 };
+}
+
+async function organizationMergeOverview(db) {
+  const tables = await databaseTables(db);
+  const rows = async (table, sql) => tables.has(table) ? (await db.prepare(sql).all()).results || [] : [];
+  const organizations = await rows("organizations", "SELECT organization_id,organization_name,organization_group,verification_status,city_or_base,archived_at FROM organizations ORDER BY organization_name");
+  const accounts = new Set();
+  for (const [table, sql] of [
+    ["public_profiles", "SELECT DISTINCT linked_organization_id AS id FROM public_profiles WHERE linked_organization_id IS NOT NULL"],
+    ["v8_organization_memberships", "SELECT DISTINCT organization_id AS id FROM v8_organization_memberships WHERE membership_status='active'"]
+  ]) for (const row of await rows(table, sql)) accounts.add(row.id);
+  const aliases = await organizationAliases(db);
+  // Jumlah film per organisasi: lewat tautan ID, atau nama studio pada film bila belum tertaut.
+  const films = await rows("films", "SELECT trim(f.legacy_studio_text) AS name,am.studio_organization_id AS org FROM films f LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id WHERE f.archived_at IS NULL");
+  const owners = new Map(aliases.map(a => [orgNameKey(a.alias_name), a.organization_id]));
+  for (const org of organizations) if (!org.archived_at) owners.set(orgNameKey(org.organization_name), org.organization_id);
+  const counts = new Map(), unknown = new Map();
+  const taken = new Set([...owners.keys(), ...organizations.map(org => orgNameKey(org.organization_name))]);
+  const note = (name, field) => {
+    const key = orgNameKey(name);
+    if (!key || taken.has(key)) return;
+    const entry = unknown.get(name) || { name, films: 0, ips: 0 };
+    entry[field]++;
+    unknown.set(name, entry);
+  };
+  for (const film of films) {
+    const name = String(film.name || "");
+    const owner = film.org || owners.get(orgNameKey(name));
+    if (owner) counts.set(owner, (counts.get(owner) || 0) + 1);
+    note(name, "films");
+  }
+  for (const ip of await rows("ip_registry", "SELECT trim(owner_organization_name) AS name FROM ip_registry WHERE archived_at IS NULL AND owner_organization_id IS NULL AND owner_organization_name IS NOT NULL")) note(String(ip.name || ""), "ips");
+  for (const org of organizations) Object.assign(org, { films: counts.get(org.organization_id) || 0, has_account: accounts.has(org.organization_id) });
+  const unlinked = [...unknown.values()].sort((a, b) => b.films + b.ips - a.films - a.ips || a.name.localeCompare(b.name));
+  const merges = await rows("organization_merges", "SELECT merge_id,kept_id,merged_id,kept_name,merged_name,created_at,undone_at FROM organization_merges ORDER BY created_at DESC LIMIT 100");
+  return { organizations, aliases, merges, unlinked };
+}
+
+async function handleOrganizationMerge(request, env, db, url, origin) {
+  const ready = Boolean(await db.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type='table' AND name='organization_merges'").first());
+  if (!ready) {
+    return json({ ok: false, ready: false, error: "Tabel alias belum ada. Backup D1, lalu jalankan database/migrations/0017_entity_merge.sql." }, request.method === "GET" ? 200 : 409, origin);
+  }
+  await ensureArchiveFilmMetadata(db);
+  await ensureArchiveOrganizationMetadata(db);
+  if (request.method === "GET") return json({ ok: true, ready: true, ...(await organizationMergeOverview(db)) }, 200, origin);
+  if (request.method !== "POST") return json({ error: "Metode tidak didukung." }, 405, origin);
+  const body = await request.json().catch(() => ({}));
+  const action = String(body.action || "");
+  const text = value => String(value || "").trim().slice(0, 200);
+
+  if (action === "preview" || action === "merge") {
+    const plan = await planOrganizationMerge(db, text(body.keep_id), text(body.merge_id));
+    if (plan.error) return json({ error: plan.error }, plan.status, origin);
+    if (action === "preview") return json({ ok: true, ...mergeSummary(plan) }, 200, origin);
+    if (body.confirm !== true) return json({ error: "Konfirmasi diperlukan." }, 400, origin);
+    if (plan.blockers.length) {
+      return json({ error: "Tidak bisa digabung: organisasi ini masih punya " + plan.blockers.map(b => b.count + " " + b.label).join(", ") + ". Jadikan dia ID utama, atau selesaikan dulu akunnya." }, 409, origin);
+    }
+    const mergeId = await applyOrganizationMerge(db, plan);
+    return json({ ok: true, merge_id: mergeId, ...mergeSummary(plan) }, 201, origin);
+  }
+  if (action === "undo") {
+    const result = await undoOrganizationMerge(db, text(body.merge_id));
+    return json(result.error ? { error: result.error } : { ok: true }, result.status, origin);
+  }
+  if (action === "alias_add") {
+    const name = text(body.alias_name), key = orgNameKey(name), organizationId = text(body.organization_id);
+    if (!key) return json({ error: "Isi nama lain (alias)." }, 400, origin);
+    const organizations = (await db.prepare("SELECT organization_id,organization_name FROM organizations WHERE archived_at IS NULL").all()).results || [];
+    const target = organizations.find(row => row.organization_id === organizationId);
+    if (!target) return json({ error: "Pilih organisasi tujuan yang aktif." }, 404, origin);
+    if (name === target.organization_name) return json({ error: "Nama itu sudah nama resminya." }, 400, origin);
+    const clash = organizations.find(row => row.organization_id !== organizationId && orgNameKey(row.organization_name) === key);
+    if (clash) return json({ error: "Nama itu dipakai organisasi aktif lain (" + clash.organization_name + "). Gunakan Gabungkan." }, 409, origin);
+    const existing = await db.prepare("SELECT organization_id FROM organization_aliases WHERE alias_key=?").bind(key).first();
+    if (existing) return json({ error: existing.organization_id === organizationId ? "Alias itu sudah tercatat." : "Alias itu sudah dipakai organisasi lain." }, 409, origin);
+    await db.prepare("INSERT INTO organization_aliases(alias_key,alias_name,organization_id) VALUES (?,?,?)").bind(key, name, organizationId).run();
+    return json({ ok: true }, 201, origin);
+  }
+  if (action === "alias_remove") {
+    const key = orgNameKey(text(body.alias_name));
+    const existing = await db.prepare("SELECT merge_id FROM organization_aliases WHERE alias_key=?").bind(key).first();
+    if (!existing) return json({ error: "Alias tidak ditemukan." }, 404, origin);
+    if (existing.merge_id) return json({ error: "Alias ini berasal dari penggabungan. Batalkan penggabungannya lewat Riwayat." }, 409, origin);
+    await db.prepare("DELETE FROM organization_aliases WHERE alias_key=?").bind(key).run();
+    return json({ ok: true }, 200, origin);
+  }
+  return json({ error: "Aksi tidak dikenal." }, 400, origin);
+}
+
+async function proxySiparalokaKnowledgeAdmin(request,env,url,origin){
+  const token=String(env.SIPARALOKA_KB_ADMIN_TOKEN||"");
+  if(token.length<32)return json({
+    error:"Koneksi Knowledge Center belum dikonfigurasi. Secret server SIPARALOKA_KB_ADMIN_TOKEN belum tersedia.",
+    code:"knowledge_proxy_not_configured"
+  },503,origin);
+  if(!["GET","POST","PATCH"].includes(request.method)){
+    return json({error:"Metode Knowledge Center tidak diizinkan."},405,origin);
+  }
+  const base=String(env.SIPARALOKA_KB_API_BASE||"https://siparaloka-ai.augies270.workers.dev").replace(/\/$/,"");
+  let target;
+  try{
+    target=new URL(url.pathname+url.search,base);
+    if(target.protocol!=="https:")throw new Error("HTTPS required");
+  }catch{
+    return json({error:"Alamat layanan Knowledge Center tidak valid."},503,origin);
+  }
+  const headers=new Headers({
+    "Accept":"application/json",
+    "Authorization":"Bearer "+token
+  });
+  let body;
+  if(request.method!=="GET"){
+    const contentType=request.headers.get("Content-Type")||"";
+    if(!contentType.toLowerCase().includes("application/json")){
+      return json({error:"Knowledge Center hanya menerima application/json."},415,origin);
+    }
+    body=await request.text();
+    if(new TextEncoder().encode(body).length>750000){
+      return json({error:"Payload Knowledge Center melebihi 750 KB."},413,origin);
+    }
+    headers.set("Content-Type","application/json");
+  }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai.",code:"knowledge_service_binding_missing"},503,origin);
+  }
+  try{
+    const upstreamRequest=new Request(target.toString(),{
+      method:request.method,
+      headers,
+      ...(body!==undefined?{body}:{}),
+      redirect:"manual"
+    });
+    const upstream=await service.fetch(upstreamRequest);
+    const raw=await upstream.text();
+    let data;
+    try{data=raw?JSON.parse(raw):{ok:upstream.ok};}
+    catch{return json({error:"Layanan Siparaloka mengirim respons non-JSON.",code:"knowledge_upstream_invalid"},502,origin);}
+    return json(data,upstream.status,origin);
+  }catch(error){
+    return json({
+      error:"Tidak dapat menghubungi layanan Knowledge Center Siparaloka.",
+      code:"knowledge_upstream_unavailable"
+    },502,origin);
+  }
+}
+
+async function diagnoseSiparalokaKnowledgeAdmin(env,origin){
+  const token=String(env.SIPARALOKA_KB_ADMIN_TOKEN||"");
+  if(token.length<32){
+    return json({
+      ok:false,
+      code:"knowledge_proxy_not_configured",
+      error:"Secret SIPARALOKA_KB_ADMIN_TOKEN belum tersedia atau kurang dari 32 karakter pada Worker animasipar-api."
+    },200,origin);
+  }
+  const base=String(env.SIPARALOKA_KB_API_BASE||"https://siparaloka-ai.augies270.workers.dev").replace(/\/$/,"");
+  let target;
+  try{
+    target=new URL("/api/v1/admin/knowledge/documents?limit=1",base);
+    if(target.protocol!=="https:")throw new Error("HTTPS required");
+  }catch{
+    return json({
+      ok:false,
+      code:"knowledge_proxy_invalid_base",
+      error:"Alamat Worker Siparaloka pada konfigurasi API tidak valid."
+    },200,origin);
+  }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({
+      ok:false,
+      code:"knowledge_service_binding_missing",
+      error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai."
+    },200,origin);
+  }
+  try{
+    const upstreamRequest=new Request(target.toString(),{
+      method:"GET",
+      headers:{
+        "Accept":"application/json",
+        "Authorization":"Bearer "+token
+      },
+      redirect:"manual"
+    });
+    const upstream=await service.fetch(upstreamRequest);
+    const contentType=String(upstream.headers.get("content-type")||"");
+    const raw=await upstream.text();
+    let data=null;
+    try{data=raw?JSON.parse(raw):null;}catch{}
+    if(!data||typeof data!=="object"||Array.isArray(data)){
+      return json({
+        ok:false,
+        code:"knowledge_upstream_invalid",
+        upstream_status:upstream.status,
+        upstream_content_type:contentType,
+        error:"Worker siparaloka-ai mengirim respons non-JSON (HTTP "+upstream.status+")."
+      },200,origin);
+    }
+    if(!upstream.ok||data.ok!==true||!Array.isArray(data.results)||!Number.isFinite(Number(data.total))){
+      const code=String(data.code||"upstream_http_error");
+      let message="Siparaloka menolak pemeriksaan Knowledge Base (HTTP "+upstream.status+", kode "+code+").";
+      if(code==="unauthorized")message="Secret SIPARALOKA_KB_ADMIN_TOKEN pada animasipar-api tidak cocok dengan KB_ADMIN_TOKEN pada siparaloka-ai.";
+      else if(code==="admin_not_configured")message="Secret KB_ADMIN_TOKEN belum terbaca pada Worker siparaloka-ai.";
+      else if(code==="knowledge_database_not_configured")message="Database D1 KB_DB belum terhubung pada Worker siparaloka-ai.";
+      else if(code==="knowledge_proxy_not_configured")message="Secret proxy Knowledge Center belum tersedia pada Worker animasipar-api.";
+      return json({
+        ok:false,
+        code,
+        upstream_status:upstream.status,
+        error:message
+      },200,origin);
+    }
+    return json({
+      ok:true,
+      code:"knowledge_proxy_connected",
+      upstream_status:upstream.status,
+      message:"Koneksi Knowledge Center berhasil."
+    },200,origin);
+  }catch{
+    return json({
+      ok:false,
+      code:"knowledge_upstream_unavailable",
+      error:"Worker animasipar-api tidak dapat menjangkau siparaloka-ai. Periksa status dan URL Worker Siparaloka."
+    },200,origin);
+  }
+}
+
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+  if(url.pathname==="/api/v1/admin/knowledge/diagnostics"){
+    if(request.method!=="GET")return json({ok:false,error:"Metode diagnostik hanya GET."},405,origin);
+    return await diagnoseSiparalokaKnowledgeAdmin(env,origin);
+  }
+  if(url.pathname.startsWith("/api/v1/admin/knowledge")){
+    return await proxySiparalokaKnowledgeAdmin(request,env,url,origin);
+  }
   if (request.method !== "GET") adminListCountCache.clear();
+
+
+  const ipAdminMatch=url.pathname.match(/^\/api\/v1\/admin\/ips(?:\/([^/]+)(\/archive)?)?$/);
+  if(ipAdminMatch){
+    try{await ensureIpArchiveSchema(db);}catch(error){return json({error:"Skema Arsip IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
+    const id=ipAdminMatch[1]?decodeURIComponent(ipAdminMatch[1]):null;
+    const archive=!!ipAdminMatch[2];
+    if(request.method==="GET"&&!id){
+      const page=adminListWindow(url);
+      const search=adminSearchFilter(page.q,["i.ip_id","i.ip_name","i.ip_slug","i.ip_name_alt","i.ip_stage","i.ip_type","i.ip_category","i.creator_name","i.owner_organization_name","i.description"]);
+      const verification=String(url.searchParams.get("verification")||"");
+      const publication=String(url.searchParams.get("publication")||"");
+      const where=publication==="archived"?["(i.archived_at IS NOT NULL OR i.publication_status='archived')"]:["i.archived_at IS NULL"],binds=[...search.binds];
+      if(search.sql)where.push(search.sql.replace(/^ WHERE /,""));
+      if(["needs_review","pending","verified","unverified","rejected"].includes(verification)){where.push("i.verification_status=?");binds.push(verification);}
+      if(["draft","published"].includes(publication)){where.push("i.publication_status=?");binds.push(publication);}
+      const status=String(url.searchParams.get("status")||"");
+      if(status){where.push("i.status=?");binds.push(status);}
+      const count=page.all?null:await cachedAdminListCount("ips|"+page.q.toLocaleLowerCase("id-ID")+"|"+verification+"|"+publication+"|"+status,db.prepare("SELECT COUNT(*) AS total FROM ip_registry i WHERE "+where.join(" AND ")).bind(...binds));
+      const rows=await db.prepare("SELECT i.* FROM ip_registry i WHERE "+where.join(" AND ")+" ORDER BY i.ip_name COLLATE NOCASE LIMIT ? OFFSET ?").bind(...binds,page.all?10000:page.limit,page.offset).all();
+      const results=rows.results||[],total=page.all?results.length:Number(count||0);
+      return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
+    }
+    if(request.method==="POST"&&!id){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
+      const name=String(body.ip_name||"").trim().slice(0,240),slug=String(body.ip_slug||"").trim().toLowerCase();
+      const ipId=String(body.ip_id||("ip_"+crypto.randomUUID().replace(/-/g,""))).trim();
+      if(!name||!slug)return json({error:"Nama IP dan slug wajib diisi."},400,origin);
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
+      if(!/^[A-Za-z0-9_-]{2,120}$/.test(ipId))return json({error:"ip_id tidak valid."},400,origin);
+      const year=body.first_release_year==null||body.first_release_year===""?null:Number(body.first_release_year);
+      if(year!==null&&(!Number.isInteger(year)||year<1800||year>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
+      for(const field of ["source_url","banner_url","poster_url"]){const value=String(body[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      const verification=String(body.verification_status||"needs_review"),publication=String(body.publication_status||"draft");
+      if(!["needs_review","pending","verified","unverified","rejected"].includes(verification)||!["draft","published","archived"].includes(publication))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
+      const fields=["ip_stage","ip_type","ip_category","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
+      const values=fields.map(field=>String(body[field]??"").trim()||null);
+      try{
+        await db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug,"+fields.join(",")+",first_release_year,verification_status,publication_status,created_at,updated_at) VALUES(?,?,?,"+fields.map(()=>"?").join(",")+",?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+          .bind(ipId,name,slug,...values,year,verification,publication).run();
+      }catch(error){return json({error:/UNIQUE|constraint/i.test(String(error?.message||error))?"ID atau slug IP sudah digunakan.":String(error?.message||error).slice(0,240)},409,origin);}
+      return json({ok:true,id:ipId,ip_id:ipId,message:"Entri IP tersimpan sebagai arsip untuk ditinjau."},201,origin);
+    }
+    if(request.method==="PATCH"&&id&&!archive){
+      const body=await request.json().catch(()=>null);
+      if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
+      const current=await db.prepare("SELECT * FROM ip_registry WHERE ip_id=? AND archived_at IS NULL").bind(id).first();
+      if(!current)return json({error:"Entri IP tidak ditemukan."},404,origin);
+      const allowed=["ip_name","ip_slug","ip_stage","ip_type","ip_category","first_release_year","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","verification_status","publication_status","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
+      const data={};
+      for(const field of allowed)if(Object.prototype.hasOwnProperty.call(body,field))data[field]=body[field]==="__CLEAR__"?null:(typeof body[field]==="string"?body[field].trim():body[field]);
+      const merged={...current,...data};
+      if(!String(merged.ip_name||"").trim()||!String(merged.ip_slug||"").trim())return json({error:"Nama IP dan slug wajib diisi."},400,origin);
+      merged.ip_slug=String(merged.ip_slug).toLowerCase();
+      if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merged.ip_slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
+      if(merged.first_release_year!==null&&merged.first_release_year!==""&&(!Number.isInteger(Number(merged.first_release_year))||Number(merged.first_release_year)<1800||Number(merged.first_release_year)>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
+      if(!["needs_review","pending","verified","unverified","rejected"].includes(String(merged.verification_status))||!["draft","published","archived"].includes(String(merged.publication_status)))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
+      for(const field of ["source_url","banner_url","poster_url"]){const value=String(merged[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      const fields=Object.keys(data);
+      if(fields.length){
+        try{
+          const sets=fields.map(field=>field+"=?").concat(["updated_at=CURRENT_TIMESTAMP"]).join(",");
+          await db.prepare("UPDATE ip_registry SET "+sets+" WHERE ip_id=?").bind(...fields.map(field=>field==="first_release_year"?(data[field]===""?null:data[field]):data[field]),id).run();
+        }catch(error){return json({error:/UNIQUE|constraint/i.test(String(error?.message||error))?"Slug IP sudah digunakan.":String(error?.message||error).slice(0,240)},409,origin);}
+      }
+      return json({ok:true,ip_id:id,changes:fields.length},200,origin);
+    }
+    if(request.method==="POST"&&id&&archive){
+      const result=await db.prepare("UPDATE ip_registry SET archived_at=CURRENT_TIMESTAMP,publication_status='archived',updated_at=CURRENT_TIMESTAMP WHERE ip_id=? AND archived_at IS NULL").bind(id).run();
+      return result.meta?.changes?json({ok:true,archived:true},200,origin):json({error:"Entri IP tidak ditemukan."},404,origin);
+    }
+    return json({error:"Method not allowed"},405,origin);
+  }
 
   if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
@@ -1512,6 +2026,7 @@ async function handleAdmin(request, env, db, url, origin) {
   }
 
   if (url.pathname === "/api/v1/admin/asset-backups") return handleAssetBackups(request, env, db, url, origin);
+  if (url.pathname === "/api/v1/admin/organization-merge") return handleOrganizationMerge(request, env, db, url, origin);
   if (url.pathname === "/api/v1/admin/media-audit" && request.method === "GET") {
     const blocked = await requireV6(db, origin);
     if (blocked) return blocked;
@@ -1642,9 +2157,7 @@ async function handleAdmin(request, env, db, url, origin) {
             WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
             WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
             ELSE NULL
-          END AS entity_name,
-          (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id
-            ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+          END AS entity_name
         FROM active_media m
         WHERE m.asset_role IN ('poster','logo') AND (
           m.public_url IS NULL OR TRIM(m.public_url)='' OR m.direct_image_candidate=0
@@ -1657,7 +2170,7 @@ async function handleAdmin(request, env, db, url, origin) {
           WHEN m.approval_status<>'approved' THEN 2 ELSE 3 END,m.created_at DESC
         LIMIT 40
       `).all();
-      const samples=(sampleResult.results||[]).map(item=>{
+      const samples=(await attachMediaSources(db,sampleResult.results||[])).map(item=>{
         const issues=[];
         if(!item.public_url||!String(item.public_url).trim()) issues.push("URL gambar kosong");
         else if(!Number(item.direct_image_candidate)) issues.push("URL bukan kandidat file gambar langsung");
@@ -1692,10 +2205,10 @@ async function handleAdmin(request, env, db, url, origin) {
         WHEN m.entity_type='organization' THEN (SELECT o.organization_name FROM organizations o WHERE o.organization_id=m.entity_id LIMIT 1)
         WHEN m.entity_type='event' THEN (SELECT e.event_name FROM festival_events e WHERE e.event_id=m.entity_id LIMIT 1)
         ELSE NULL
-      END AS entity_name,
-      (SELECT s.source_url FROM sources s WHERE s.entity_type=m.entity_type AND s.entity_id=m.entity_id ORDER BY s.created_at DESC LIMIT 1) AS reference_source_url
+      END AS entity_name
       FROM media_assets m WHERE ${mediaWhere.join(" AND ")} ORDER BY m.created_at DESC LIMIT 500`).bind(...mediaBinds).all();
-    return json({ok:true,status:mediaStatus,count:rows.results?.length||0,results:rows.results||[]},200,origin);
+    const media=await attachMediaSources(db,rows.results||[]);
+    return json({ok:true,status:mediaStatus,count:media.length,results:media},200,origin);
   }
   if (url.pathname.startsWith("/api/v1/admin/media/") && request.method === "PATCH") {
     const assetId=decodeURIComponent(url.pathname.slice("/api/v1/admin/media/".length));
@@ -2033,7 +2546,7 @@ async function handleAdmin(request, env, db, url, origin) {
       if(accountStatus){clauses.push("a.account_status=?");binds.push(accountStatus);}
       if(query){
         clauses.push("(a.full_name LIKE ? OR a.username LIKE ? OR a.display_name LIKE ? OR a.account_type LIKE ? OR a.account_id LIKE ?)");
-        const term="%"+query+"%";binds.push(term,term,term,term,term);
+        const term="%"+query+"%";binds.push(term,term,term,term,term,term,term,term,term);
       }
       const where=clauses.length?"WHERE "+clauses.join(" AND "):"";
       const count=await db.prepare("SELECT COUNT(*) AS total FROM v8_accounts a "+where).bind(...binds).first();
@@ -2450,13 +2963,11 @@ async function listPublicFilms(db, url) {
           AND m.archived_at IS NULL AND m.approval_status='approved'
         ORDER BY a.is_primary DESC,a.display_order ASC,a.created_at DESC LIMIT 1)
     ) AS poster_alt_text,
-    (SELECT s.source_url FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,
-    (SELECT s.source_title FROM sources s WHERE s.entity_type='film' AND s.entity_id=f.film_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title,
     am.creator_profile_username,am.creator_person_id,am.studio_organization_id,am.studio_profile_slug
     FROM (SELECT * FROM films f WHERE ${clause} ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id LIMIT ? OFFSET ?) f
     LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
     ORDER BY COALESCE(f.release_year,9999),f.title,f.film_id`).bind(...binds,limit,offset).all();
-  return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,result.results||[]) };
+  return { ok:true,total:count?.total||0,limit,offset,results:await attachV7FilmBanners(db,await attachSources(db,"film",result.results||[],"film_id","poster_source_url","poster_source_title")) };
 }
 
 
@@ -2481,13 +2992,40 @@ async function ensureV7(db) {
   v7Ready = true;
 }
 
+// D1 menghitung setiap baris yang dipindai. Subquery per baris ke tabel tanpa indeks
+// memindai seluruh tabel sources untuk tiap film, jadi sumber dibaca sekali per daftar.
+async function attachSources(db, entityType, rows, idField, urlKey = "source_url", titleKey = "source_title") {
+  const ids = [...new Set(rows.map(row => row[idField]).filter(Boolean))];
+  const latest = new Map();
+  if (ids.length) {
+    const found = await db.prepare("SELECT entity_id,source_url,source_title FROM sources WHERE entity_type=? AND entity_id IN (SELECT value FROM json_each(?)) ORDER BY created_at DESC")
+      .bind(entityType, JSON.stringify(ids)).all();
+    for (const source of found.results || []) if (!latest.has(source.entity_id)) latest.set(source.entity_id, source);
+  }
+  return rows.map(row => {
+    const source = latest.get(row[idField]);
+    const next = { ...row, [urlKey]: source?.source_url ?? null };
+    if (titleKey) next[titleKey] = source?.source_title ?? null;
+    return next;
+  });
+}
+// Antrean media berisi beberapa jenis entitas; satu pembacaan per jenis.
+async function attachMediaSources(db, rows) {
+  const byAsset = new Map();
+  for (const type of new Set(rows.map(row => row.entity_type))) {
+    const group = rows.filter(row => row.entity_type === type);
+    for (const row of await attachSources(db, type, group, "entity_id", "reference_source_url", null)) byAsset.set(row.asset_id, row);
+  }
+  return rows.map(row => byAsset.get(row.asset_id));
+}
+
 async function attachV7FilmBanners(db, rows) {
   if(!Array.isArray(rows)||!rows.length) return rows||[];
   await ensureV7(db);
   const keyed=[...new Set(rows.map(row=>titleKey(row.title)).filter(Boolean))];
   if(!keyed.length)return rows;
   const byKey=new Map();
-  for(let offset=0;offset<keyed.length;offset+=400){
+  for(let offset=0;offset<keyed.length;offset+=90){
     const chunk=keyed.slice(offset,offset+90),placeholders=chunk.map(()=>"?").join(",");
     const result=await db.prepare("SELECT film_key,url FROM v7_film_media WHERE kind='banner' AND film_key IN ("+placeholders+")").bind(...chunk).all();
     for(const item of result.results||[])byKey.set(item.film_key,item.url);
@@ -3087,9 +3625,9 @@ async function handleV8(request,env,db,url,origin) {
         const nameColumn=["full_name","person_name","display_name","name"].find(name=>columns.has(name));
         if(idColumn&&nameColumn){
           const archiveRows=await db.prepare("SELECT "+idColumn+" AS person_id,"+nameColumn+" AS display_name FROM people WHERE lower("+nameColumn+") LIKE ? ORDER BY CASE WHEN lower("+nameColumn+")=lower(?) THEN 0 WHEN lower("+nameColumn+") LIKE lower(?) THEN 1 ELSE 2 END,"+nameColumn+" LIMIT 20").bind(like,q,q+"%").all();
-          const seen=new Set(results.map(row=>String(row.display_name||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim()));
+          const seen=new Set(results.map(row=>String(row.display_name||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim()));
           for(const person of archiveRows.results||[]){
-            const name=String(person.display_name||"").trim(),normalized=name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().trim();
+            const name=String(person.display_name||"").trim(),normalized=name.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
             if(!name||seen.has(normalized)) continue;
             seen.add(normalized);
             results.push({username:v8Slug(name),display_name:name,account_type:"creator",verification_status:"unclaimed",avatar_url:null,person_id:String(person.person_id),is_archive_identity:true});
@@ -3874,6 +4412,10 @@ async function handleRequest(request, env) {
         version:"system-v1.0.0"
       },200,origin);
     }
+    if(url.pathname==="/api/v1/system/knowledge-proxy-status"&&request.method==="GET"){
+      // Public, read-only status only: never return credentials, documents, or admin metadata.
+      return await diagnoseSiparalokaKnowledgeAdmin(env,origin);
+    }
     if (!db) return json({ error:"D1 binding is not configured for this Worker environment. Configure a separate staging D1 binding for preview; production D1 is intentionally not inherited.", code:"d1_binding_missing" },503,origin);
     try {
       if (url.pathname.startsWith("/media/") && request.method === "GET") {
@@ -3968,16 +4510,24 @@ async function handleRequest(request, env) {
         const group=(url.searchParams.get("group")||"").trim(),q=(url.searchParams.get("q")||"").trim().slice(0,100),limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200);
         const where=["o.archived_at IS NULL"],binds=[];
         if(["studio","education","community"].includes(group)){where.push("o.organization_group=?");binds.push(group);}
-        if(q){where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?)");const p=`%${q}%`;binds.push(p,p,p);}
+        const aliases=await organizationAliases(db);
+        if(q){
+          const p=`%${q}%`,needle=q.toLocaleLowerCase("id-ID");
+          const aliasIds=aliases.filter(a=>a.alias_name.toLocaleLowerCase("id-ID").includes(needle)).map(a=>a.organization_id);
+          where.push("(o.organization_name LIKE ? OR o.notes LIKE ? OR o.city_or_base LIKE ?"+(aliasIds.length?" OR o.organization_id IN (SELECT value FROM json_each(?))":"")+")");
+          binds.push(p,p,p,...(aliasIds.length?[JSON.stringify(aliasIds)]:[]));
+        }
         const r=await db.prepare(`SELECT o.organization_id,o.organization_name,o.organization_group,o.organization_type,o.foundation_year,o.address,o.city_or_base,o.official_website,o.logo_asset_id,o.verification_status,am.social_account_text AS archive_social_account,
           (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_url,
-          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text,
-          (SELECT s.source_url FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_url,
-          (SELECT s.source_title FROM sources s WHERE s.entity_type='organization' AND s.entity_id=o.organization_id ORDER BY s.created_at DESC LIMIT 1) AS logo_source_title,
-          (SELECT pp.slug FROM public_profiles pp WHERE pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' LIMIT 1) AS profile_slug
+          (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS logo_alt_text
           FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id
           WHERE ${where.join(" AND ")} ORDER BY o.organization_name LIMIT ?`).bind(...binds,limit).all();
-        const results=[...(r.results||[])];
+        const results=await attachSources(db,"organization",r.results||[],"organization_id","logo_source_url","logo_source_title");
+        const slugRows=await db.prepare("SELECT linked_organization_id,slug FROM public_profiles WHERE profile_visibility='public' AND linked_organization_id IN (SELECT value FROM json_each(?))")
+          .bind(JSON.stringify(results.map(row=>row.organization_id))).all();
+        const slugs=new Map();
+        for(const row of slugRows.results||[])if(!slugs.has(row.linked_organization_id))slugs.set(row.linked_organization_id,row.slug);
+        for(const row of results)row.profile_slug=slugs.get(row.organization_id)??null;
         const linkedIds=results.map(row=>row.organization_id).filter(Boolean);
         if(linkedIds.length){
           const placeholders=linkedIds.map(()=>"?").join(",");
@@ -3994,10 +4544,9 @@ async function handleRequest(request, env) {
         if(group==="studio"&&q){
           const studioLike="%"+q.replace(/[%_]/g,"")+"%";
           const filmStudios=await db.prepare("SELECT DISTINCT trim(legacy_studio_text) AS organization_name FROM films WHERE archived_at IS NULL AND publication_status='published' AND verification_status='verified' AND legacy_studio_text IS NOT NULL AND trim(legacy_studio_text)<>'' AND trim(legacy_studio_text)<>'—' AND lower(legacy_studio_text) LIKE lower(?) ORDER BY trim(legacy_studio_text) LIMIT 30").bind(studioLike).all();
-          const normalizedName=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-          const seen=new Set(results.map(row=>normalizedName(row.organization_name)));
+          const seen=new Set([...results.map(row=>orgNameKey(row.organization_name)),...aliases.map(a=>orgNameKey(a.alias_name))]);
           for(const row of filmStudios.results||[]){
-            const name=String(row.organization_name||"").trim(),normalized=normalizedName(name);
+            const name=String(row.organization_name||"").trim(),normalized=orgNameKey(name);
             if(!name||seen.has(normalized))continue;
             seen.add(normalized);
             results.push({organization_id:null,organization_name:name,organization_group:"studio",organization_type:"Studio dari kredit film",foundation_year:null,address:null,city_or_base:"Belum tercatat",official_website:null,logo_asset_id:null,verification_status:"unclaimed",archive_social_account:null,logo_url:null,logo_alt_text:null,logo_source_url:null,logo_source_title:null,profile_slug:v8Slug(name),is_archive_studio:true});
@@ -4007,14 +4556,46 @@ async function handleRequest(request, env) {
         // Archived names are returned only as suppression keys so the browser can
         // remove matching legacy seed rows from its merged directory.
         const archivedRows=await db.prepare("SELECT organization_name FROM organizations WHERE archived_at IS NOT NULL AND organization_name IS NOT NULL AND trim(organization_name)<>'' ORDER BY organization_name LIMIT 1000").all();
-        const suppressedNames=[...new Set((archivedRows.results||[]).map(row=>String(row.organization_name||'').trim()).filter(Boolean))];
-        return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit),suppressed_names:suppressedNames,complete:true},200,origin),origin,60);
+        let suppressedNames=[...new Set((archivedRows.results||[]).map(row=>String(row.organization_name||'').trim()).filter(Boolean))];
+        let publicAliases=aliases;
+        if(suppressedNames.length||aliases.length){
+          const active=(await db.prepare("SELECT organization_id,organization_name FROM organizations WHERE archived_at IS NULL").all()).results||[];
+          // Arsip duplikat tidak boleh ikut menyembunyikan organisasi aktif yang namanya sama.
+          const activeNames=new Set(active.map(row=>String(row.organization_name||'').trim().toLocaleLowerCase('id')));
+          suppressedNames=suppressedNames.filter(name=>!activeNames.has(name.toLocaleLowerCase('id')));
+          // Alias tidak boleh membajak nama resmi organisasi aktif lain.
+          const owners=new Map(active.map(row=>[orgNameKey(row.organization_name),row.organization_id]));
+          publicAliases=aliases.filter(a=>(owners.get(orgNameKey(a.alias_name))??a.organization_id)===a.organization_id);
+        }
+        return cachePublicResponse(json({ok:true,count:results.length,results:results.slice(0,limit),suppressed_names:suppressedNames,aliases:publicAliases.map(a=>({alias_name:a.alias_name,organization_id:a.organization_id,organization_name:a.organization_name,organization_group:a.organization_group})),complete:true},200,origin),origin,60);
+      }
+
+      if(url.pathname==="/api/v1/ips"){
+        await ensureIpArchiveSchema(db);
+        const q=String(url.searchParams.get("q")||"").trim().slice(0,100),stage=String(url.searchParams.get("stage")||"").trim(),category=String(url.searchParams.get("category")||"").trim(),status=String(url.searchParams.get("status")||"").trim();
+        const limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),offset=Math.max(0,Math.min(Number(url.searchParams.get("offset")||0)||0,10000)),where=["i.archived_at IS NULL","i.publication_status='published'","i.verification_status='verified'"],binds=[];
+        if(q){where.push("(i.ip_name LIKE ? OR i.ip_name_alt LIKE ? OR i.ip_slug LIKE ? OR i.ip_stage LIKE ? OR i.ip_type LIKE ? OR i.ip_category LIKE ? OR i.status LIKE ? OR i.creator_name LIKE ? OR i.owner_organization_name LIKE ?)");const term="%"+q.replace(/[%_]/g,"")+"%";binds.push(term,term,term,term,term,term,term,term,term);}
+        if(stage){where.push("i.ip_stage=?");binds.push(stage);}
+        if(category){where.push("i.ip_category=?");binds.push(category);}
+        if(status){where.push("i.status=?");binds.push(status);}
+        const sort=String(url.searchParams.get("sort")||"name"),order=sort==="year"?"i.first_release_year IS NULL,i.first_release_year DESC,i.ip_name COLLATE NOCASE":"i.ip_name COLLATE NOCASE";
+        const rows=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,offset).all();
+        const results=rows.results||[];
+        return cachePublicResponse(json({ok:true,count:results.length,offset,limit,results,complete:results.length<limit},200,origin),origin,300);
+      }
+      const publicIpMatch=url.pathname.match(/^\/api\/v1\/ips\/([^/]+)$/);
+      if(publicIpMatch&&request.method==="GET"){
+        await ensureIpArchiveSchema(db);
+        const slug=decodeURIComponent(publicIpMatch[1]);
+        const row=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE i.ip_slug=? AND i.archived_at IS NULL AND i.publication_status='published' AND i.verification_status='verified' LIMIT 1").bind(slug).first();
+        return row?json({ok:true,ip:row},200,origin):json({error:"IP tidak ditemukan atau belum dipublikasikan."},404,origin);
       }
       if(url.pathname==="/api/v1/events"){
         const status=url.searchParams.get("status")||"",limit=Math.min(Math.max(Number(url.searchParams.get("limit")||100),1),200),valid=["upcoming","ongoing","completed","cancelled","needs_review"];
-        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url,(SELECT s.source_url FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_url,(SELECT s.source_title FROM sources s WHERE s.entity_type='event' AND s.entity_id=e.event_id ORDER BY s.created_at DESC LIMIT 1) AS poster_source_title FROM festival_events e WHERE e.archived_at IS NULL`;
+        const sql=`SELECT e.*,(SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL AND m.approval_status='approved' LIMIT 1) AS poster_url FROM festival_events e WHERE e.archived_at IS NULL`;
         const r=valid.includes(status)?await db.prepare(sql+" AND e.status=? ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(status,limit).all():await db.prepare(sql+" ORDER BY e.start_date IS NULL,e.start_date LIMIT ?").bind(limit).all();
-        return cachePublicResponse(json({ok:true,count:r.results.length,results:r.results},200,origin),origin,600);
+        const events=await attachSources(db,"event",r.results||[],"event_id","poster_source_url","poster_source_title");
+        return cachePublicResponse(json({ok:true,count:events.length,results:events},200,origin),origin,600);
       }
       // Read-only routes backed by the additive D1 v6 migration.
       const mediaMatch = url.pathname.match(/^\/api\/v1\/films\/([^/]+)\/media$/);
