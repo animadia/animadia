@@ -61,6 +61,9 @@ jobs:
       - name: Test CSRF protection for optional-auth submissions
         run: node scripts/check_optional_auth_csrf.mjs
 
+      - name: Test identity claim approval safeguards
+        run: node scripts/check_identity_claim_review.mjs
+
       - name: Test unambiguous archive identity matching
         run: node scripts/check_archive_identity.mjs
 
