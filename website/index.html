@@ -66,7 +66,8 @@
   window.addEventListener('pageshow',plan,{once:true});
   plan();
 })();
-</script><style>
+</script><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&display=swap">
+<style>
 :root{--bg:#f7f3f1;--panel:#fffaf8;--panel2:#f2e9e5;--ink:#281d20;--muted:#89797b;--red:#812b3f;--red2:#a24255;--red3:#c16c78;--soft:#f2e1e1;--line:#e7d8d4;--shadow:0 10px 26px #3e1b2419;--shadow-hover:0 20px 38px #3e1b2430;--radius:18px}
 [data-theme=dark]{--bg:#191315;--panel:#251c1e;--panel2:#302427;--ink:#f5ebea;--muted:#b5a3a3;--red:#b34d5e;--red2:#d06c79;--red3:#e18b91;--soft:#38272b;--line:#49363a;--shadow:0 10px 28px #0005;--shadow-hover:0 20px 40px #0008}
 *{box-sizing:border-box}html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#a45b68 transparent}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;transition:background .25s,color .25s}button,input,select,textarea{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #b85a6b;outline-offset:3px}::-webkit-scrollbar{width:8px;height:7px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:#a45b685e;border-radius:20px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background:#a45b68aa;border:2px solid transparent;background-clip:padding-box}
@@ -676,7 +677,7 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-ser
   .site-header .topnav{display:none!important}
   .mobile-bottom-nav{
     position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:30;
-    display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;
     padding:5px;border:1px solid var(--line);border-radius:16px;
     background:color-mix(in srgb,var(--panel) 93%,transparent);
     -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
@@ -1561,6 +1562,47 @@ html[data-theme="light"][data-skin="ainaki"] :is(.filter-panel,.directory-item,.
 html[data-theme="light"][data-skin="ainaki"] :is(.iconbtn:not([aria-pressed="true"]),.search input,.field,select,textarea){background:#fff;border-color:var(--line)}
 html[data-theme="light"][data-skin="ainaki"] .hero{border-radius:6px;background:linear-gradient(116deg,#10305f 0%,#1c57ad 62%,#2a6cc9 100%);box-shadow:var(--shadow-hover)}
 html[data-theme="light"][data-skin="ainaki"] .hero .primary{background:#fff;color:#10305f;border-radius:999px}
+</style>
+<style id="ip-archive-styles">
+.eko-tabs,.ip-tabs{display:flex;gap:8px;overflow-x:auto;margin:14px 0;scrollbar-width:none}
+.eko-tabs button,.ip-tabs button{border:0;background:var(--soft);color:var(--ink);padding:9px 16px;border-radius:999px;white-space:nowrap;font:600 13px inherit;cursor:pointer}
+.eko-tabs button.active,.ip-tabs button.active{background:var(--red);color:#fff}
+.ip-filter-panel{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;margin-bottom:18px}
+.ip-search{flex:1 1 220px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.ip-search input{flex:1;min-width:0;border:0;background:none;color:var(--ink);padding:11px 0}
+.ip-more summary{cursor:pointer;background:var(--soft);border-radius:10px;padding:11px 18px;font-weight:600;font-size:13px}
+.ip-more[open]{flex-basis:100%}
+.ip-more>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px;align-items:end}
+.ip-more label{display:grid;gap:4px;font-size:11px;color:var(--muted)}
+.ip-more select,.ip-reset{padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.ip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:22px 16px}
+.ip-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;text-align:left;background:none;border:0;padding:0;color:var(--ink);cursor:pointer}
+.ip-card>[class^="ip-card-a"]{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;margin-bottom:4px}
+.ip-card>span[class^="ip-card-a"]{display:flex;align-items:flex-end;padding:14px;background:linear-gradient(160deg,var(--red2),#241318);color:#fff;font-weight:800;font-size:19px;line-height:1.25;overflow-wrap:anywhere}
+.ip-card-kicker,.ip-card small{font-size:11px;color:var(--muted)}
+.ip-card b{font-size:15px;line-height:1.3}
+.ip-verified-badge,.ip-review-badge,.ip-status-badge{font-style:normal;font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink)}
+.ip-verified-badge{background:#1f7a4d;color:#fff}
+.ip-empty{padding:48px 18px;text-align:center;color:var(--muted)}
+.ip-back,.ip-owner-link{background:var(--soft);border:0;border-radius:8px;padding:10px 16px;color:var(--ink);cursor:pointer;margin:14px 0}
+.ip-detail-layout{display:grid;grid-template-columns:minmax(200px,320px) 1fr;gap:28px;align-items:start}
+.ip-detail-visual img,.ip-detail-visual>span{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:12px}
+.ip-detail-visual>span{display:flex;align-items:center;justify-content:center;background:var(--soft);font-size:40px;font-weight:800}
+.ip-detail-badges{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.ip-detail-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:24px 0}
+.ip-fact{background:var(--soft);border-radius:10px;padding:14px;display:grid;gap:5px}
+.ip-fact small{color:var(--muted)}
+.ip-source-link{display:block;margin:16px 0;color:var(--red)}
+@media(max-width:600px){.ip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-detail-layout{grid-template-columns:1fr}}
+</style><style id="ainaki-shape">
+html[data-skin="ainaki"] *,html[data-skin="ainaki"] *::before,html[data-skin="ainaki"] *::after{border-radius:0!important}
+html[data-skin="ainaki"] *:not(:focus-visible){outline:0!important;border-color:transparent!important}
+html[data-skin="ainaki"] :is(body,button,input,select,textarea,h1,h2,h3,h4,p,a,span,b,small,label,div){font-family:Poppins,"Segoe UI",system-ui,sans-serif!important;letter-spacing:.045em!important}
+html[data-skin="ainaki"] body{line-height:1.8}
+html[data-skin="ainaki"] :is(h1,h2){line-height:1.35!important;letter-spacing:.07em!important}
+html[data-skin="ainaki"] :is(input,select,textarea,.search,.field,.ip-search,.filter-panel){background-color:var(--panel2)!important}
+html[data-skin="ainaki"] :is(.directory-item,.detail,.profile-modal,.film-video-feature,.empty-state){box-shadow:0 6px 22px #0f1f3a14}
+@media(min-width:721px){html[data-skin="ainaki"] .topnav{gap:34px}}
 </style>
 </head><body><div id="root"></div><script>
 (function(){
@@ -3912,7 +3954,7 @@ function App() {
                 React.createElement("img", { className: "brand-mark", src: "/animasipar-logo.svg?v=4?v=3", alt: "", width: 27, height: 27 }),
                 "Anima",
                 React.createElement("span", null, "Sipar")),
-            React.createElement("nav", { className: "topnav" }, [['films','Karya'],['ips','Arsip IP'],['flashback','Kilas Balik'],['studios','Ekosistem'],['festivals','Festival'],['knowledge','Prinsip']].map(([p,t])=>React.createElement("button",{key:p,className:page===p?'active':'',onClick:()=>go(p)},t))),
+            React.createElement("nav", { className: "topnav" }, [['films','Karya'],['ips','Arsip IP'],['studios','Ekosistem'],['festivals','Festival']].map(([p,t])=>React.createElement("button",{key:p,className:page===p||(p==='studios'&&page==='flashback')?'active':'',onClick:()=>go(p)},t))),
             React.createElement("div", { className: "headright" },
                 React.createElement("label", { className: "search" },
                     React.createElement("span", null, "\u2315"),
@@ -3931,8 +3973,8 @@ function App() {
                     authUser?.avatar_url ? React.createElement("img", { src: authUser.avatar_url, alt: "Profil" }) : authUser ? React.createElement("span", { className: "account-trigger-avatar" }, initials(authUser.display_name || authUser.full_name)) : React.createElement("span", { className: "anonymous-avatar" }, "♙"),
                     authUser ? React.createElement("span", null, authUser.display_name || authUser.full_name) : React.createElement("span", null, "Signup")))),
         React.createElement("nav", { className: "mobile-bottom-nav", "aria-label": "Navigasi utama" },
-            [['films','Karya'],['ips','IP'],['flashback','Kilas'],['studios','Ekosistem'],['festivals','Festival'],['knowledge','Prinsip']].map(([p,t]) => React.createElement("button", {
-                key: p, type: "button", className: "mobile-nav-item" + (page === p ? " active" : ""),
+            [['films','Karya'],['ips','IP'],['studios','Ekosistem'],['festivals','Festival']].map(([p,t]) => React.createElement("button", {
+                key: p, type: "button", className: "mobile-nav-item" + (page === p || (p === "studios" && page === "flashback") ? " active" : ""),
                 "aria-current": page === p ? "page" : undefined, onClick: () => go(p)
             },
                 React.createElement("svg", { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" },
@@ -4150,6 +4192,7 @@ function App() {
                     React.createElement("p", null, "Ubah kata pencarian atau longgarkan filter yang sedang aktif."),
                     React.createElement("button", { className: "action", onClick: () => { setFilmCategory('Semua'); setPeriod('Semua tahun'); go('films',{query:''}); } }, "Tampilkan semua judul"))),
             page === 'studios' && React.createElement(React.Fragment, null,
+                React.createElement("nav",{className:"eko-tabs","aria-label":"Submenu Ekosistem"},[["studios","Direktori"],["flashback","Kilas Balik"]].map(([p,t])=>React.createElement("button",{key:p,type:"button",className:page===p?"active":"",onClick:()=>go(p)},t))),
                 React.createElement("div", { className: "page-intro" },
                     React.createElement("div", null,
                         React.createElement("div", { className: "eyebrow ink" }, "EKOSISTEM ANIMASI"),
@@ -4265,17 +4308,18 @@ function App() {
                     React.createElement("h1",null,"Arsip IP animasi Indonesia"),
                     React.createElement("p",null,"Menelusuri intellectual property lintas film, serial, game, karakter, dan bentuk kreatif lain. Status verifikasi selalu ditampilkan sesuai catatan arsip.")),
                   React.createElement("span",{className:"resultcount"},filteredIpRecords.length.toLocaleString('id-ID')+" IP")),
+                React.createElement("nav",{className:"ip-tabs","aria-label":"Kategori IP"},["Semua",...ipCategories].map(c=>React.createElement("button",{key:c,type:"button",className:ipCategoryFilter===c?"active":"","aria-pressed":ipCategoryFilter===c,onClick:()=>setIpCategoryFilter(c)},c))),
                 React.createElement("section",{className:"ip-filter-panel"},
                   React.createElement("label",{className:"ip-search"},React.createElement("span",null,"⌕"),React.createElement("input",{value:ipSearchTerm,onChange:e=>setIpSearchTerm(e.target.value),placeholder:"Cari nama IP, alias, kreator, pemilik…","aria-label":"Cari Arsip IP"})),
+                  React.createElement("details",{className:"ip-more"},React.createElement("summary",null,"Filter"),React.createElement("div",null,
                   React.createElement("label",null,React.createElement("span",null,"Tahap"),React.createElement("select",{value:ipStageFilter,onChange:e=>setIpStageFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua tahap"),ipStages.map(value=>React.createElement("option",{key:value,value},value)))),
-                  React.createElement("label",null,React.createElement("span",null,"Kategori"),React.createElement("select",{value:ipCategoryFilter,onChange:e=>setIpCategoryFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua kategori"),ipCategories.map(value=>React.createElement("option",{key:value,value},value)))),
                   React.createElement("label",null,React.createElement("span",null,"Status IP"),React.createElement("select",{value:ipStatusFilter,onChange:e=>setIpStatusFilter(e.target.value)},React.createElement("option",{value:"Semua"},"Semua status"),ipStatuses.map(value=>React.createElement("option",{key:value,value},value)))),
                   React.createElement("label",null,React.createElement("span",null,"Urutan"),React.createElement("select",{value:ipSort,onChange:e=>setIpSort(e.target.value)},React.createElement("option",{value:"name"},"Nama A–Z"),React.createElement("option",{value:"year"},"Tahun terbaru"))),
-                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpStatusFilter('Semua');setIpSort('name');}},"Reset")),
+                  React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpStatusFilter('Semua');setIpSort('name');}},"Reset")))),
                 ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat Arsip IP…"):
                 ipError?React.createElement("div",{className:"ip-empty",role:"alert"},ipError):
                 filteredIpRecords.length?React.createElement("div",{className:"ip-grid"},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onClick:()=>go('ips',{slug:ip.ip_slug})},
-                  ip.poster_url||ip.banner_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url||ip.banner_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},"IP"),
+                  ip.poster_url||ip.banner_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url||ip.banner_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},ip.ip_name),
                   React.createElement("span",{className:"ip-card-kicker"},[ip.ip_stage,ip.ip_category].filter(Boolean).join(" · ")||"Kategori belum tercatat"),
                   React.createElement("b",null,ip.ip_name),
                   React.createElement("small",null,[ip.first_release_year,ip.owner_organization_name].filter(Boolean).join(" · ")||"Detail belum tercatat"),
@@ -4352,6 +4396,7 @@ function App() {
     React.createElement("button",{className:"primary",onClick:()=>setModal('feedback')},"Kontribusi arsip"),
     React.createElement("button",{className:"ghost",onClick:()=>go('studios')},"Jelajahi ekosistem"))))),
 page === 'flashback' && React.createElement(React.Fragment,null,
+ React.createElement("nav",{className:"eko-tabs","aria-label":"Submenu Ekosistem"},[["studios","Direktori"],["flashback","Kilas Balik"]].map(([p,t])=>React.createElement("button",{key:p,type:"button",className:page===p?"active":"",onClick:()=>go(p)},t))),
  React.createElement("div",{className:"kb-rail"},
   React.createElement("div",{className:"kb-track",onPointerDown:dragFlashbackRail,onPointerMove:dragFlashbackRail},React.createElement("div",{className:"kb-ball"})),
   React.createElement("nav",{className:"kb-years","aria-label":"Navigasi tahun Kilas Balik"},flashbackYears.map(y=>React.createElement("button",{key:y,"data-year":y,type:"button",className:activeFlashbackYear===y?"active":"","aria-current":activeFlashbackYear===y?"location":undefined,onClick:()=>jumpToFlashbackYear(y)},String(y))))),
@@ -4430,7 +4475,8 @@ page === 'flashback' && React.createElement(React.Fragment,null,
                     React.createElement("button", { onClick: () => go('studios') }, "Studio & institusi"),
                     React.createElement("button", { onClick: () => go('festivals') }, "Festival & acara"),
                     React.createElement("button", { onClick: () => go("ips") }, "Arsip IP"),
-                    React.createElement("a", { href: "/prinsip-arsip.html" }, "Prinsip Arsip")),
+                    React.createElement("button", { onClick: () => go("knowledge") }, "Prinsip Arsip"),
+                    React.createElement("a", { href: "/prinsip-arsip.html" }, "Prinsip versi lengkap")),
                 React.createElement("div", null,
                     React.createElement("h4", null, "Kontribusi"),
                     React.createElement("button", { onClick: () => setModal('event') }, "Usulkan festival"),

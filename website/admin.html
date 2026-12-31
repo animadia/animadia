@@ -1283,6 +1283,8 @@ function fieldMarkup(meta,value=''){
  else if(type==='youtube')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..."><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan tautan</button><div class="video-preview" id="pv_${name}">${youtubeId(value)?`<iframe src="https://www.youtube-nocookie.com/embed/${escapeHtml(youtubeId(value))}" title="Pratinjau teaser" allowfullscreen></iframe>`:'<span>Tempel link YouTube untuk melihat pratinjau teaser.</span>'}</div>`;
  else if(type==='url')control=`<input id="f_${name}" name="${name}" type="text" inputmode="url" value="${escapeHtml(value)}" placeholder="https://..." ${required?'required':''}><button type="button" class="clear-image" data-clear-field="${name}">Kosongkan tautan</button>`;
  else control=`<input id="f_${name}" name="${name}" type="${type}" value="${escapeHtml(value)}" ${required?'required':''} ${type==='number'?'step="1"':''}>`;
+ const SARAN={ip_category:['Karakter','Serial','Film','Game','Komik'],ip_stage:['Konsep','Pengembangan','Produksi','Sudah rilis'],ip_type:['Orisinal','Adaptasi'],status:['Aktif','Hiatus','Tidak aktif']};
+ if(type==='text'&&SARAN[name]&&(name!=='status'||label==='Status IP'))control=control.replace('<input ',`<input list="saran_${name}" `)+`<datalist id="saran_${name}">${SARAN[name].map(x=>`<option value="${x}"></option>`).join('')}</datalist>`;
  const full=type==='textarea';
  return `<div class="field ${full?'full':''}"><label for="f_${name}">${label}${required?' *':''}</label>${control}</div>`;
 }
