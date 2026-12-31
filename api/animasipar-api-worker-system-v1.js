@@ -1742,8 +1742,154 @@ async function handleOrganizationMerge(request, env, db, url, origin) {
   return json({ error: "Aksi tidak dikenal." }, 400, origin);
 }
 
+async function proxySiparalokaKnowledgeAdmin(request,env,url,origin){
+  const token=String(env.SIPARALOKA_KB_ADMIN_TOKEN||"");
+  if(token.length<32)return json({
+    error:"Koneksi Knowledge Center belum dikonfigurasi. Secret server SIPARALOKA_KB_ADMIN_TOKEN belum tersedia.",
+    code:"knowledge_proxy_not_configured"
+  },503,origin);
+  if(!["GET","POST","PATCH"].includes(request.method)){
+    return json({error:"Metode Knowledge Center tidak diizinkan."},405,origin);
+  }
+  const base=String(env.SIPARALOKA_KB_API_BASE||"https://siparaloka-ai.augies270.workers.dev").replace(/\/$/,"");
+  let target;
+  try{
+    target=new URL(url.pathname+url.search,base);
+    if(target.protocol!=="https:")throw new Error("HTTPS required");
+  }catch{
+    return json({error:"Alamat layanan Knowledge Center tidak valid."},503,origin);
+  }
+  const headers=new Headers({
+    "Accept":"application/json",
+    "Authorization":"Bearer "+token
+  });
+  let body;
+  if(request.method!=="GET"){
+    const contentType=request.headers.get("Content-Type")||"";
+    if(!contentType.toLowerCase().includes("application/json")){
+      return json({error:"Knowledge Center hanya menerima application/json."},415,origin);
+    }
+    body=await request.text();
+    if(new TextEncoder().encode(body).length>750000){
+      return json({error:"Payload Knowledge Center melebihi 750 KB."},413,origin);
+    }
+    headers.set("Content-Type","application/json");
+  }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai.",code:"knowledge_service_binding_missing"},503,origin);
+  }
+  try{
+    const upstreamRequest=new Request(target.toString(),{
+      method:request.method,
+      headers,
+      ...(body!==undefined?{body}:{}),
+      redirect:"manual"
+    });
+    const upstream=await service.fetch(upstreamRequest);
+    const raw=await upstream.text();
+    let data;
+    try{data=raw?JSON.parse(raw):{ok:upstream.ok};}
+    catch{return json({error:"Layanan Siparaloka mengirim respons non-JSON.",code:"knowledge_upstream_invalid"},502,origin);}
+    return json(data,upstream.status,origin);
+  }catch(error){
+    return json({
+      error:"Tidak dapat menghubungi layanan Knowledge Center Siparaloka.",
+      code:"knowledge_upstream_unavailable"
+    },502,origin);
+  }
+}
+
+async function diagnoseSiparalokaKnowledgeAdmin(env,origin){
+  const token=String(env.SIPARALOKA_KB_ADMIN_TOKEN||"");
+  if(token.length<32){
+    return json({
+      ok:false,
+      code:"knowledge_proxy_not_configured",
+      error:"Secret SIPARALOKA_KB_ADMIN_TOKEN belum tersedia atau kurang dari 32 karakter pada Worker animasipar-api."
+    },200,origin);
+  }
+  const base=String(env.SIPARALOKA_KB_API_BASE||"https://siparaloka-ai.augies270.workers.dev").replace(/\/$/,"");
+  let target;
+  try{
+    target=new URL("/api/v1/admin/knowledge/documents?limit=1",base);
+    if(target.protocol!=="https:")throw new Error("HTTPS required");
+  }catch{
+    return json({
+      ok:false,
+      code:"knowledge_proxy_invalid_base",
+      error:"Alamat Worker Siparaloka pada konfigurasi API tidak valid."
+    },200,origin);
+  }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({
+      ok:false,
+      code:"knowledge_service_binding_missing",
+      error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai."
+    },200,origin);
+  }
+  try{
+    const upstreamRequest=new Request(target.toString(),{
+      method:"GET",
+      headers:{
+        "Accept":"application/json",
+        "Authorization":"Bearer "+token
+      },
+      redirect:"manual"
+    });
+    const upstream=await service.fetch(upstreamRequest);
+    const contentType=String(upstream.headers.get("content-type")||"");
+    const raw=await upstream.text();
+    let data=null;
+    try{data=raw?JSON.parse(raw):null;}catch{}
+    if(!data||typeof data!=="object"||Array.isArray(data)){
+      return json({
+        ok:false,
+        code:"knowledge_upstream_invalid",
+        upstream_status:upstream.status,
+        upstream_content_type:contentType,
+        error:"Worker siparaloka-ai mengirim respons non-JSON (HTTP "+upstream.status+")."
+      },200,origin);
+    }
+    if(!upstream.ok||data.ok!==true||!Array.isArray(data.results)||!Number.isFinite(Number(data.total))){
+      const code=String(data.code||"upstream_http_error");
+      let message="Siparaloka menolak pemeriksaan Knowledge Base (HTTP "+upstream.status+", kode "+code+").";
+      if(code==="unauthorized")message="Secret SIPARALOKA_KB_ADMIN_TOKEN pada animasipar-api tidak cocok dengan KB_ADMIN_TOKEN pada siparaloka-ai.";
+      else if(code==="admin_not_configured")message="Secret KB_ADMIN_TOKEN belum terbaca pada Worker siparaloka-ai.";
+      else if(code==="knowledge_database_not_configured")message="Database D1 KB_DB belum terhubung pada Worker siparaloka-ai.";
+      else if(code==="knowledge_proxy_not_configured")message="Secret proxy Knowledge Center belum tersedia pada Worker animasipar-api.";
+      return json({
+        ok:false,
+        code,
+        upstream_status:upstream.status,
+        error:message
+      },200,origin);
+    }
+    return json({
+      ok:true,
+      code:"knowledge_proxy_connected",
+      upstream_status:upstream.status,
+      message:"Koneksi Knowledge Center berhasil."
+    },200,origin);
+  }catch{
+    return json({
+      ok:false,
+      code:"knowledge_upstream_unavailable",
+      error:"Worker animasipar-api tidak dapat menjangkau siparaloka-ai. Periksa status dan URL Worker Siparaloka."
+    },200,origin);
+  }
+}
+
 async function handleAdmin(request, env, db, url, origin) {
   if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
+  if(url.pathname==="/api/v1/admin/knowledge/diagnostics"){
+    if(request.method!=="GET")return json({ok:false,error:"Metode diagnostik hanya GET."},405,origin);
+    return await diagnoseSiparalokaKnowledgeAdmin(env,origin);
+  }
+  if(url.pathname.startsWith("/api/v1/admin/knowledge")){
+    return await proxySiparalokaKnowledgeAdmin(request,env,url,origin);
+  }
   if (request.method !== "GET") adminListCountCache.clear();
 
 
@@ -4265,6 +4411,10 @@ async function handleRequest(request, env) {
         environment:db?"bound":"preview_without_database",
         version:"system-v1.0.0"
       },200,origin);
+    }
+    if(url.pathname==="/api/v1/system/knowledge-proxy-status"&&request.method==="GET"){
+      // Public, read-only status only: never return credentials, documents, or admin metadata.
+      return await diagnoseSiparalokaKnowledgeAdmin(env,origin);
     }
     if (!db) return json({ error:"D1 binding is not configured for this Worker environment. Configure a separate staging D1 binding for preview; production D1 is intentionally not inherited.", code:"d1_binding_missing" },503,origin);
     try {
