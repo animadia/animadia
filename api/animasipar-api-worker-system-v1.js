@@ -2521,20 +2521,8 @@ async function handleAdmin(request, env, db, url, origin) {
     if (url.pathname.startsWith("/api/v1/admin/permission-requests/") && request.method === "PATCH") {
       const id=decodeURIComponent(url.pathname.slice("/api/v1/admin/permission-requests/".length));
       const body=await request.json().catch(()=>({}));
-      const status=String(body.request_status||"");
-      if(!["approved","rejected","needs_information"].includes(status)) return json({error:"Status izin tidak valid."},400,origin);
-      const requestRow=await db.prepare("SELECT request_id,account_id,entity_type,entity_id,permission_level FROM v8_permission_requests WHERE request_id=? AND request_status='pending'").bind(id).first();
-      if(!requestRow) return json({error:"Permintaan izin tidak ditemukan atau sudah diproses."},404,origin);
-      if(status==="approved"){
-        const current=await db.prepare("SELECT permission_id FROM v8_content_edit_permissions WHERE user_id=? AND entity_type=? AND entity_id=? LIMIT 1").bind(requestRow.account_id,requestRow.entity_type,requestRow.entity_id).first();
-        if(current){
-          await db.prepare("UPDATE v8_content_edit_permissions SET permission_level=?,is_active=1,expires_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE permission_id=?").bind(requestRow.permission_level,current.permission_id).run();
-        }else{
-          await db.prepare("INSERT INTO v8_content_edit_permissions(permission_id,user_id,entity_type,entity_id,permission_level,is_active) VALUES(?,?,?,?,?,1)").bind("acl_"+crypto.randomUUID().replace(/-/g,""),requestRow.account_id,requestRow.entity_type,requestRow.entity_id,requestRow.permission_level).run();
-        }
-      }
-      await db.prepare("UPDATE v8_permission_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=?").bind(status,String(body.reviewer_note||"").slice(0,1000),id).run();
-      return json({ok:true,request_id:id,request_status:status},200,origin);
+      const result=await v8ReviewPermissionRequest(db,id,String(body.request_status||""),body.reviewer_note);
+      return result.ok?json(result,200,origin):json({error:result.error},result.status,origin);
     }
     if (url.pathname.startsWith("/api/v1/admin/accounts/") && url.pathname.endsWith("/reset-password") && request.method === "POST") {
       const prefix="/api/v1/admin/accounts/", suffix="/reset-password";
@@ -3662,6 +3650,30 @@ async function v8ReviewIdentityClaim(db,accountId,claimId,status,reviewerNote) {
   await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
     .bind(status==="rejected"?"rejected":"pending",accountId).run();
   return {ok:true,claim_id:claimId,request_status:claimStatus};
+}
+async function v8ReviewPermissionRequest(db,requestId,status,reviewerNote) {
+  if(!["approved","rejected","needs_information"].includes(status)) {
+    return {ok:false,status:400,error:"Status izin tidak valid."};
+  }
+  const note=String(reviewerNote||"").slice(0,1000);
+  if(status!=="approved") {
+    const updated=await db.prepare("UPDATE v8_permission_requests SET request_status=?,reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=? AND request_status='pending'")
+      .bind(status,note,requestId).run();
+    if(!updated.meta?.changes) return {ok:false,status:404,error:"Permintaan izin tidak ditemukan atau sudah diproses."};
+    return {ok:true,request_id:requestId,request_status:status};
+  }
+  // D1 batch is transactional: claim the pending request and grant its ACL
+  // in one unit, so concurrent approve/reject reviews cannot split the result.
+  const results=await db.batch([
+    db.prepare("UPDATE v8_permission_requests SET request_status='approved',reviewer_note=?,reviewed_by='admin_api',reviewed_at=CURRENT_TIMESTAMP WHERE request_id=? AND request_status='pending'")
+      .bind(note,requestId),
+    db.prepare("UPDATE v8_content_edit_permissions SET permission_level=(SELECT r.permission_level FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved'),is_active=1,expires_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE user_id=(SELECT r.account_id FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved') AND entity_type=(SELECT r.entity_type FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved') AND entity_id=(SELECT r.entity_id FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved') AND EXISTS(SELECT 1 FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved')")
+      .bind(requestId,requestId,requestId,requestId,requestId),
+    db.prepare("INSERT INTO v8_content_edit_permissions(permission_id,user_id,entity_type,entity_id,permission_level,is_active) SELECT 'acl_'||lower(hex(randomblob(16))),r.account_id,r.entity_type,r.entity_id,r.permission_level,1 FROM v8_permission_requests r WHERE r.request_id=? AND r.request_status='approved' AND NOT EXISTS(SELECT 1 FROM v8_content_edit_permissions p WHERE p.user_id=r.account_id AND p.entity_type=r.entity_type AND p.entity_id=r.entity_id)")
+      .bind(requestId)
+  ]);
+  if(!results?.[0]?.meta?.changes) return {ok:false,status:404,error:"Permintaan izin tidak ditemukan atau sudah diproses."};
+  return {ok:true,request_id:requestId,request_status:"approved"};
 }
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
