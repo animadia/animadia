@@ -32,7 +32,7 @@ Hak cipta dan pencatatan DJKI harus dibedakan. Kolom DJKI hanya merekam status p
 
 ## Migrasi 0018
 
-Migrasi `database/migrations/0018_ip_rights_metadata.sql` bersifat aditif. Kolom status baru mendapat default yang konservatif untuk baris lama: `unknown` dan `not_recorded`. Migrasi tidak mengubah nama, pemilik, kredit, status publikasi, atau isi entri IP yang sudah ada.
+Migrasi `database/migrations/0018_ip_rights_metadata.sql` bersifat aditif. Kolom status baru mendapat default konservatif `unknown` untuk kedua status pada baris lama. Migrasi tidak mengubah nama, pemilik, kredit, status publikasi, atau isi entri IP yang sudah ada.
 
 ### Pemeriksaan setelah migrasi
 
