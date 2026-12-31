@@ -20,6 +20,8 @@ Hak cipta dan pencatatan DJKI harus dibedakan. Kolom DJKI hanya merekam status p
 | `djki_recordation_number` | Nomor pencatatan yang tersedia. Wajib diisi ketika status recorded. |
 | `djki_recordation_url` | Tautan HTTPS ke bukti pencatatan. |
 
+Catatan internal `rights_notes` hanya tersedia di Admin dan tidak dikirim oleh endpoint daftar/detail IP publik. Tautan bukti yang dimasukkan ke kolom URL dapat tampil pada detail IP publik, jadi jangan menaruh tautan dokumen privat di sana.
+
 ## Prinsip pengisian
 
 1. Jangan menyamakan kreator, produser, studio, penerbit, dan pemegang hak. Simpan peran sesuai sumber.
