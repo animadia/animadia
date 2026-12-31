@@ -1506,13 +1506,18 @@ async function proxySiparalokaKnowledgeAdmin(request,env,url,origin){
     }
     headers.set("Content-Type","application/json");
   }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai.",code:"knowledge_service_binding_missing"},503,origin);
+  }
   try{
-    const upstream=await fetch(target.toString(),{
+    const upstreamRequest=new Request(target.toString(),{
       method:request.method,
       headers,
       ...(body!==undefined?{body}:{}),
       redirect:"manual"
     });
+    const upstream=await service.fetch(upstreamRequest);
     const raw=await upstream.text();
     let data;
     try{data=raw?JSON.parse(raw):{ok:upstream.ok};}
@@ -1547,15 +1552,24 @@ async function diagnoseSiparalokaKnowledgeAdmin(env,origin){
       error:"Alamat Worker Siparaloka pada konfigurasi API tidak valid."
     },200,origin);
   }
+  const service=env.SIPARALOKA_KB;
+  if(!service||typeof service.fetch!=="function"){
+    return json({
+      ok:false,
+      code:"knowledge_service_binding_missing",
+      error:"Service Binding SIPARALOKA_KB belum terhubung ke Worker siparaloka-ai."
+    },200,origin);
+  }
   try{
-    const upstream=await fetch(target.toString(),{
+    const upstreamRequest=new Request(target.toString(),{
       method:"GET",
       headers:{
         "Accept":"application/json",
         "Authorization":"Bearer "+token
       },
-      redirect:"manual",
+      redirect:"manual"
     });
+    const upstream=await service.fetch(upstreamRequest);
     const contentType=String(upstream.headers.get("content-type")||"");
     const raw=await upstream.text();
     let data=null;

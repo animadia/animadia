@@ -22,5 +22,11 @@
     ]
   },
   "previews": {},
-  "preview_urls": true
+  "preview_urls": true,
+  "services": [
+    {
+      "binding": "SIPARALOKA_KB",
+      "service": "siparaloka-ai"
+    }
+  ]
 }
