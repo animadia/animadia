@@ -9,10 +9,6 @@ const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("database/migrations/0016_ip_archive.sql", "utf8"));
 db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug) VALUES(?,?,?)").run("legacy_ip", "IP Lama", "ip-lama");
 
-const columns = new Set(db.prepare("PRAGMA table_info(ip_registry)").all().map(row => row.name));
-for (const field of ["work_format","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url"]) {
-  assert.ok(columns.has(field), "missing migration column: " + field);
-}
 const copy = join(mkdtempSync(join(tmpdir(), "asipar-ip-rights-")), "worker.mjs");
 writeFileSync(copy, readFileSync("api/animasipar-api-worker-system-v1.js", "utf8"));
 const { default: worker } = await import(pathToFileURL(copy));
@@ -53,6 +49,10 @@ const blockedWrite = await call("/api/v1/admin/ips", "POST", { ip_name: "Belum s
 assert.equal(blockedWrite.status, 503, "new writes wait for the additive migration");
 
 db.exec(readFileSync("database/migrations/0018_ip_rights_metadata.sql", "utf8"));
+const columns = new Set(db.prepare("PRAGMA table_info(ip_registry)").all().map(row => row.name));
+for (const field of ["work_format","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url"]) {
+  assert.ok(columns.has(field), "missing migration column: " + field);
+}
 const legacyDefaults = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id='legacy_ip'").get();
 assert.deepEqual({ ...legacyDefaults }, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
