@@ -52,6 +52,9 @@ jobs:
       - name: Check public website and Admin inline scripts
         run: node scripts/check_inline_scripts.mjs
 
+      - name: Test horizontal wheel scrolling on public, Admin, and Editor pages
+        run: node scripts/check_horizontal_wheel.mjs
+
       - name: Test Admin import and list filters
         run: node --check website/admin-import.js && node scripts/check_admin_import.mjs && node scripts/check_admin_list.mjs
 
