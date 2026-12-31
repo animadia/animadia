@@ -2596,19 +2596,11 @@ async function handleAdmin(request, env, db, url, origin) {
       if (!["pending","verified","rejected","unverified"].includes(status)) return json({error:"Status verifikasi tidak valid."},400,origin);
       const account=await db.prepare("SELECT account_id FROM v8_accounts WHERE account_id=?").bind(id).first();
       if(!account) return json({error:"Akun tidak ditemukan."},404,origin);
-      await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(status,id).run();
       if(body.claim_id){
-        const claim=await db.prepare("SELECT entity_type,entity_id FROM v8_identity_claim_requests WHERE claim_id=? AND account_id=?").bind(String(body.claim_id),id).first();
-        const claimStatus=status==="verified"?"approved":status==="rejected"?"rejected":"pending";
-        await db.prepare("UPDATE v8_identity_claim_requests SET request_status=?,reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=?").bind(claimStatus,String(body.reviewer_note||"").slice(0,1000),String(body.claim_id),id).run();
-        if(status==="verified"&&claim?.entity_type==="organization"&&claim.entity_id){
-          await db.prepare("UPDATE organizations SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(claim.entity_id).run();
-          await db.prepare("INSERT INTO v8_organization_memberships(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active') ON CONFLICT(organization_id,user_id) DO UPDATE SET member_role='owner',membership_status='active',updated_at=CURRENT_TIMESTAMP").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),claim.entity_id,id).run();
-        }
-        if(status==="verified"&&claim?.entity_type==="person"&&claim.entity_id){
-          await db.prepare("UPDATE people SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE person_id=?").bind(claim.entity_id).run();
-          await db.prepare("UPDATE public_profiles SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE linked_person_id=?").bind(claim.entity_id).run();
-        }
+        const review=await v8ReviewIdentityClaim(db,id,String(body.claim_id),status,String(body.reviewer_note||"").slice(0,1000));
+        if(!review.ok) return json({ok:false,error:review.error},review.status,origin);
+      }else{
+        await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(status,id).run();
       }
       return json({ok:true,account:await v8PublicAccount(db,id),credentials_exposed:false},200,origin);
     }
@@ -3636,6 +3628,40 @@ async function v8ArchivePlaceholder(db,username) {
     }
   }catch{}
   return null;
+}
+async function v8ReviewIdentityClaim(db,accountId,claimId,status,reviewerNote) {
+  const claim=await db.prepare("SELECT claim_id,entity_type,entity_id FROM v8_identity_claim_requests WHERE claim_id=? AND account_id=? AND request_status='pending'").bind(claimId,accountId).first();
+  if(!claim) return {ok:false,status:404,error:"Klaim tidak ditemukan, bukan milik akun ini, atau sudah diproses."};
+  if(status==="verified") {
+    // Claim approval is conditional in SQL so two reviewers cannot approve
+    // competing accounts for the same archive identity.
+    const approved=await db.prepare("UPDATE v8_identity_claim_requests SET request_status='approved',reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=? AND request_status='pending' AND NOT EXISTS (SELECT 1 FROM v8_identity_claim_requests other WHERE other.entity_type=? AND other.entity_id=? AND other.request_status='approved' AND other.account_id<>?)")
+      .bind(reviewerNote,claimId,accountId,claim.entity_type,claim.entity_id,accountId).run();
+    if(!approved.meta?.changes) return {ok:false,status:409,error:"Identitas arsip ini sudah diklaim akun lain atau klaim telah diproses. Periksa antrean klaim sebelum mencoba lagi."};
+    const statements=[
+      db.prepare("UPDATE v8_accounts SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE account_id=?").bind(accountId)
+    ];
+    if(claim.entity_type==="organization") {
+      statements.push(
+        db.prepare("UPDATE organizations SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE organization_id=?").bind(claim.entity_id),
+        db.prepare("INSERT INTO v8_organization_memberships(membership_id,organization_id,user_id,member_role,membership_status) VALUES(?,?,?,'owner','active') ON CONFLICT(organization_id,user_id) DO UPDATE SET member_role='owner',membership_status='active',updated_at=CURRENT_TIMESTAMP").bind("mbr_"+crypto.randomUUID().replace(/-/g,""),claim.entity_id,accountId)
+      );
+    } else if(claim.entity_type==="person") {
+      statements.push(
+        db.prepare("UPDATE people SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE person_id=?").bind(claim.entity_id),
+        db.prepare("UPDATE public_profiles SET verification_status='verified',updated_at=CURRENT_TIMESTAMP WHERE linked_person_id=?").bind(claim.entity_id)
+      );
+    }
+    await db.batch(statements);
+    return {ok:true,claim_id:claimId,request_status:"approved"};
+  }
+  const claimStatus=status==="rejected"?"rejected":"pending";
+  const updated=await db.prepare("UPDATE v8_identity_claim_requests SET request_status=?,reviewed_by='admin_api',reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP WHERE claim_id=? AND account_id=? AND request_status='pending'")
+    .bind(claimStatus,reviewerNote,claimId,accountId).run();
+  if(!updated.meta?.changes) return {ok:false,status:409,error:"Klaim sudah diproses. Muat ulang antrean review."};
+  await db.prepare("UPDATE v8_accounts SET verification_status=?,updated_at=CURRENT_TIMESTAMP WHERE account_id=?")
+    .bind(status==="rejected"?"rejected":"pending",accountId).run();
+  return {ok:true,claim_id:claimId,request_status:claimStatus};
 }
 async function handleV8(request,env,db,url,origin) {
   const p=url.pathname, method=request.method;
