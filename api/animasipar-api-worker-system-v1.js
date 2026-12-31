@@ -1555,7 +1555,6 @@ async function diagnoseSiparalokaKnowledgeAdmin(env,origin){
         "Authorization":"Bearer "+token
       },
       redirect:"manual",
-      signal:AbortSignal.timeout(8000)
     });
     const contentType=String(upstream.headers.get("content-type")||"");
     const raw=await upstream.text();
