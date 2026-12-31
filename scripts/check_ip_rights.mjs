@@ -7,7 +7,10 @@ import { DatabaseSync } from "node:sqlite";
 
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("database/migrations/0016_ip_archive.sql", "utf8"));
+db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug) VALUES(?,?,?)").run("legacy_ip", "IP Lama", "ip-lama");
 db.exec(readFileSync("database/migrations/0018_ip_rights_metadata.sql", "utf8"));
+const legacyDefaults = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id='legacy_ip'").get();
+assert.deepEqual({ ...legacyDefaults }, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
 const columns = new Set(db.prepare("PRAGMA table_info(ip_registry)").all().map(row => row.name));
 for (const field of ["work_format","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url"]) {
