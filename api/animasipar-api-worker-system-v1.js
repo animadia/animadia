@@ -430,8 +430,18 @@ function adminListWindow(url){
   const status=String(url.searchParams.get("status")||"").trim().slice(0,40);
   const publications=["draft","published","archived"],verifications=["needs_review","pending","verified","unverified","rejected"];
   return {all,page,limit,offset:all?0:(page-1)*limit,q,status,
+    sort:pick("sort",["name_asc","name_desc","unverified","verified"]),
     publication:pick("publication",publications)||(publications.includes(status)?status:""),
     verification:pick("verification",verifications)||(verifications.includes(status)?status:"")};
+}
+// Urutan pilihan Admin. Nama kolom berasal dari kode, bukan dari permintaan.
+function adminOrder(sort,alias,name,fallback){
+  const byName=alias+"."+name+" COLLATE NOCASE";
+  if(sort==="name_asc") return byName+" ASC";
+  if(sort==="name_desc") return byName+" DESC";
+  if(sort==="unverified") return "("+alias+".verification_status='verified') ASC,"+byName;
+  if(sort==="verified") return "("+alias+".verification_status='verified') DESC,"+byName;
+  return fallback;
 }
 function adminSearchFilter(q,fields){
   if(!q)return {sql:"",binds:[]};
@@ -498,9 +508,9 @@ async function listAdminRows(db, kind, url) {
         WHERE a.film_id=f.film_id AND a.media_role='poster' AND a.is_active=1 AND a.is_primary=1
           AND a.archived_at IS NULL AND m.archived_at IS NULL
         ORDER BY a.display_order ASC,a.created_at DESC LIMIT 1) AS poster_assignment_asset_id
-      FROM (SELECT * FROM films f${search.sql} ORDER BY f.updated_at DESC,f.film_id LIMIT ? OFFSET ?) f
+      FROM (SELECT * FROM films f${search.sql} ORDER BY ${adminOrder(page.sort,"f","title","f.updated_at DESC")},f.film_id LIMIT ? OFFSET ?) f
       LEFT JOIN film_archive_metadata am ON am.film_id=f.film_id
-      ORDER BY f.updated_at DESC,f.film_id`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      ORDER BY ${adminOrder(page.sort,"f","title","f.updated_at DESC")},f.film_id`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
     results=await attachV7FilmBanners(db,await attachSources(db,"film",result.results||[],"film_id"));
   } else if (kind === "organizations") {
     await ensureArchiveOrganizationMetadata(db);
@@ -512,7 +522,7 @@ async function listAdminRows(db, kind, url) {
       (SELECT public_url FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=o.logo_asset_id AND m.archived_at IS NULL LIMIT 1) AS logo_alt_text
       FROM organizations o LEFT JOIN organization_archive_metadata am ON am.organization_id=o.organization_id${search.sql}
-      ORDER BY o.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      ORDER BY ${adminOrder(page.sort,"o","organization_name","o.updated_at DESC")} LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
     results=await attachSources(db,"organization",result.results||[],"organization_id");
   } else {
     const search=adminListFilter(page,"e",["e.event_name","e.event_id","e.event_type","e.status","e.city_or_region","e.venue_or_address","e.organizer_name_legacy","e.verification_status"],"events");
@@ -522,7 +532,7 @@ async function listAdminRows(db, kind, url) {
     const result=await db.prepare(`SELECT e.*,
       (SELECT public_url FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_url,
       (SELECT alt_text FROM media_assets m WHERE m.asset_id=e.poster_asset_id AND m.archived_at IS NULL LIMIT 1) AS poster_alt_text
-      FROM festival_events e${search.sql} ORDER BY e.updated_at DESC LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
+      FROM festival_events e${search.sql} ORDER BY ${adminOrder(page.sort,"e","event_name","e.updated_at DESC")} LIMIT ? OFFSET ?`).bind(...search.binds,page.all?10000:page.limit,page.offset).all();
     results=await attachSources(db,"event",result.results||[],"event_id");
   }
   if(page.all)total=results.length;
@@ -1910,7 +1920,7 @@ async function handleAdmin(request, env, db, url, origin) {
       const status=String(url.searchParams.get("status")||"");
       if(status){where.push("i.status=?");binds.push(status);}
       const count=page.all?null:await cachedAdminListCount("ips|"+page.q.toLocaleLowerCase("id-ID")+"|"+verification+"|"+publication+"|"+status,db.prepare("SELECT COUNT(*) AS total FROM ip_registry i WHERE "+where.join(" AND ")).bind(...binds));
-      const rows=await db.prepare("SELECT i.* FROM ip_registry i WHERE "+where.join(" AND ")+" ORDER BY i.ip_name COLLATE NOCASE LIMIT ? OFFSET ?").bind(...binds,page.all?10000:page.limit,page.offset).all();
+      const rows=await db.prepare("SELECT i.* FROM ip_registry i WHERE "+where.join(" AND ")+" ORDER BY "+adminOrder(String(url.searchParams.get("sort")||""),"i","ip_name","i.ip_name COLLATE NOCASE")+" LIMIT ? OFFSET ?").bind(...binds,page.all?10000:page.limit,page.offset).all();
       const results=rows.results||[],total=page.all?results.length:Number(count||0);
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
