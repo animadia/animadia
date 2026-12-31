@@ -17,6 +17,9 @@ const copy = join(mkdtempSync(join(tmpdir(), "asipar-ip-rights-")), "worker.mjs"
 writeFileSync(copy, readFileSync("api/animasipar-api-worker-system-v1.js", "utf8"));
 const { default: worker } = await import(pathToFileURL(copy));
 
+db.exec(`CREATE TABLE organizations(organization_id TEXT PRIMARY KEY,organization_name TEXT,archived_at TEXT);
+CREATE TABLE public_profiles(profile_id TEXT PRIMARY KEY,linked_organization_id TEXT,profile_visibility TEXT,slug TEXT);`);
+
 const d1 = {
   prepare(sql) {
     const make = binds => ({
@@ -47,7 +50,7 @@ const call = async (path, method = "GET", body) => {
 const created = await call("/api/v1/admin/ips", "POST", {
   ip_name: "Komik Uji", ip_slug: "komik-uji", work_format: "comic",
   rights_holder_name: "Kreator Uji", rights_status: "creator_claimed",
-  rights_evidence_url: "https://example.org/bukti", djki_recordation_status: "unknown"
+  rights_evidence_url: "https://example.org/bukti", djki_recordation_status: "not_recorded"
 });
 assert.equal(created.status, 201);
 const row = db.prepare("SELECT * FROM ip_registry WHERE ip_id=?").get(created.body.ip_id);
@@ -69,7 +72,8 @@ assert.equal(missingNumber.status, 400);
 
 const patched = await call("/api/v1/admin/ips/" + encodeURIComponent(created.body.ip_id), "PATCH", {
   djki_recordation_status: "recorded", djki_recordation_number: "EC00202600001",
-  djki_recordation_url: "https://example.org/djki"
+  djki_recordation_url: "https://example.org/djki", publication_status: "published",
+  verification_status: "verified", rights_notes: "Catatan internal yang tidak boleh tampil di katalog publik."
 });
 assert.equal(patched.status, 200);
 const updated = db.prepare("SELECT djki_recordation_status,djki_recordation_number FROM ip_registry WHERE ip_id=?").get(created.body.ip_id);
@@ -78,4 +82,12 @@ assert.deepEqual(updated, { djki_recordation_status: "recorded", djki_recordatio
 const list = await call("/api/v1/admin/ips?limit=20");
 assert.equal(list.status, 200);
 assert.ok(list.body.results.some(item => item.ip_id === created.body.ip_id && item.rights_status === "creator_claimed"));
+const publicList = await call("/api/v1/ips");
+assert.equal(publicList.status, 200);
+const publicItem = publicList.body.results.find(item => item.ip_id === created.body.ip_id);
+assert.equal(publicItem.rights_status, "creator_claimed");
+assert.equal("rights_notes" in publicItem, false, "internal rights notes must not leak to the public list");
+const publicDetail = await call("/api/v1/ips/komik-uji");
+assert.equal(publicDetail.status, 200);
+assert.equal("rights_notes" in publicDetail.body.ip, false, "internal rights notes must not leak to public detail");
 console.log("IP rights metadata: passed");
