@@ -49,7 +49,7 @@ state = database({ claim: pending });
 result = await review(state.db, "usr_1", "claim_1", "verified", "Bukti cocok");
 assert.equal(result.ok, true);
 assert.equal(result.request_status, "approved");
-assert.equal(state.calls[1].values[2], "claim_1");
+assert.equal(state.calls[1].values[1], "claim_1");
 assert.match(state.calls[1].sql, /request_status='pending' AND NOT EXISTS/);
 assert.equal(state.calls[2].type, "batch");
 assert.equal(state.calls[2].sql.length, 3);
