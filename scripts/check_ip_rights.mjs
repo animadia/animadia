@@ -8,9 +8,6 @@ import { DatabaseSync } from "node:sqlite";
 const db = new DatabaseSync(":memory:");
 db.exec(readFileSync("database/migrations/0016_ip_archive.sql", "utf8"));
 db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug) VALUES(?,?,?)").run("legacy_ip", "IP Lama", "ip-lama");
-db.exec(readFileSync("database/migrations/0018_ip_rights_metadata.sql", "utf8"));
-const legacyDefaults = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id='legacy_ip'").get();
-assert.deepEqual({ ...legacyDefaults }, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
 const columns = new Set(db.prepare("PRAGMA table_info(ip_registry)").all().map(row => row.name));
 for (const field of ["work_format","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url"]) {
@@ -49,6 +46,15 @@ const call = async (path, method = "GET", body) => {
   }), env);
   return { status: response.status, body: await response.json() };
 };
+
+const legacyAdminList = await call("/api/v1/admin/ips");
+assert.equal(legacyAdminList.status, 200, "legacy Admin list remains readable before migration");
+const blockedWrite = await call("/api/v1/admin/ips", "POST", { ip_name: "Belum siap", ip_slug: "belum-siap" });
+assert.equal(blockedWrite.status, 503, "new writes wait for the additive migration");
+
+db.exec(readFileSync("database/migrations/0018_ip_rights_metadata.sql", "utf8"));
+const legacyDefaults = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id='legacy_ip'").get();
+assert.deepEqual({ ...legacyDefaults }, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
 const created = await call("/api/v1/admin/ips", "POST", {
   ip_name: "Komik Uji", ip_slug: "komik-uji", work_format: "comic",
