@@ -11,6 +11,9 @@ const config=JSON.parse(read("api/wrangler.jsonc"));
 
 const proxyStart=api.indexOf("async function proxySiparalokaKnowledgeAdmin");
 const adminStart=api.indexOf("async function handleAdmin(request, env, db, url, origin)");
+assert.ok(api.includes("async function diagnoseSiparalokaKnowledgeAdmin"),"API must expose an authenticated Knowledge Center connection diagnostic");
+assert.ok(api.includes('url.pathname==="/api/v1/admin/knowledge/diagnostics"'),"diagnostic route must be checked behind Admin authorization");
+assert.ok(ui.includes('request("/api/v1/admin/knowledge/diagnostics")'),"Knowledge Center UI must verify its proxy connection before loading records");
 assert.ok(proxyStart>=0,"API proxy helper must exist");
 assert.ok(adminStart>proxyStart,"API proxy helper must be declared before handleAdmin");
 const proxyEnd=api.indexOf("\nasync function handleAdmin",proxyStart);
@@ -27,7 +30,7 @@ assert.ok(api.slice(adminStart,adminStart+1100).includes('startsWith("/api/v1/ad
 assert.ok(config.vars.SIPARALOKA_KB_API_BASE==="https://siparaloka-ai.augies270.workers.dev","AnimaSipar must use the configured Siparaloka Worker endpoint");
 assert.ok(admin.includes('data-kind="knowledge"'),"Admin sidebar must expose Knowledge Center");
 assert.ok(admin.includes('id="knowledgePanel"'),"Knowledge Center panel markup must exist");
-assert.ok(admin.includes('/admin-knowledge.js?v=1'),"Admin must load the Knowledge Center UI");
+assert.ok(admin.includes('/admin-knowledge.js?v=2'),"Admin must load the Knowledge Center UI");
 assert.ok(ui.includes('request("/api/v1/admin/knowledge/import"'),"Knowledge Center UI must use the AnimaSipar Admin proxy");
 assert.ok(ui.includes('Simpan sebagai draft'),"UI must present new knowledge as a draft workflow");
 assert.ok(!ui.includes('publication_status:"published"'),"Browser must not directly publish imported documents");
