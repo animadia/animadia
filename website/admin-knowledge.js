@@ -159,6 +159,58 @@
       $("kcTotal").textContent="—";$("kcDrafts").textContent="—";$("kcPublished").textContent="—";
     }
   }
+
+  async function importGithubResearch() {
+    const button=$("kcGithubImport");
+    if(!button||button.disabled)return;
+    const originalLabel=button.textContent;
+    button.disabled=true;
+    button.textContent="Menyiapkan impor…";
+    const totals={sources:0,topics:0,documents:0,claims:0,quotes:0,metrics:0,social_observations:0,rows_inserted:0};
+    let completed=0;
+    let totalBatches=0;
+    try {
+      setNotice("Mengambil daftar batch riset dari GitHub…","");
+      const listing=await request("/api/v1/admin/knowledge/import-github/batches");
+      const batches=Array.isArray(listing.batches)?listing.batches:[];
+      totalBatches=batches.length;
+      if(!totalBatches)throw new Error("Tidak ada batch riset yang ditemukan di GitHub.");
+      for(let index=0;index<batches.length;index++){
+        const batch=batches[index];
+        button.textContent="Impor "+(index+1)+"/"+totalBatches;
+        setNotice("Mengimpor "+batch.batch_id+" ("+(index+1)+" dari "+totalBatches+")…","");
+        const result=await request("/api/v1/admin/knowledge/import-github",{
+          method:"POST",
+          body:JSON.stringify({batch_id:batch.batch_id})
+        });
+        const report=result.report||{};
+        const counts=report.counts||{};
+        for(const key of Object.keys(totals)){
+          totals[key]+=Number(key==="rows_inserted"?report.rows_inserted:counts[key]||0);
+        }
+        completed++;
+      }
+      await load();
+      setNotice(
+        "Impor selesai: "+completed+" batch. "+totals.sources+" sumber, "+totals.documents+" dokumen, "+
+        totals.claims+" klaim, "+totals.quotes+" kutipan, "+totals.metrics+" metrik, dan "+
+        totals.social_observations+" observasi publik. Semua dokumen dan klaim tetap draft/perlu ditinjau; belum digunakan sebagai fakta publik AI.",
+        "ok"
+      );
+    } catch(error) {
+      await load();
+      setNotice(
+        "Impor berhenti setelah "+completed+" dari "+(totalBatches||"—")+" batch. "+
+        (error?.message||"Terjadi kesalahan saat impor.")+
+        " Batch yang sudah selesai aman; jalankan ulang untuk melanjutkan tanpa menggandakan data.",
+        "error"
+      );
+    } finally {
+      button.disabled=false;
+      button.textContent=originalLabel;
+    }
+  }
+
   function showEditor(row) {
     state.editing=row||null;
     $("kcEditorForm").reset();
@@ -284,6 +336,7 @@
   }
 
   $("kcAdd").addEventListener("click",()=>showEditor(null));
+  $("kcGithubImport").addEventListener("click",importGithubResearch);
   $("kcRefresh").addEventListener("click",()=>load());
   $("kcPrev").addEventListener("click",()=>{state.offset=Math.max(0,state.offset-PAGE_SIZE);load();});
   $("kcNext").addEventListener("click",()=>{if(state.offset+PAGE_SIZE<state.total){state.offset+=PAGE_SIZE;load();}});
