@@ -1587,8 +1587,7 @@ async function diagnoseSiparalokaKnowledgeAdmin(env,origin){
       ok:true,
       code:"knowledge_proxy_connected",
       upstream_status:upstream.status,
-      total:Number(data.total),
-      message:"Koneksi Knowledge Center berhasil. "+Number(data.total)+" dokumen terdeteksi."
+      message:"Koneksi Knowledge Center berhasil."
     },200,origin);
   }catch{
     return json({
@@ -4105,6 +4104,10 @@ async function handleRequest(request, env) {
         environment:db?"bound":"preview_without_database",
         version:"system-v1.0.0"
       },200,origin);
+    }
+    if(url.pathname==="/api/v1/system/knowledge-proxy-status"&&request.method==="GET"){
+      // Public, read-only status only: never return credentials, documents, or admin metadata.
+      return await diagnoseSiparalokaKnowledgeAdmin(env,origin);
     }
     if (!db) return json({ error:"D1 binding is not configured for this Worker environment. Configure a separate staging D1 binding for preview; production D1 is intentionally not inherited.", code:"d1_binding_missing" },503,origin);
     try {
