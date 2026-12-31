@@ -77,6 +77,7 @@ Kode perangkat lunak dan dokumentasi teknis dalam repositori ini dirilis di bawa
 - [Implementation status](docs/IMPLEMENTATION_STATUS.md)
 - [Production deployment and D1 schema audit](docs/PRODUCTION_SCHEMA_AUDIT.md)
 - [Licensing policy](docs/LICENSING_POLICY.md)
+- [IP Archive: hak cipta dan pencatatan DJKI](docs/IP_ARCHIVE_RIGHTS.md)
 - [Deployment identity](docs/DEPLOYMENT_IDENTITY.md)
 - [Repository and production migration plan](docs/MIGRATION_PLAN.md)
 - [Baseline review](docs/BASELINE_REVIEW.md)

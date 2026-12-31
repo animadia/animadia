@@ -1479,6 +1479,23 @@ async function ensureIpArchiveSchema(db) {
   ipArchiveSchemaReady = true;
 }
 
+const ipArchiveRightsSchemaReady = new WeakSet();
+async function ensureIpArchiveRightsSchema(db) {
+  if (ipArchiveRightsSchemaReady.has(db)) return;
+  const columns = (await db.prepare("PRAGMA table_info(ip_registry)").all()).results || [];
+  const present = new Set(columns.map(column => column.name));
+  const required = [
+    "work_format", "rights_holder_name", "rights_status", "rights_evidence_url",
+    "rights_license_name", "rights_notes", "djki_recordation_status",
+    "djki_recordation_number", "djki_recordation_url"
+  ];
+  const missing = required.filter(column => !present.has(column));
+  if (missing.length) {
+    throw new Error("Migrasi 0018 belum diterapkan. Kolom belum tersedia: " + missing.join(", "));
+  }
+  ipArchiveRightsSchemaReady.add(db);
+}
+
 // Gabung organisasi ganda: nama lama jadi alias, data dipindah ke satu ID, bisa dibatalkan.
 // Aktif setelah database/migrations/0017_entity_merge.sql dijalankan.
 const orgNameKey = value => String(value || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -1925,6 +1942,7 @@ async function handleAdmin(request, env, db, url, origin) {
       return json({ok:true,count:total,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,total_pages:Math.max(1,Math.ceil(total/Math.max(1,page.limit))),results},200,origin);
     }
     if(request.method==="POST"&&!id){
+      try{await ensureIpArchiveRightsSchema(db);}catch(error){return json({error:"Skema metadata hak IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
       const body=await request.json().catch(()=>null);
       if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
       const name=String(body.ip_name||"").trim().slice(0,240),slug=String(body.ip_slug||"").trim().toLowerCase();
@@ -1934,11 +1952,15 @@ async function handleAdmin(request, env, db, url, origin) {
       if(!/^[A-Za-z0-9_-]{2,120}$/.test(ipId))return json({error:"ip_id tidak valid."},400,origin);
       const year=body.first_release_year==null||body.first_release_year===""?null:Number(body.first_release_year);
       if(year!==null&&(!Number.isInteger(year)||year<1800||year>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
-      for(const field of ["source_url","banner_url","poster_url"]){const value=String(body[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      for(const field of ["source_url","banner_url","poster_url","rights_evidence_url","djki_recordation_url"]){const value=String(body[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      const rightsStatus=String(body.rights_status||"unknown"),djkiStatus=String(body.djki_recordation_status||"unknown");
+      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain_claimed"].includes(rightsStatus))return json({error:"Status hak cipta IP tidak valid."},400,origin);
+      if(!["unknown","not_recorded","submitted","recorded","rejected"].includes(djkiStatus))return json({error:"Status pencatatan DJKI tidak valid."},400,origin);
+      if(djkiStatus==="recorded"&&!String(body.djki_recordation_number||"").trim())return json({error:"Nomor pencatatan wajib diisi jika status DJKI tercatat."},400,origin);
       const verification=String(body.verification_status||"needs_review"),publication=String(body.publication_status||"draft");
       if(!["needs_review","pending","verified","unverified","rejected"].includes(verification)||!["draft","published","archived"].includes(publication))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
-      const fields=["ip_stage","ip_type","ip_category","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
-      const values=fields.map(field=>String(body[field]??"").trim()||null);
+      const fields=["ip_stage","ip_type","ip_category","work_format","creator_name","owner_organization_name","owner_organization_id","owner_profile_slug","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url","status","description","ip_name_alt","notes","source_url","source_title","collection_note","banner_url","poster_url","poster_alt_text"];
+      const values=fields.map(field=>field==="rights_status"?rightsStatus:field==="djki_recordation_status"?djkiStatus:(String(body[field]??"").trim()||null));
       try{
         await db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug,"+fields.join(",")+",first_release_year,verification_status,publication_status,created_at,updated_at) VALUES(?,?,?,"+fields.map(()=>"?").join(",")+",?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
           .bind(ipId,name,slug,...values,year,verification,publication).run();
@@ -1946,11 +1968,12 @@ async function handleAdmin(request, env, db, url, origin) {
       return json({ok:true,id:ipId,ip_id:ipId,message:"Entri IP tersimpan sebagai arsip untuk ditinjau."},201,origin);
     }
     if(request.method==="PATCH"&&id&&!archive){
+      try{await ensureIpArchiveRightsSchema(db);}catch(error){return json({error:"Skema metadata hak IP belum siap: "+String(error?.message||error).slice(0,240)},503,origin);}
       const body=await request.json().catch(()=>null);
       if(!body||typeof body!=="object"||Array.isArray(body))return json({error:"JSON body tidak valid."},400,origin);
       const current=await db.prepare("SELECT * FROM ip_registry WHERE ip_id=? AND archived_at IS NULL").bind(id).first();
       if(!current)return json({error:"Entri IP tidak ditemukan."},404,origin);
-      const allowed=["ip_name","ip_slug","ip_stage","ip_type","ip_category","first_release_year","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","verification_status","publication_status","source_title","collection_note","owner_organization_id","owner_profile_slug","banner_url","poster_url","poster_alt_text"];
+      const allowed=["ip_name","ip_slug","ip_stage","ip_type","ip_category","work_format","first_release_year","creator_name","owner_organization_name","status","description","ip_name_alt","notes","source_url","verification_status","publication_status","source_title","collection_note","owner_organization_id","owner_profile_slug","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url","banner_url","poster_url","poster_alt_text"];
       const data={};
       for(const field of allowed)if(Object.prototype.hasOwnProperty.call(body,field))data[field]=body[field]==="__CLEAR__"?null:(typeof body[field]==="string"?body[field].trim():body[field]);
       const merged={...current,...data};
@@ -1959,7 +1982,10 @@ async function handleAdmin(request, env, db, url, origin) {
       if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merged.ip_slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
       if(merged.first_release_year!==null&&merged.first_release_year!==""&&(!Number.isInteger(Number(merged.first_release_year))||Number(merged.first_release_year)<1800||Number(merged.first_release_year)>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
       if(!["needs_review","pending","verified","unverified","rejected"].includes(String(merged.verification_status))||!["draft","published","archived"].includes(String(merged.publication_status)))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
-      for(const field of ["source_url","banner_url","poster_url"]){const value=String(merged[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
+      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain_claimed"].includes(String(merged.rights_status||"unknown")))return json({error:"Status hak cipta IP tidak valid."},400,origin);
+      if(!["unknown","not_recorded","submitted","recorded","rejected"].includes(String(merged.djki_recordation_status||"unknown")))return json({error:"Status pencatatan DJKI tidak valid."},400,origin);
+      if(merged.djki_recordation_status==="recorded"&&!String(merged.djki_recordation_number||"").trim())return json({error:"Nomor pencatatan wajib diisi jika status DJKI tercatat."},400,origin);
+      for(const field of ["source_url","banner_url","poster_url","rights_evidence_url","djki_recordation_url"]){const value=String(merged[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
       const fields=Object.keys(data);
       if(fields.length){
         try{
@@ -4590,7 +4616,7 @@ async function handleRequest(request, env) {
         if(status){where.push("i.status=?");binds.push(status);}
         const sort=String(url.searchParams.get("sort")||"name"),order=sort==="year"?"i.first_release_year IS NULL,i.first_release_year DESC,i.ip_name COLLATE NOCASE":"i.ip_name COLLATE NOCASE";
         const rows=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE "+where.join(" AND ")+" ORDER BY "+order+" LIMIT ? OFFSET ?").bind(...binds,limit,offset).all();
-        const results=rows.results||[];
+        const results=(rows.results||[]).map(({rights_notes,...row})=>row);
         return cachePublicResponse(json({ok:true,count:results.length,offset,limit,results,complete:results.length<limit},200,origin),origin,300);
       }
       const publicIpMatch=url.pathname.match(/^\/api\/v1\/ips\/([^/]+)$/);
@@ -4598,6 +4624,7 @@ async function handleRequest(request, env) {
         await ensureIpArchiveSchema(db);
         const slug=decodeURIComponent(publicIpMatch[1]);
         const row=await db.prepare("SELECT i.*,COALESCE(o.organization_name,i.owner_organization_name) AS owner_organization_name,COALESCE(i.owner_profile_slug,pp.slug) AS resolved_owner_profile_slug FROM ip_registry i LEFT JOIN organizations o ON o.organization_id=i.owner_organization_id AND o.archived_at IS NULL LEFT JOIN public_profiles pp ON pp.linked_organization_id=o.organization_id AND pp.profile_visibility='public' WHERE i.ip_slug=? AND i.archived_at IS NULL AND i.publication_status='published' AND i.verification_status='verified' LIMIT 1").bind(slug).first();
+        if(row) delete row.rights_notes;
         return row?json({ok:true,ip:row},200,origin):json({error:"IP tidak ditemukan atau belum dipublikasikan."},404,origin);
       }
       if(url.pathname==="/api/v1/events"){
