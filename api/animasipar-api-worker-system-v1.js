@@ -1953,12 +1953,13 @@ async function handleAdmin(request, env, db, url, origin) {
       if(year!==null&&(!Number.isInteger(year)||year<1800||year>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
       for(const field of ["source_url","banner_url","poster_url","rights_evidence_url","djki_recordation_url"]){const value=String(body[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
       const rightsStatus=String(body.rights_status||"unknown"),djkiStatus=String(body.djki_recordation_status||"not_recorded");
-      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain"].includes(rightsStatus))return json({error:"Status hak cipta IP tidak valid."},400,origin);
+      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain_claimed"].includes(rightsStatus))return json({error:"Status hak cipta IP tidak valid."},400,origin);
       if(!["unknown","not_recorded","submitted","recorded","rejected"].includes(djkiStatus))return json({error:"Status pencatatan DJKI tidak valid."},400,origin);
+      if(djkiStatus==="recorded"&&!String(body.djki_recordation_number||"").trim())return json({error:"Nomor pencatatan wajib diisi jika status DJKI tercatat."},400,origin);
       const verification=String(body.verification_status||"needs_review"),publication=String(body.publication_status||"draft");
       if(!["needs_review","pending","verified","unverified","rejected"].includes(verification)||!["draft","published","archived"].includes(publication))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
       const fields=["ip_stage","ip_type","ip_category","work_format","creator_name","owner_organization_name","owner_organization_id","owner_profile_slug","rights_holder_name","rights_status","rights_evidence_url","rights_license_name","rights_notes","djki_recordation_status","djki_recordation_number","djki_recordation_url","status","description","ip_name_alt","notes","source_url","source_title","collection_note","banner_url","poster_url","poster_alt_text"];
-      const values=fields.map(field=>String(body[field]??"").trim()||null);
+      const values=fields.map(field=>field==="rights_status"?rightsStatus:field==="djki_recordation_status"?djkiStatus:(String(body[field]??"").trim()||null));
       try{
         await db.prepare("INSERT INTO ip_registry(ip_id,ip_name,ip_slug,"+fields.join(",")+",first_release_year,verification_status,publication_status,created_at,updated_at) VALUES(?,?,?,"+fields.map(()=>"?").join(",")+",?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
           .bind(ipId,name,slug,...values,year,verification,publication).run();
@@ -1979,8 +1980,9 @@ async function handleAdmin(request, env, db, url, origin) {
       if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(merged.ip_slug))return json({error:"Slug IP hanya boleh berisi huruf kecil, angka, dan tanda hubung."},400,origin);
       if(merged.first_release_year!==null&&merged.first_release_year!==""&&(!Number.isInteger(Number(merged.first_release_year))||Number(merged.first_release_year)<1800||Number(merged.first_release_year)>2100))return json({error:"Tahun rilis pertama tidak valid."},400,origin);
       if(!["needs_review","pending","verified","unverified","rejected"].includes(String(merged.verification_status))||!["draft","published","archived"].includes(String(merged.publication_status)))return json({error:"Status verifikasi atau publikasi tidak valid."},400,origin);
-      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain"].includes(String(merged.rights_status||"unknown")))return json({error:"Status hak cipta IP tidak valid."},400,origin);
+      if(!["unknown","creator_claimed","evidence_reviewed","licensed","disputed","public_domain_claimed"].includes(String(merged.rights_status||"unknown")))return json({error:"Status hak cipta IP tidak valid."},400,origin);
       if(!["unknown","not_recorded","submitted","recorded","rejected"].includes(String(merged.djki_recordation_status||"not_recorded")))return json({error:"Status pencatatan DJKI tidak valid."},400,origin);
+      if(merged.djki_recordation_status==="recorded"&&!String(merged.djki_recordation_number||"").trim())return json({error:"Nomor pencatatan wajib diisi jika status DJKI tercatat."},400,origin);
       for(const field of ["source_url","banner_url","poster_url","rights_evidence_url","djki_recordation_url"]){const value=String(merged[field]||"").trim();if(value&&!validHttps(value))return json({error:field+" harus berupa URL HTTPS."},400,origin);}
       const fields=Object.keys(data);
       if(fields.length){
