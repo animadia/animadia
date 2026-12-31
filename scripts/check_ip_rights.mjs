@@ -61,7 +61,7 @@ assert.equal(row.djki_recordation_status, "not_recorded");
 const defaults = await call("/api/v1/admin/ips", "POST", { ip_name: "Karakter Uji", ip_slug: "karakter-uji" });
 assert.equal(defaults.status, 201);
 const defaultRow = db.prepare("SELECT rights_status,djki_recordation_status FROM ip_registry WHERE ip_id=?").get(defaults.body.ip_id);
-assert.deepEqual(defaultRow, { rights_status: "unknown", djki_recordation_status: "unknown" });
+assert.deepEqual({ ...defaultRow }, { rights_status: "unknown", djki_recordation_status: "unknown" });
 
 const invalidRights = await call("/api/v1/admin/ips", "POST", { ip_name: "Bad", ip_slug: "bad-ip", rights_status: "owned_by_everyone" });
 assert.equal(invalidRights.status, 400);
@@ -77,7 +77,7 @@ const patched = await call("/api/v1/admin/ips/" + encodeURIComponent(created.bod
 });
 assert.equal(patched.status, 200);
 const updated = db.prepare("SELECT djki_recordation_status,djki_recordation_number FROM ip_registry WHERE ip_id=?").get(created.body.ip_id);
-assert.deepEqual(updated, { djki_recordation_status: "recorded", djki_recordation_number: "EC00202600001" });
+assert.deepEqual({ ...updated }, { djki_recordation_status: "recorded", djki_recordation_number: "EC00202600001" });
 
 const list = await call("/api/v1/admin/ips?limit=20");
 assert.equal(list.status, 200);
