@@ -24,7 +24,10 @@ In Cloudflare Dashboard:
 4. Set the root directory to `/` (repository root).
 5. Leave the build command empty.
 6. Set the build output directory to `website`.
-7. Deploy and wait for the Pages deployment to complete.
+7. Configure Pages environment variables before the first deployment:
+   - `ANIMASIPAR_API_ORIGIN`: the HTTPS origin of the dedicated staging API Worker, never the production API.
+   - `ANIMASIPAR_TRUSTED_SITE_ORIGIN`: the exact Pages staging origin that the staging API is configured to trust. The current API source still hardcodes the production site origin, so do not deploy API-backed staging until that origin handling is made environment-aware.
+8. Deploy and wait for the Pages deployment to complete.
 
 The exact Pages project name `animasipar` is required to obtain `https://animasipar.pages.dev`, if that name is available in the Cloudflare account. If it is unavailable, use a temporary unique project name for testing and do not rename or delete the current Workers.
 
