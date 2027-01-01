@@ -1333,7 +1333,7 @@ async function uploadProfileMedia(request,env,db,origin){
     console.error("Profile media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
     return json({error:"Penyimpanan file gagal. Coba lagi."},502,origin);
   }
-  const publicUrl=API_ORIGIN+"/media/"+objectKey;
+  const publicUrl=publicApiOrigin(env)+"/media/"+objectKey;
   if(role==="avatar"||role==="cover"){
     const mediaId="profilemedia_"+crypto.randomUUID().replace(/-/g,"");
     await db.prepare("INSERT INTO v8_profile_media(media_id,account_id,asset_role,source_url,public_url,storage_key,rights_status,archive_status,created_at,updated_at) VALUES(?,?,?,?,?,?,'unverified','pending',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
@@ -4371,7 +4371,7 @@ async function archiveEligibleMedia(env,db) {
       }
       continue;
     }
-    const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
+    const publicUrl=publicApiOrigin(env)+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
     await db.prepare("UPDATE v8_profile_media SET storage_key=?,public_url=?,archive_status='archived',updated_at=CURRENT_TIMESTAMP WHERE media_id=?")
       .bind(saved.key,publicUrl,media.media_id).run();
     const column=media.asset_role==="avatar"?"avatar_url":"cover_url";
