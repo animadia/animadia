@@ -16,7 +16,7 @@
     {
       "binding": "DB",
       "database_name": "animasipar-staging",
-      "database_id": "REPLACE_WITH_STAGING_D1_DATABASE_ID"
+      "database_id": "4c482146-6040-4221-8bc9-7d7dff685e57"
     }
   ],
   "r2_buckets": [
