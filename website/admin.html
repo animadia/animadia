@@ -605,7 +605,9 @@ main.wrap{
 
 /* Remote admin focus is indicated only by colored outlines. */
 #formFields .admin-remote-active-field{position:relative;z-index:1}
-</style><style id="admin-operations-workspace">
+/* Admin Live Workspace: shared identity and navigation presence */
+#adminLiveWorkspace{display:grid;grid-template-columns:minmax(230px,1fr) minmax(260px,1.4fr);gap:12px;align-items:center;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+.admin-live-self{display:flex;align-items:center;gap:10px;min-width:0}.admin-live-avatar{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--admin-live-color,#2563eb);color:#fff;font-weight:850}.admin-live-self-meta{min-width:0;flex:1}.admin-live-self-meta strong{display:block;font-size:12px}.admin-live-self-meta small{display:block;color:var(--muted);font-size:10px}.admin-live-rename{display:flex;gap:6px;align-items:center;margin-top:6px}.admin-live-rename input{width:min(190px,100%);min-width:0;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-size:11px}.admin-live-rename button{padding:6px 9px;font-size:10px}.admin-live-roster-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;font-size:11px;font-weight:800}#adminLiveRoster{display:flex;flex-wrap:wrap;gap:6px;max-height:76px;overflow:auto}.admin-live-peer{display:flex;align-items:center;gap:7px;min-width:0;max-width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}.admin-live-peer .admin-live-avatar{width:25px;height:25px;flex-basis:25px;font-size:10px}.admin-live-peer span:last-child{min-width:0}.admin-live-peer strong,.admin-live-peer small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.admin-live-peer strong{font-size:10px}.admin-live-peer small{font-size:9px;color:var(--muted)}.admin-live-empty{font-size:10px;color:var(--muted);padding:6px 0}@media(max-width:760px){#adminLiveWorkspace{grid-template-columns:1fr;gap:9px}}</style><style id="admin-operations-workspace">
 :root{--admin-sidebar:258px;--admin-gap:22px}
 body{font-size:15px;line-height:1.55}
 main.wrap{width:100%;max-width:100%;padding:18px 24px 42px}
@@ -820,6 +822,10 @@ html[data-skin="ainaki"] body,html[data-skin="ainaki"] :is(button,input,select,t
 <a class="link icon-link" href="/" aria-label="Kembali ke website" title="Kembali ke website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg></a>
 </div></header>
 <section class="panel hidden" id="workspace"><div class="tabs"><button class="tab active" data-kind="dashboard">Dashboard</button><span class="nav-group-title">ARSIP KARYA</span><button class="tab" data-kind="films">Film</button><button class="tab" data-kind="ips">Arsip IP</button><button class="tab" data-kind="documents">Dokumentasi</button><button class="tab" data-kind="videos">Video Film</button><span class="nav-group-title">EKOSISTEM</span><button class="tab" data-kind="organizations">Organisasi & studio</button><button class="tab" data-kind="events">Festival & acara</button><span class="nav-group-title">PENGGUNA</span><button class="tab" data-kind="accounts">Daftar pengguna</button><button class="tab" data-kind="review">Verifikasi & moderasi <span id="reviewTabBadge" class="review-tab-badge hidden" aria-live="polite" aria-label="Tidak ada antrean baru">0</span></button><span class="nav-group-title">REFERENSI</span><button class="tab" data-kind="external-ratings">Rating Eksternal</button><button class="tab" data-kind="knowledge">Knowledge Center</button></div>
+<section id="adminLiveWorkspace" aria-label="Kolaborasi admin langsung">
+ <div class="admin-live-self"><span class="admin-live-avatar" id="adminLiveSelfAvatar">A</span><div class="admin-live-self-meta"><strong id="adminLiveSelfName">Admin</strong><small id="adminLiveSelfLocation">Kamu · Dashboard</small><div class="admin-live-rename"><input id="adminDisplayNameInput" maxlength="24" aria-label="Nama tampilan admin" placeholder="Nama tampilan"><button type="button" class="btn secondary" id="adminRenameBtn">Ganti nama</button></div></div></div>
+ <div><div class="admin-live-roster-head"><span>Admin di ruang kerja</span><span id="adminLiveRosterCount" class="muted">0 lainnya</span></div><div id="adminLiveRoster" aria-live="polite"><span class="admin-live-empty">Menunggu koneksi kolaborator…</span></div></div>
+</section>
 <section id="dashboardPanel" class="dashboard-panel">
   <div class="dashboard-heading"><div><div class="eyebrow">ANIMASIPAR · PANEL PENGELOLAAN</div><h1>Dashboard</h1><p class="note">Pusat kendali arsip, ekosistem, dan pemeriksaan kontribusi.</p></div><span class="dashboard-live" id="adminPresenceStatus" aria-live="polite"><i></i><span id="adminPresenceLabel">Admin aktif: 0</span></span></div>
   <div class="dashboard-stats">
@@ -1068,11 +1074,30 @@ async function request(path,options={}){
  return data;
 }
 const ADMIN_PRESENCE_SESSION_ID=(crypto.randomUUID?crypto.randomUUID():('admin_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)));
+const ADMIN_DISPLAY_NAME_KEY='animasipar_admin_display_name';
+function makeDefaultAdminName(){return 'Admin-'+String(Math.floor(10000+Math.random()*90000));}
+function loadAdminDisplayName(){try{let value=localStorage.getItem(ADMIN_DISPLAY_NAME_KEY);if(!value){value=makeDefaultAdminName();localStorage.setItem(ADMIN_DISPLAY_NAME_KEY,value);}return value;}catch{return makeDefaultAdminName();}}
+let adminDisplayName=loadAdminDisplayName(),adminCollaborationSid='',adminCollaborationColor='#2563eb',adminCurrentSection='Dashboard',adminRemoteAdmins=new Map();
 let adminCollaborationSocket=null,adminCollaborationRetry=null,adminCollaborationRoom='',adminPublishedField='',adminRemoteFields=new Map();
 function updateAdminPresenceCount(count){
  $('adminPresenceLabel').textContent='Admin aktif: '+Number(count||0);
  $('adminPresenceStatus').classList.remove('presence-error');
 }
+function adminLocationLabel(value){const labels={dashboard:'Dashboard',films:'Database Film',ips:'Arsip IP',documents:'Dokumentasi',videos:'Video Film',organizations:'Organisasi & Studio',events:'Festival & Acara',accounts:'Daftar Pengguna',review:'Verifikasi & Moderasi',knowledge:'Knowledge Center','external-ratings':'Rating Eksternal'};return labels[value]||String(value||'Dashboard');}
+function updateAdminSelfIdentity(){
+ const name=adminDisplayName||'Admin',node=$('adminLiveSelfName'),input=$('adminDisplayNameInput'),avatar=$('adminLiveSelfAvatar');
+ if(node)node.textContent=name;if(input&&input.value!==name)input.value=name;
+ if(avatar){avatar.textContent=Array.from(name)[0]?.toUpperCase()||'A';avatar.style.background=adminCollaborationColor;}
+ const location=$('adminLiveSelfLocation');if(location)location.textContent='Kamu · '+adminCurrentSection;
+}
+function renderAdminLiveRoster(){
+ const root=$('adminLiveRoster');if(!root)return;const peers=[...adminRemoteAdmins.values()];
+ $('adminLiveRosterCount').textContent=peers.length+' lainnya';
+ if(!peers.length){root.innerHTML='<span class="admin-live-empty">Belum ada admin lain yang terhubung.</span>';return;}
+ root.innerHTML=peers.map(peer=>'<div class="admin-live-peer" title="'+escapeHtml(peer.name)+' · '+escapeHtml(peer.page||'Dashboard')+'"><span class="admin-live-avatar" style="background:'+escapeHtml(peer.color)+'">'+escapeHtml(Array.from(peer.name||'A')[0].toUpperCase())+'</span><span><strong>'+escapeHtml(peer.name)+'</strong><small>'+escapeHtml(peer.page||'Dashboard')+'</small></span></div>').join('');
+}
+function publishAdminProfile(){sendAdminCollaboration({type:'profile',name:adminDisplayName});}
+function setAdminWorkspaceLocation(label){adminCurrentSection=String(label||'Dashboard').slice(0,100);updateAdminSelfIdentity();sendAdminCollaboration({type:'navigate',page:adminCurrentSection});}
 function renderRemoteAdminFields(){
  const root=$('formFields');if(!root)return;
  root.querySelectorAll('.admin-remote-active-field').forEach(el=>{
@@ -1110,15 +1135,11 @@ function publishAdminActiveField(field){
 function handleAdminCollaborationMessage(event){
  let data;try{data=JSON.parse(event.data);}catch{return;}
  if(data.type==='ready'||data.type==='presence'){updateAdminPresenceCount(data.active_count);return;}
- if(data.type==='snapshot'){
-  if(data.room!==adminCollaborationRoom)return;
-  adminRemoteFields.clear();
-  for(const item of data.fields||[])adminRemoteFields.set(item.sid,{room:data.room,field:item.field,color:item.color});
-  renderRemoteAdminFields();return;
- }
- if(data.type==='field'&&data.room===adminCollaborationRoom){
-  adminRemoteFields.set(data.sid,{room:data.room,field:data.field,color:data.color});renderRemoteAdminFields();return;
- }
+ if(data.type==='workspace-snapshot'){adminRemoteAdmins.clear();for(const peer of data.admins||[])if(peer.sid!==adminCollaborationSid)adminRemoteAdmins.set(peer.sid,peer);renderAdminLiveRoster();updateAdminPresenceCount(data.active_count);return;}
+ if(data.type==='admin-update'){if(data.sid===adminCollaborationSid)return;adminRemoteAdmins.set(data.sid,{sid:data.sid,name:data.name||'Admin',color:data.color||'#64748b',page:data.page||'Dashboard'});renderAdminLiveRoster();return;}
+ if(data.type==='admin-left'){adminRemoteAdmins.delete(data.sid);renderAdminLiveRoster();updateAdminPresenceCount(data.active_count);return;}
+ if(data.type==='snapshot'){if(data.room!==adminCollaborationRoom)return;adminRemoteFields.clear();for(const item of data.fields||[])adminRemoteFields.set(item.sid,{room:data.room,field:item.field,color:item.color});renderRemoteAdminFields();return;}
+ if(data.type==='field'&&data.room===adminCollaborationRoom){adminRemoteFields.set(data.sid,{room:data.room,field:data.field,color:data.color});renderRemoteAdminFields();return;}
  if(data.type==='field-clear'){adminRemoteFields.delete(data.sid);renderRemoteAdminFields();}
 }
 async function connectAdminCollaboration(){
@@ -1126,14 +1147,17 @@ async function connectAdminCollaboration(){
  try{
   const ticket=await request('/api/v1/admin/collaboration-ticket',{method:'POST',body:'{}'});
   if(!key)return;
+  adminCollaborationSid=String(ticket.sid||ADMIN_PRESENCE_SESSION_ID);adminCollaborationColor=String(ticket.color||'#2563eb');
+  if(!localStorage.getItem(ADMIN_DISPLAY_NAME_KEY))adminDisplayName=String(ticket.name||adminDisplayName);
+  updateAdminSelfIdentity();
   const socketUrl=API.replace(/^https:/,'wss:').replace(/^http:/,'ws:')+'/api/v1/admin/collaboration?ticket='+encodeURIComponent(ticket.ticket);
   const socket=new WebSocket(socketUrl);adminCollaborationSocket=socket;
   socket.onmessage=handleAdminCollaborationMessage;
-  socket.onopen=()=>{if(adminCollaborationSocket===socket)watchAdminFieldRoom();};
+  socket.onopen=()=>{if(adminCollaborationSocket===socket){publishAdminProfile();setAdminWorkspaceLocation(adminCurrentSection);watchAdminFieldRoom();}};
   socket.onerror=()=>{$('adminPresenceLabel').textContent='Admin aktif: —';$('adminPresenceStatus').classList.add('presence-error');};
   socket.onclose=()=>{
    if(adminCollaborationSocket!==socket)return;
-   adminCollaborationSocket=null;adminRemoteFields.clear();renderRemoteAdminFields();
+   adminCollaborationSocket=null;adminRemoteFields.clear();adminRemoteAdmins.clear();renderRemoteAdminFields();renderAdminLiveRoster();
    if(key){$('adminPresenceLabel').textContent='Admin aktif: —';$('adminPresenceStatus').classList.add('presence-error');clearTimeout(adminCollaborationRetry);adminCollaborationRetry=setTimeout(connectAdminCollaboration,4000);}
   };
  }catch(error){
@@ -1150,7 +1174,7 @@ function startAdminPresence(){
 function stopAdminPresence(){
  clearTimeout(adminCollaborationRetry);adminCollaborationRetry=null;
  if(adminCollaborationSocket){const socket=adminCollaborationSocket;adminCollaborationSocket=null;socket.close();}
- adminRemoteFields.clear();adminCollaborationRoom='';adminPublishedField='';renderRemoteAdminFields();
+ adminRemoteFields.clear();adminRemoteAdmins.clear();adminCollaborationRoom='';adminPublishedField='';renderRemoteAdminFields();renderAdminLiveRoster();
  $('adminPresenceLabel').textContent='Admin aktif: —';
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -1505,9 +1529,9 @@ function updatePreviews(changedName=null){
  if(!changedName||changedName==='poster_reference_notes')renderPosterReferenceCandidates();
 }
 function previewSelectedFile(fileName,file){const nameBox=$('fn_'+fileName);if(nameBox)nameBox.textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB':'Belum ada file dipilih';const map={poster_file:'poster_url',logo_file:'logo_url',banner_file:'banner_url'};const target=map[fileName];if(!target||!file)return;const box=$('pv_'+target);if(!box)return;const url=URL.createObjectURL(file);box.innerHTML=`<img src="${url}" alt="Pratinjau file yang dipilih">`;}
-function closeEditor(){publishAdminActiveField('');sendAdminCollaboration({type:'watch',room:''});adminCollaborationRoom='';adminRemoteFields.clear();renderRemoteAdminFields();for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();imagePreviewStatus.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;}
+function closeEditor(){publishAdminActiveField('');sendAdminCollaboration({type:'watch',room:''});adminCollaborationRoom='';adminRemoteFields.clear();renderRemoteAdminFields();for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();imagePreviewStatus.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;setAdminWorkspaceLocation(adminCurrentSection);}
 function openEditor(row=null){
- editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;
+ editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;setAdminWorkspaceLocation((row?'Edit ':'Tambah ')+configs[kind].singular);
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
  $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));watchAdminFieldRoom();
 }
@@ -1586,6 +1610,14 @@ document.querySelectorAll('[data-dashboard-go]').forEach(button=>button.addEvent
  const target=document.querySelector('.tabs .tab[data-kind="'+button.dataset.dashboardGo+'"]');
  if(target)target.click();
 }));
+$('adminRenameBtn').onclick=()=>{
+ const input=$('adminDisplayNameInput'),next=String(input?.value||'').replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,24);
+ if(next.length<2){alert('Nama tampilan minimal 2 karakter.');updateAdminSelfIdentity();return;}
+ adminDisplayName=next;try{localStorage.setItem(ADMIN_DISPLAY_NAME_KEY,next);}catch{}
+ updateAdminSelfIdentity();publishAdminProfile();
+};
+$('adminDisplayNameInput').addEventListener('keydown',event=>{if(event.key==='Enter')$('adminRenameBtn').click();});
+updateAdminSelfIdentity();renderAdminLiveRoster();
 $('checkV6Btn').onclick=checkV6Schema;
 $('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem(ADMIN_SESSION_KEY,key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');startAdminPresence();$('dashboardConnectionState').textContent='Terhubung';await checkV6Schema();$('dashboardSchemaState').textContent=$('v6SchemaStatus').textContent;showDashboard();await refreshReviewBadge(false);}catch(e){stopAdminPresence();key='';sessionStorage.removeItem(ADMIN_SESSION_KEY);$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
 $('formFields').addEventListener('focusin',event=>{
@@ -2255,6 +2287,7 @@ function configureAdminStatusFilter(targetKind){
 configureAdminStatusFilter(kind);$('adminPublicationWrap').classList.toggle('hidden',!['films','ips'].includes(kind));
 document.querySelectorAll('.tab').forEach(b=>b.onclick=async()=>{
  clearTimeout(adminSearchTimer);
+ adminCurrentSection=adminLocationLabel(b.dataset.kind);setAdminWorkspaceLocation(adminCurrentSection);
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));
  closeEditor();
  if(b.dataset.kind==='dashboard'){$('knowledgePanel').classList.add('hidden');showDashboard();await refreshReviewBadge(false);return;}
