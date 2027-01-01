@@ -45,7 +45,7 @@ In Cloudflare Dashboard:
 6. Set the build output directory to `website`.
 7. Configure Pages environment variables before the first deployment:
    - `ANIMASIPAR_API_ORIGIN`: the HTTPS origin of the dedicated staging API Worker, never the production API.
-   - `ANIMASIPAR_TRUSTED_SITE_ORIGIN`: the exact Pages staging origin that the staging API is configured to trust. The current API source still hardcodes the production site origin, so do not deploy API-backed staging until that origin handling is made environment-aware.
+   - `ANIMASIPAR_TRUSTED_SITE_ORIGIN`: the exact HTTPS Pages staging origin, forwarded as the server-side `Origin` header to the staging API. Browser requests are same-origin with Pages, so the browser does not rely on cross-origin CORS access to the API Worker.
 8. Deploy and wait for the Pages deployment to complete.
 
 The exact Pages project name `animasipar` is required to obtain `https://animasipar.pages.dev`, if that name is available in the Cloudflare account. If it is unavailable, use a temporary unique project name for testing and do not rename or delete the current Workers.
@@ -57,9 +57,9 @@ The exact Pages project name `animasipar` is required to obtain `https://animasi
 - Public account registration, login, logout, and other state-changing actions are tested only against the dedicated staging API and staging D1.
 - Admin and Editor writes are tested only against the dedicated staging API and staging D1.
 - Public catalogue, search, film detail, organization, event, and other safe API reads work.
-- Admin collaboration WebSocket upgrade may be checked only if a valid staging-safe session is available; it is not a release gate while staging shares production auth.
+- Admin collaboration WebSocket upgrade must be verified with a staging-only Admin key and staging session before production promotion.
 - Cookies remain available on same-origin `/api` requests.
-- API health and database status report the dedicated staging D1 database, never production.
+- API health and authenticated database checks must succeed against the staging Worker. Confirm the staging Worker binding points to the staging D1 ID in Cloudflare; do not expose database IDs on public status endpoints.
 - No duplicate, missing, or changed D1 records are observed.
 - Browser console and network panel show no CORS, cookie, or mixed-content errors.
 
