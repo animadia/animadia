@@ -2004,7 +2004,9 @@ async function handleAdmin(request, env, db, url, origin) {
     return json({error:"Method not allowed"},405,origin);
   }
 
-  if (url.pathname === "/api/v1/admin/check" && request.method === "GET") {
+  if (url.pathname === "/api/v1/admin/check") {
+    if (request.method !== "GET") return json({ error: "Method not allowed" }, 405, origin);
+    if (!authorized(request, env)) return json({ error: "Unauthorized." }, 401, origin);
     return json({ ok: true, message: "Admin API terhubung. Versi AnimaSipar - Sistem v1." }, 200, origin);
   }
   if (url.pathname === "/api/v1/admin/system-status" && request.method === "GET") {
