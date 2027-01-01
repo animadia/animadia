@@ -4466,7 +4466,7 @@ export class AdminCollaborationHub {
       if(!await crypto.subtle.verify("HMAC",key,sig,new TextEncoder().encode(parts[0])))return new Response("Invalid collaboration ticket.",{status:401});
       const data=JSON.parse(atob(parts[0]));
       if(!data.sid||!data.color||Number(data.exp)<Date.now())return new Response("Expired collaboration ticket.",{status:401});
-      const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+      const pair=new globalThis.WebSocketPair(),client=pair[0],server=pair[1];
       this.state.acceptWebSocket(server);
       server.serializeAttachment({sid:String(data.sid),color:String(data.color),room:"",field:""});
       server.send(JSON.stringify({type:"ready",active_count:this.state.getWebSockets().length}));
