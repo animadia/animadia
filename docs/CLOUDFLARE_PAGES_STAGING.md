@@ -22,8 +22,8 @@ Before deploying anything:
 
 1. Create a new D1 database named `animasipar-staging` in Cloudflare. Copy its database ID into `api/wrangler.staging.jsonc`. It must not equal the production D1 ID.
 2. Create a new R2 bucket named `animasipar-staging-media`.
-3. Set `PUBLIC_SITE_ORIGIN` to the actual Pages staging hostname and `PUBLIC_API_ORIGIN` to the actual staging Worker `workers.dev` URL in the staging Wrangler config.
-4. Create separate random staging secrets for `ADMIN_API_KEY` and `ACCOUNT_PASSWORD_PEPPER`. Do not copy production secrets. `VISITOR_SALT` may also be set separately. Do not configure the production `GITHUB_TOKEN` or Knowledge Center admin token in staging.
+3. Keep `ISOLATED_STAGING` set to `true`. Set `PUBLIC_SITE_ORIGIN` to the actual Pages staging hostname and `PUBLIC_API_ORIGIN` to the actual staging Worker `workers.dev` URL in the staging Wrangler config. In isolated staging mode, missing or invalid origins fail closed rather than falling back to production URLs.
+4. Create separate random staging secrets for `ADMIN_API_KEY` and `ACCOUNT_PASSWORD_PEPPER`. Do not copy production secrets. `VISITOR_SALT` may also be set separately. Do not configure the production `GITHUB_TOKEN` or Knowledge Center admin token in staging. From the `api/` directory, set secrets with `npx wrangler secret put ADMIN_API_KEY --config wrangler.staging.jsonc`, then repeat for `ACCOUNT_PASSWORD_PEPPER` and (if used) `VISITOR_SALT`.
 5. Add Pages environment variables:
    - `ANIMASIPAR_API_ORIGIN`: the staging API Worker HTTPS origin.
    - `ANIMASIPAR_TRUSTED_SITE_ORIGIN`: the HTTPS Pages staging origin. This is forwarded server-side by the Pages Function; browser requests remain same-origin with Pages.
