@@ -11,7 +11,7 @@ Test the AnimaSipar static website on a Cloudflare Pages hostname (target: `anim
 - Build output directory: `website`.
 - Pages Functions source: `functions/` at the repository root.
 - `website/_routes.json` sends only `/api/*` through Pages Functions; static page and asset requests stay on the static asset path.
-- `functions/api/[[path]].js` proxies API calls to the existing `animasipar-api` Worker. It forwards request methods, headers, cookies, bodies, and WebSocket upgrades. It sets the established website Origin on the server-side request so the existing API CORS behavior remains compatible.
+- `functions/api/[[path]].js` proxies safe API reads to the existing `animasipar-api` Worker. It forwards GET/HEAD requests and WebSocket upgrades, and sets the established website Origin server-side so the existing API CORS behavior remains compatible. Staging is explicitly read-only: POST/PATCH/PUT/DELETE are rejected with HTTP 405 because this branch still uses the production API and D1 database.
 - Public HTML now uses same-origin `/api` requests. The staging homepage includes `noindex,nofollow`.
 
 ## Create the staging project
@@ -32,10 +32,10 @@ The exact Pages project name `animasipar` is required to obtain `https://animasi
 
 - Homepage and static assets load on desktop and mobile.
 - Catalogue search, film detail, organization, event, and public API reads work.
-- Account registration/login/session and logout work.
-- Admin authentication and all intended read/write operations work.
-- Visual Editor loads, saves, and previews changes.
-- Admin collaboration WebSocket upgrade works through the Pages proxy.
+- Public account registration, login, logout, and other state-changing actions are intentionally disabled on staging.
+- Admin and Editor pages may be inspected, but all API writes are intentionally blocked; do not attempt production data edits from staging.
+- Public catalogue, search, film detail, organization, event, and other safe API reads work.
+- Admin collaboration WebSocket upgrade may be checked only if a valid staging-safe session is available; it is not a release gate while staging shares production auth.
 - Cookies remain available on same-origin `/api` requests.
 - API health and database status still report the existing production database as connected.
 - No duplicate, missing, or changed D1 records are observed.
@@ -44,7 +44,8 @@ The exact Pages project name `animasipar` is required to obtain `https://animasi
 ## Safety and promotion
 
 - This branch is isolated; it does not change `main` or the current production Workers.
-- Do not point the current public domain to Pages until every acceptance check passes.
+- Staging API reads still reach the existing production API/D1, but the Pages proxy blocks state-changing HTTP methods. Some read endpoints may still update operational metadata or initialize existing schema inside the API.
+- Before production promotion, provision and test a separate staging D1/API if full account and Admin/Editor write testing is required. Do not point the current public domain to Pages until every acceptance check passes.
 - Do not change D1 bindings, database IDs, API secrets, or production migration history for this hosting test.
 - The staging homepage is marked `noindex,nofollow`; remove that directive only as part of a reviewed production promotion.
 - If a test fails, disable/delete only the Pages staging project. The existing `animasipar` and `animasipar-api` Workers remain the rollback path.
