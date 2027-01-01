@@ -3,3 +3,7 @@
 /amp / 301
 /amp/ / 301
 /amp.html / 301
+
+# Google discovered a stack-trace location as if it were a page URL.
+# Send that non-content URL to the canonical homepage.
+/:2378:57 / 301
