@@ -1268,7 +1268,7 @@ async function uploadMedia(request, env, db, origin) {
   try{
     await bucket.put(objectKey,file.stream(),{
       httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
-      customMetadata:{originalName:String(file.name||"file").replace(/[\\/\\\\u0000-\u001f]/g,"_").slice(0,180),uploadedAt:new Date().toISOString()}
+      customMetadata:{originalName:String(file.name||"file").replace(/[\/\\\u0000-\u001f]/g,"_").slice(0,180),uploadedAt:new Date().toISOString()}
     });
   }catch(error){
     console.error("R2 media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
