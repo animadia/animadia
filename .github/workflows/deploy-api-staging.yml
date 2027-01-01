@@ -1,0 +1,67 @@
+name: Deploy AnimaSipar staging API
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Setuju deploy hanya ke Worker staging (bukan produksi)"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: animasipar-api-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    if: ${{ inputs.confirm_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate staging-only configuration
+        run: |
+          node --check api/animasipar-api-worker-system-v1.js
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("api/wrangler.staging.jsonc", "utf8"));
+          const d1 = config.d1_databases?.find(item => item.binding === "DB");
+          const media = config.r2_buckets?.find(item => item.binding === "MEDIA");
+          if (config.name !== "animasipar-api-staging") throw new Error("Worker name must be animasipar-api-staging.");
+          if (!d1 || !/^[0-9a-f-]{36}$/i.test(d1.database_id) || d1.database_id === "f57550ac-a369-4c0e-9ff5-4c1a602f380c") {
+            throw new Error("Set a valid, separate staging D1 database_id; production D1 is forbidden.");
+          }
+          if (d1.database_name !== "animasipar-staging") throw new Error("D1 database_name must remain animasipar-staging.");
+          if (!media || media.bucket_name !== "animasipar-staging-media") throw new Error("MEDIA must use the dedicated staging R2 bucket.");
+          if (String(config.vars?.PUBLIC_API_ORIGIN || "").includes("REPLACE_WITH")) throw new Error("Set PUBLIC_API_ORIGIN to the actual staging Worker URL.");
+          if (String(config.vars?.PUBLIC_SITE_ORIGIN || "").includes("REPLACE_WITH")) throw new Error("Set PUBLIC_SITE_ORIGIN to the actual Pages staging URL.");
+          console.log("Staging isolation checks passed.");
+          NODE
+      - name: Require Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::GitHub secret CLOUDFLARE_API_TOKEN is required. Never paste the token into chat or commit it."
+            exit 1
+          fi
+      - name: Install Wrangler
+        working-directory: api
+        run: npm install --no-audit --no-fund
+
+      - name: Deploy staging API Worker only
+        working-directory: api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: "81fbf8e1b22b3a3ab6a115ff2a993582"
+        run: npx wrangler deploy --config wrangler.staging.jsonc
