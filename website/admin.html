@@ -1082,7 +1082,7 @@ async function refreshAdminPresence(){
 function startAdminPresence(){
  if(adminPresenceTimer)clearInterval(adminPresenceTimer);
  refreshAdminPresence();
- adminPresenceTimer=setInterval(refreshAdminPresence,20000);
+ adminPresenceTimer=setInterval(refreshAdminPresence,5000);
 }
 function stopAdminPresence(){
  if(adminPresenceTimer)clearInterval(adminPresenceTimer);
