@@ -86,7 +86,11 @@ jobs:
           }
           let failed = false;
           try {
-            const health = await get("/health");
+            const adminCheck = await fetch(base + "/api/v1/admin/check", { headers: { Accept: "application/json" } });
+          if (adminCheck.status !== 401) {
+            throw new Error("Admin check endpoint must reject requests without ADMIN_API_KEY; got HTTP " + adminCheck.status);
+          }
+          const health = await get("/health");
             if (health.ok !== true || health.database_binding !== "available") {
               throw new Error("API health check did not confirm the D1 binding: " + JSON.stringify(health));
             }
