@@ -1581,9 +1581,27 @@ html[data-theme="dark"][data-skin="ainaki"]{--bg:#141112;--panel:#1d191a;--panel
 .ip-cols button.active{background:var(--red);color:#fff}
 .ip-grid{display:grid;grid-template-columns:repeat(var(--ip-cols,3),minmax(0,1fr));gap:16px}
 .ip-card{display:flex;align-items:center;gap:14px;min-width:0;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--ink);cursor:pointer;transform-origin:50% 50%}
-.ip-card>[class^="ip-card-a"]{flex:0 0 38%;max-width:150px;aspect-ratio:1/1;object-fit:cover;border-radius:8px}
+.ip-art{position:relative;display:block;flex:0 0 38%;max-width:150px;aspect-ratio:1/1}
+.ip-art>[class^="ip-card-a"]{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.ip-cut{position:absolute;right:-4%;bottom:0;height:132%;max-width:108%;object-fit:contain;object-position:bottom right;pointer-events:none;opacity:0;transform:translate(-36%,22%) scale(.86);transform-origin:bottom center;filter:drop-shadow(0 8px 10px #0007);transition:opacity .35s ease-in,transform .55s cubic-bezier(.4,0,.2,1)}
+.ip-card:hover,.ip-card:focus-visible{z-index:3}
+.ip-card:hover .ip-cut,.ip-card:focus-visible .ip-cut{opacity:1;transform:none}
+.ip-peek{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;background:#000a}
+.ip-peek-box{position:relative;width:min(860px,100%);max-height:calc(100vh - 36px);overflow:auto;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;padding:24px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #0008}
+.ip-peek-owner{display:flex;align-items:center;gap:10px;margin-bottom:46px}
+.ip-peek-owner>span{display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;border-radius:50%!important;overflow:hidden;background:#fff;color:#222;font-weight:800}
+.ip-peek-owner img{width:100%;height:100%;object-fit:contain}
+.ip-peek .ip-art{max-width:none}
+.ip-peek .ip-cut{height:110%}
+.ip-peek-owner{position:relative;z-index:1}
+.ip-peek .ip-cut{opacity:1;transform:none;animation:ip-cut-in .6s cubic-bezier(.4,0,.2,1) .15s backwards}
+@keyframes ip-cut-in{from{opacity:0;transform:translate(-36%,22%) scale(.86)}}
+.ip-peek-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:8px;background:var(--soft);color:var(--ink);font-size:18px;cursor:pointer}
+.ip-peek h2{margin:6px 40px 10px 0}
+.ip-peek .ip-detail-facts{margin:18px 0}
+@media(prefers-reduced-motion:reduce){.ip-cut{transition:none}.ip-peek .ip-cut{animation:none}}
 .ip-card-body{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;overflow-wrap:anywhere}
-.ip-card>span[class^="ip-card-a"]{display:flex;align-items:flex-end;padding:10px;overflow:hidden;background:linear-gradient(160deg,var(--red2),#241318);color:#fff;font-weight:800;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.ip-art>span[class^="ip-card-a"]{display:flex;align-items:flex-end;padding:10px;overflow:hidden;background:linear-gradient(160deg,var(--red2),#241318);color:#fff;font-weight:800;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
 .ip-card-kicker,.ip-card small{font-size:11px;color:var(--muted)}
 .ip-card b{font-size:15px;line-height:1.3}
 .ip-status-badge{font-style:normal;font-size:10px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--ink)}
@@ -1598,10 +1616,11 @@ html[data-theme="dark"][data-skin="ainaki"]{--bg:#141112;--panel:#1d191a;--panel
 .ip-fact small{color:var(--muted)}
 .ip-source-link{display:block;margin:16px 0;color:var(--red)}
 @media(max-width:1000px){.ip-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-cols{display:none}}
-@media(max-width:600px){.ip-grid{grid-template-columns:1fr}.ip-detail-layout{grid-template-columns:1fr}}
+@media(max-width:600px){.ip-peek-box{grid-template-columns:1fr}.ip-grid{grid-template-columns:1fr}.ip-detail-layout{grid-template-columns:1fr}}
 </style><style id="ainaki-shape">
 html[data-skin="ainaki"] *,html[data-skin="ainaki"] *::before,html[data-skin="ainaki"] *::after{border-radius:0!important}
 html[data-skin="ainaki"] :is(.directory-logo.logo-small,.directory-logo.film-mark),html[data-skin="ainaki"] :is(.directory-logo.logo-small,.directory-logo.film-mark)>*{border-radius:50%!important}
+html[data-skin="ainaki"] .ip-peek-owner>span{border-radius:50%!important}
 html[data-skin="ainaki"] *:not(:focus-visible){outline:0!important;border-color:transparent!important}
 html[data-skin="ainaki"] :is(body,button,input,select,textarea,h1,h2,h3,h4,p,a,span,b,small,label,div){font-family:Poppins,"Segoe UI",system-ui,sans-serif!important;letter-spacing:.045em!important}
 html[data-skin="ainaki"] body{line-height:1.8}
@@ -2556,7 +2575,7 @@ function App() {
     const [page, setPage] = useState(() => readAppRoute().page), [query, setQuery] = useState(() => readAppRoute().query);
     const [selectedIpSlug,setSelectedIpSlug]=useState(()=>readAppRoute().ipSlug||'');
     const [ipRecords,setIpRecords]=useState([]),[ipLoading,setIpLoading]=useState(false),[ipError,setIpError]=useState('');
-    const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipStatusFilter,setIpStatusFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name'),[ipCols,setIpCols]=useState(()=>{try{return localStorage.getItem('animasipar_ip_cols')==='2'?2:3;}catch{return 3;}});
+    const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipStatusFilter,setIpStatusFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name'),[ipPeek,setIpPeek]=useState(null),[ipCols,setIpCols]=useState(()=>{try{return localStorage.getItem('animasipar_ip_cols')==='2'?2:3;}catch{return 3;}});
     const [activeFlashbackYear,setActiveFlashbackYear] = useState(null);
     const [filmVisibleCount,setFilmVisibleCount] = useState(48);
     const filmLoadMoreRef = useRef(null);
@@ -3087,6 +3106,26 @@ function App() {
     const festivalDirectoryCandidates = DB.festivals.filter(event => !verifiedFestivalNames.has(norm(event['Nama Festival / Platform'])));
     // Ayunan selalu diselesaikan sampai diam, juga saat kursor sudah keluar.
     const swingCard=event=>{const card=event.currentTarget;if(event.pointerType!=='mouse'||!card.animate||card.getAnimations().length||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;card.animate([0,3,-2,1,-0.4,0].map(deg=>({transform:'rotate('+deg+'deg)'})),{duration:1300,easing:'ease-in-out'});};
+    const ipArt=ip=>React.createElement("span",{className:"ip-art"},
+      ip.poster_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},ip.ip_name),
+      ip.banner_url?React.createElement("img",{className:"ip-cut",src:ip.banner_url,alt:"",loading:"lazy",decoding:"async",onError:event=>{event.currentTarget.style.display='none';}}):null);
+    // Overlay membesar dari posisi kartu yang diklik menuju tengah layar.
+    const openPeek=(ip,card)=>{setIpPeek({ip,from:card.getBoundingClientRect()});};
+    const growPeek=box=>{if(!box||box.dataset.grown||!ipPeek)return;box.dataset.grown='1';box.focus();if(!box.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const to=box.getBoundingClientRect(),from=ipPeek.from;box.animate([{transformOrigin:'0 0',transform:'translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px) scale('+(from.width/to.width)+','+(from.height/to.height)+')',opacity:.3},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)'});};
+    const renderPeek=()=>{const ip=ipPeek.ip,owner=[...(DB.studios||[]),...(DB.campuses||[]),...(DB.communities||[])].find(o=>ip.owner_organization_id&&String(o.organizationId||'')===String(ip.owner_organization_id)),ownerName=ip.owner_organization_name||ip.creator_name||'';
+      const facts=[["Bentuk karya",ipWorkFormatLabels[ip.work_format]||ip.work_format],["Jenis",ip.ip_type],["Kategori",ip.ip_category],["Tahun rilis pertama",ip.first_release_year],["Kreator",ip.creator_name],["Pemegang hak (menurut sumber)",ip.rights_holder_name]].filter(([,value])=>value);
+      return React.createElement("div",{className:"ip-peek",onClick:event=>{if(event.target===event.currentTarget)setIpPeek(null);},onKeyDown:event=>{if(event.key==='Escape')setIpPeek(null);}},
+        React.createElement("div",{className:"ip-peek-box",role:"dialog","aria-modal":true,"aria-label":ip.ip_name,tabIndex:-1,ref:growPeek,key:ip.ip_id},
+          React.createElement("button",{type:"button",className:"ip-peek-close","aria-label":"Tutup",onClick:()=>setIpPeek(null)},"×"),
+          React.createElement("div",null,
+            ownerName?React.createElement("div",{className:"ip-peek-owner"},React.createElement("span",null,owner?.logoUrl?React.createElement("img",{src:owner.logoUrl,alt:""}):ownerName.slice(0,1).toUpperCase()),React.createElement("b",null,ownerName)):React.createElement("div",{className:"ip-peek-owner"}),
+            ipArt(ip)),
+          React.createElement("div",null,
+            React.createElement("h2",null,ip.ip_name),
+            ipStageLabel(ip.ip_stage)?React.createElement("span",{className:"ip-status-badge"},ipStageLabel(ip.ip_stage)):null,
+            React.createElement("p",null,ip.description||"Deskripsi belum tercatat."),
+            React.createElement("section",{className:"ip-detail-facts"},facts.map(([label,value])=>React.createElement("div",{className:"ip-fact",key:label},React.createElement("small",null,label),React.createElement("b",null,value)))),
+            React.createElement("button",{type:"button",className:"ip-back",onClick:()=>{setIpPeek(null);go('ips',{slug:ip.ip_slug});}},"Buka halaman lengkap"))));};
     const ipStageLabel=stage=>{const text=String(stage||'').trim();return ({'sudah dianimasikan':'Sudah Beranimasi','pengembangan':'Dalam Pengembangan','produksi':'Sedang Diproduksi','konsep':'Tahap Konsep','sudah rilis':'Sudah Rilis'})[text.toLowerCase()]||text;};
     const selectedIpRecord=selectedIpSlug?ipRecords.find(ip=>String(ip.ip_slug||'')===selectedIpSlug):null;
     const ipStages=[...new Set(ipRecords.map(ip=>String(ip.ip_stage||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
@@ -4337,6 +4376,7 @@ function App() {
                     React.createElement("p", null, "Film yang kamu buka akan muncul di sini."),
                     React.createElement("button", { className: "action", onClick: () => go('films') }, "Jelajahi film"))),
 
+            page === 'ips' && !selectedIpSlug && ipPeek && renderPeek(),
             page === 'ips' && React.createElement(React.Fragment,null,
               !selectedIpSlug ? React.createElement(React.Fragment,null,
                 React.createElement("section",{className:"page-intro ip-page-intro"},
@@ -4355,8 +4395,8 @@ function App() {
                   React.createElement("button",{type:"button",className:"ip-reset",onClick:()=>{setIpSearchTerm('');setIpStageFilter('Semua');setIpCategoryFilter('Semua');setIpStatusFilter('Semua');setIpSort('name');}},"Reset")))),
                 ipLoading?React.createElement("div",{className:"ip-empty"},"Memuat Arsip IP…"):
                 ipError?React.createElement("div",{className:"ip-empty",role:"alert"},ipError):
-                filteredIpRecords.length?React.createElement(React.Fragment,null,React.createElement("div",{className:"ip-cols",role:"group","aria-label":"Jumlah kolom"},[2,3].map(n=>React.createElement("button",{key:n,type:"button",className:ipCols===n?"active":"","aria-pressed":ipCols===n,onClick:()=>{setIpCols(n);try{localStorage.setItem("animasipar_ip_cols",String(n));}catch{}}},n+" kolom"))),React.createElement("div",{className:"ip-grid",style:{"--ip-cols":ipCols}},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onPointerEnter:swingCard,onClick:()=>go('ips',{slug:ip.ip_slug})},
-                  ip.poster_url||ip.banner_url?React.createElement("img",{className:"ip-card-art",src:ip.poster_url||ip.banner_url,alt:ip.poster_alt_text||("Visual "+ip.ip_name),loading:"lazy",decoding:"async"}):React.createElement("span",{className:"ip-card-art ip-card-placeholder","aria-hidden":true},ip.ip_name),
+                filteredIpRecords.length?React.createElement(React.Fragment,null,React.createElement("div",{className:"ip-cols",role:"group","aria-label":"Jumlah kolom"},[2,3].map(n=>React.createElement("button",{key:n,type:"button",className:ipCols===n?"active":"","aria-pressed":ipCols===n,onClick:()=>{setIpCols(n);try{localStorage.setItem("animasipar_ip_cols",String(n));}catch{}}},n+" kolom"))),React.createElement("div",{className:"ip-grid",style:{"--ip-cols":ipCols}},filteredIpRecords.map(ip=>React.createElement("button",{type:"button",className:"ip-card",key:ip.ip_id,onPointerEnter:swingCard,onClick:event=>openPeek(ip,event.currentTarget)},
+                  ipArt(ip),
                   React.createElement("span",{className:"ip-card-body"},
                     React.createElement("span",{className:"ip-card-kicker"},ip.ip_category||"Kategori belum tercatat"),
                     React.createElement("b",null,ip.ip_name),
