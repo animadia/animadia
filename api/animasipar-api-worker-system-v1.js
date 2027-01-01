@@ -1,6 +1,22 @@
 const SITE_ORIGIN = "https://animasipar.augies270.workers.dev";
 const API_ORIGIN = "https://animasipar-api.augies270.workers.dev";
 
+function configuredOrigin(value, fallback) {
+  try {
+    const url = new URL(String(value || fallback));
+    if (url.protocol !== "https:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) return fallback;
+    return url.origin;
+  } catch {
+    return fallback;
+  }
+}
+function publicSiteOrigin(env) {
+  return configuredOrigin(env.PUBLIC_SITE_ORIGIN, SITE_ORIGIN);
+}
+function publicApiOrigin(env) {
+  return configuredOrigin(env.PUBLIC_API_ORIGIN, API_ORIGIN);
+}
+
 const TABLES = {
   films: {
     table: "films", id: "film_id", entity: "film", assetColumn: "poster_asset_id", assetRole: "poster",
@@ -539,10 +555,10 @@ async function listAdminRows(db, kind, url) {
   const summary=kind==="films"&&!page.all?await adminFilmSummary(db):null;
   return {summary,results,total,page:page.all?1:page.page,page_size:page.all?results.length:page.limit,all:page.all};
 }
-async function saveMetadata(db, kind, id, body) {
+async function saveMetadata(db, kind, id, body, env) {
   const cfg = TABLES[kind];
   if (kind === "films") {
-    await saveV7Film(db, id, body);
+    await saveV7Film(db, id, body, env);
     await saveArchiveFilmMetadata(db,id,body);
   }
   if (kind === "organizations") await saveArchiveOrganizationMetadata(db,id,body);
@@ -579,13 +595,13 @@ const POSTER_MIGRATION_LINK_SQL = [
   "))"
 ].join(" AND ");
 
-function posterIsArchivedPath(value) {
+function posterIsArchivedPath(value, env) {
   const raw = String(value || "").split(/[?#]/, 1)[0];
   const localPath = /^\/assets\/posters\/(?:undated|(?:18|19|20|21|22)\d{2})\/[a-z0-9][a-z0-9._-]{0,100}\.(?:png|jpg|webp)$/i;
   if (localPath.test(raw)) return true;
   try {
     const parsed = new URL(raw);
-    return parsed.origin === SITE_ORIGIN && localPath.test(parsed.pathname);
+    return parsed.origin === publicSiteOrigin(env) && localPath.test(parsed.pathname);
   } catch {
     return false;
   }
@@ -892,7 +908,7 @@ async function handlePosterMigrationScan(env, db, url, origin) {
     " AND m.public_url IS NOT NULL AND TRIM(m.public_url)<>''" +
     " AND m.public_url NOT LIKE '/assets/posters/%' AND m.public_url NOT LIKE ?" + skipSql;
   try {
-    const sitePattern = SITE_ORIGIN + "/assets/posters/%";
+    const sitePattern = publicSiteOrigin(env) + "/assets/posters/%";
     const count = await db.prepare("SELECT COUNT(DISTINCT m.asset_id) AS total" + baseSql)
       .bind(sitePattern, ...stagedIds).first();
     const diagnostics = await db.prepare(
@@ -982,7 +998,7 @@ async function handlePosterMigrationStage(request, env, db, origin) {
         results.push({ asset_id: assetId, status: "skipped", message: "Poster tidak lagi memenuhi syarat film publik dan media yang disetujui." });
         continue;
       }
-      if (posterIsArchivedPath(row.public_url)) {
+      if (posterIsArchivedPath(row.public_url, env)) {
         results.push({ asset_id: assetId, status: "already_archived", message: "Poster sudah menggunakan path GitHub." });
         continue;
       }
@@ -1274,7 +1290,7 @@ async function uploadMedia(request, env, db, origin) {
     console.error("R2 media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
     return json({error:"Penyimpanan file gagal. Coba lagi."},502,origin);
   }
-  const publicUrl=API_ORIGIN+"/media/"+objectKey;
+  const publicUrl=publicApiOrigin(env)+"/media/"+objectKey;
   let assetId=null;
   if(kind){
     const prior=await db.prepare(`SELECT ${TABLES[kind].assetColumn} AS asset_id FROM ${TABLES[kind].table} WHERE ${TABLES[kind].id}=?`).bind(entityId).first();
@@ -1340,11 +1356,11 @@ async function assetBackupReady(db) {
 async function assetBackupBytes(env, publicUrl) {
   const url = String(publicUrl || "");
   let path = url;
-  if (url.startsWith(SITE_ORIGIN + "/")) path = url.slice(SITE_ORIGIN.length);
+  if (url.startsWith(publicSiteOrigin(env) + "/")) path = url.slice(publicSiteOrigin(env).length);
   let bytes;
-  if (url.startsWith(API_ORIGIN + "/media/")) {
+  if (url.startsWith(publicApiOrigin(env) + "/media/")) {
     if (!env.MEDIA) throw new Error("Penyimpanan R2 belum aktif.");
-    const object = await env.MEDIA.get(url.slice((API_ORIGIN + "/media/").length).split(/[?#]/)[0]);
+    const object = await env.MEDIA.get(url.slice((publicApiOrigin(env) + "/media/").length).split(/[?#]/)[0]);
     if (!object) throw new Error("File tidak ditemukan di R2.");
     if (object.size > POSTER_MIGRATION_MAX_BYTES) throw new Error("File lebih dari 1 MB.");
     bytes = new Uint8Array(await object.arrayBuffer());
@@ -2261,7 +2277,7 @@ async function handleAdmin(request, env, db, url, origin) {
       const publicUrl=Object.prototype.hasOwnProperty.call(body,"public_url")?String(body.public_url||"").trim():String(asset.public_url||"");
       const sourceUrl=Object.prototype.hasOwnProperty.call(body,"source_url")?String(body.source_url||"").trim():String(asset.source_url||"");
       const altText=Object.prototype.hasOwnProperty.call(body,"alt_text")?String(body.alt_text||"").trim():String(asset.alt_text||"");
-      const urlProblem=publicUrl&&!posterIsArchivedPath(publicUrl)?imageReferenceUrlProblem(publicUrl):"";
+      const urlProblem=publicUrl&&!posterIsArchivedPath(publicUrl, env)?imageReferenceUrlProblem(publicUrl):"";
       if(urlProblem) return json({error:urlProblem},400,origin);
       if(sourceUrl&&!validHttps(sourceUrl)) return json({error:"URL sumber harus menggunakan HTTPS."},400,origin);
       if(altText.length>500) return json({error:"Alt text maksimal 500 karakter."},400,origin);
@@ -2289,7 +2305,7 @@ async function handleAdmin(request, env, db, url, origin) {
     if(approval==="approved"){
       const archivedPoster = asset.entity_type==="film" && asset.asset_role==="poster" &&
         String(asset.storage_key||"").startsWith("github:website/assets/posters/") &&
-        posterIsArchivedPath(asset.public_url);
+        posterIsArchivedPath(asset.public_url, env);
       const imageProblem=archivedPoster?"":imageReferenceUrlProblem(asset.public_url||asset.source_url);
       if(imageProblem) return json({error:imageProblem},409,origin);
     }
@@ -2814,7 +2830,7 @@ async function handleAdmin(request, env, db, url, origin) {
     const columns = Object.keys(data);
     const placeholders = columns.map(() => "?").join(",");
     await db.prepare(`INSERT INTO ${cfg.table} (${columns.join(",")}) VALUES (${placeholders})`).bind(...columns.map(k => data[k])).run();
-    await saveMetadata(db, kind, newId, body);
+    await saveMetadata(db, kind, newId, body, env);
     return json({ ok: true, id: newId, changes: 1 }, 201, origin);
   }
 
@@ -2835,7 +2851,7 @@ async function handleAdmin(request, env, db, url, origin) {
       const sets = fields.map(f => `${f}=?`).concat(["updated_at=CURRENT_TIMESTAMP"]).join(",");
       await db.prepare(`UPDATE ${cfg.table} SET ${sets} WHERE ${cfg.id}=?`).bind(...fields.map(f => data[f]), id).run();
     }
-    await saveMetadata(db, kind, id, body);
+    await saveMetadata(db, kind, id, body, env);
     const archiveMetadataChanged=kind==="films"&&["studio_social_handle","creator_social_handle","poster_reference_notes","trailer_reference_notes","creator_profile_username","creator_person_id","studio_organization_id","studio_profile_slug"].some(k=>Object.prototype.hasOwnProperty.call(body,k));
     if (!fields.length && !archiveMetadataChanged && !Object.prototype.hasOwnProperty.call(body,cfg.assetUrl) && !Object.prototype.hasOwnProperty.call(body,"source_url") && !V7_KEYS.some(k => k in body)) {
       return json({ error: "Tidak ada field yang diperbarui." }, 400, origin);
@@ -3176,7 +3192,7 @@ function parseVideo(u) {
   return v ? { provider: "vimeo", embed: "https://player.vimeo.com/video/" + v[1] } : null;
 }
 
-async function saveV7Film(db, filmId, body) {
+async function saveV7Film(db, filmId, body, env) {
   if (!V7_KEYS.some(k => k in body)) return;
   await ensureV7(db);
   const f = await db.prepare("SELECT title FROM films WHERE film_id=?").bind(filmId).first();
@@ -3193,7 +3209,7 @@ async function saveV7Film(db, filmId, body) {
   else if (has("video_url")) {
     const parsed = parseVideo(body.video_url);
     const direct = !parsed && validHttps(body.video_url) &&
-      String(body.video_url).startsWith(API_ORIGIN + "/media/animasipar-media/") &&
+      String(body.video_url).startsWith(publicApiOrigin(env) + "/media/animasipar-media/") &&
       /\.(mp4|webm|mov)(?:[?#].*)?$/i.test(String(body.video_url))
       ? { provider:"other", embed:String(body.video_url) } : null;
     const v = parsed || direct;
@@ -4334,7 +4350,7 @@ async function archiveEligibleMedia(env,db) {
       }
       continue;
     }
-    const publicUrl=API_ORIGIN+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
+    const publicUrl=publicApiOrigin(env)+"/media/"+saved.key.split("/").map(encodeURIComponent).join("/");
     await db.batch([
       db.prepare("UPDATE media_assets SET storage_key=?,public_url=?,mime_type=?,file_size_bytes=?,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(saved.key,publicUrl,saved.mime,saved.size,asset.asset_id),
       db.prepare("UPDATE v8_media_archive_jobs SET archive_status='archived',archived_at=CURRENT_TIMESTAMP,last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE asset_id=?").bind(asset.asset_id)
