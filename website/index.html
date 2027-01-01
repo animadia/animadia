@@ -2154,7 +2154,7 @@ body:has(.org-profile-backdrop,.overlay) #animasipar-siparaloka-widget{display:n
 /* AnimaSipar live D1 sync: keeps the 548-title source catalogue and adds verified database records. */
 window.ANIMASIPAR_SYNC_PROMISE = (async function () {
   if(new URLSearchParams(location.search).get('animasipar-editor')==='1') return;
-  const PREVIEW_READ_ONLY = location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev';
+  const PREVIEW_READ_ONLY = ((location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev') || location.hostname.endsWith('.pages.dev'));
     // Keep branch previews from sending test submissions or account actions to the live API.
     const API = PREVIEW_READ_ONLY ? '' : '';
   const norm = value => String(value || '').trim().toLocaleLowerCase('id');
@@ -2809,7 +2809,7 @@ function App() {
       const near=buttons.reduce((best,b)=>{const r=b.getBoundingClientRect();const d=Math.abs(event.clientY-(r.top+r.height/2));return !best||d<best.d?{d,year:b.dataset.year}:best;},null);
       if(near)jumpToFlashbackYear(near.year,true);
     };
-    const PREVIEW_READ_ONLY = EDITOR_PREVIEW || (location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev');
+    const PREVIEW_READ_ONLY = EDITOR_PREVIEW || (((location.hostname.endsWith('.workers.dev') && location.hostname !== 'animasipar.augies270.workers.dev') || location.hostname.endsWith('.pages.dev')));
     const API = PREVIEW_READ_ONLY ? '' : '';
     const fkey = t => norm(t).replace(/ /g, '-').slice(0, 120);
     const vid = (() => { let v = readStore('animasipar.vid', null); if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); saveStore('animasipar.vid', v); } return v; })();
