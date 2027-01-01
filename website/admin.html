@@ -603,6 +603,8 @@ main.wrap{
   #workspace .review-grid{grid-template-columns:1fr}
 }
 
+/* Remote admin focus is indicated only by colored outlines. */
+#formFields .admin-remote-active-field{position:relative;z-index:1}
 </style><style id="admin-operations-workspace">
 :root{--admin-sidebar:258px;--admin-gap:22px}
 body{font-size:15px;line-height:1.55}
@@ -1066,27 +1068,90 @@ async function request(path,options={}){
  return data;
 }
 const ADMIN_PRESENCE_SESSION_ID=(crypto.randomUUID?crypto.randomUUID():('admin_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)));
-let adminPresenceTimer=null;
-async function refreshAdminPresence(){
+let adminCollaborationSocket=null,adminCollaborationRetry=null,adminCollaborationRoom='',adminPublishedField='',adminRemoteFields=new Map();
+function updateAdminPresenceCount(count){
+ $('adminPresenceLabel').textContent='Admin aktif: '+Number(count||0);
+ $('adminPresenceStatus').classList.remove('presence-error');
+}
+function renderRemoteAdminFields(){
+ const root=$('formFields');if(!root)return;
+ root.querySelectorAll('.admin-remote-active-field').forEach(el=>{
+  el.classList.remove('admin-remote-active-field');
+  el.style.removeProperty('outline');el.style.removeProperty('outline-offset');el.style.removeProperty('box-shadow');
+ });
+ const grouped=new Map();
+ for(const state of adminRemoteFields.values()){
+  if(state.room!==adminCollaborationRoom||!state.field)continue;
+  if(!grouped.has(state.field))grouped.set(state.field,[]);
+  grouped.get(state.field).push(state.color);
+ }
+ for(const [field,colors] of grouped){
+  for(const el of root.querySelectorAll('input[name],textarea[name],select[name]')){
+   if(el.name!==field)continue;
+   el.classList.add('admin-remote-active-field');
+   el.style.outline='2px solid '+colors[0];el.style.outlineOffset='2px';
+   el.style.boxShadow=colors.slice(1).map((color,index)=>'0 0 0 '+(5+index*3)+'px '+color).join(',');
+  }
+ }
+}
+function sendAdminCollaboration(message){
+ if(adminCollaborationSocket?.readyState===WebSocket.OPEN)adminCollaborationSocket.send(JSON.stringify(message));
+}
+function watchAdminFieldRoom(){
+ const cfg=configs[kind],recordId=editing&&cfg?.id?editing[cfg.id]:null;
+ adminCollaborationRoom=recordId?String(kind)+':'+String(recordId):'';
+ adminRemoteFields.clear();renderRemoteAdminFields();
+ sendAdminCollaboration({type:'watch',room:adminCollaborationRoom});adminPublishedField='';
+}
+function publishAdminActiveField(field){
+ const next=String(field||'');if(next===adminPublishedField)return;
+ adminPublishedField=next;sendAdminCollaboration({type:next?'focus':'blur',field:next});
+}
+function handleAdminCollaborationMessage(event){
+ let data;try{data=JSON.parse(event.data);}catch{return;}
+ if(data.type==='ready'||data.type==='presence'){updateAdminPresenceCount(data.active_count);return;}
+ if(data.type==='snapshot'){
+  if(data.room!==adminCollaborationRoom)return;
+  adminRemoteFields.clear();
+  for(const item of data.fields||[])adminRemoteFields.set(item.sid,{room:data.room,field:item.field,color:item.color});
+  renderRemoteAdminFields();return;
+ }
+ if(data.type==='field'&&data.room===adminCollaborationRoom){
+  adminRemoteFields.set(data.sid,{room:data.room,field:data.field,color:data.color});renderRemoteAdminFields();return;
+ }
+ if(data.type==='field-clear'){adminRemoteFields.delete(data.sid);renderRemoteAdminFields();}
+}
+async function connectAdminCollaboration(){
  if(!key)return;
  try{
-  const data=await request('/api/v1/admin/presence',{method:'POST',body:JSON.stringify({session_id:ADMIN_PRESENCE_SESSION_ID})});
-  $('adminPresenceLabel').textContent='Admin aktif: '+Number(data.active_count||0);
-  $('adminPresenceStatus').classList.remove('presence-error');
+  const ticket=await request('/api/v1/admin/collaboration-ticket',{method:'POST',body:'{}'});
+  if(!key)return;
+  const socketUrl=API.replace(/^https:/,'wss:').replace(/^http:/,'ws:')+'/api/v1/admin/collaboration?ticket='+encodeURIComponent(ticket.ticket);
+  const socket=new WebSocket(socketUrl);adminCollaborationSocket=socket;
+  socket.onmessage=handleAdminCollaborationMessage;
+  socket.onopen=()=>{if(adminCollaborationSocket===socket)watchAdminFieldRoom();};
+  socket.onerror=()=>{$('adminPresenceLabel').textContent='Admin aktif: —';$('adminPresenceStatus').classList.add('presence-error');};
+  socket.onclose=()=>{
+   if(adminCollaborationSocket!==socket)return;
+   adminCollaborationSocket=null;adminRemoteFields.clear();renderRemoteAdminFields();
+   if(key){$('adminPresenceLabel').textContent='Admin aktif: —';$('adminPresenceStatus').classList.add('presence-error');clearTimeout(adminCollaborationRetry);adminCollaborationRetry=setTimeout(connectAdminCollaboration,4000);}
+  };
  }catch(error){
-  $('adminPresenceLabel').textContent='Admin aktif: —';
-  $('adminPresenceStatus').classList.add('presence-error');
-  console.warn('Admin presence heartbeat unavailable:',error.message);
+  $('adminPresenceLabel').textContent='Admin aktif: —';$('adminPresenceStatus').classList.add('presence-error');
+  console.warn('Admin collaboration unavailable:',error.message);
+  if(key){clearTimeout(adminCollaborationRetry);adminCollaborationRetry=setTimeout(connectAdminCollaboration,8000);}
  }
 }
 function startAdminPresence(){
- if(adminPresenceTimer)clearInterval(adminPresenceTimer);
- refreshAdminPresence();
- adminPresenceTimer=setInterval(refreshAdminPresence,5000);
+ clearTimeout(adminCollaborationRetry);
+ if(adminCollaborationSocket){adminCollaborationSocket.close();adminCollaborationSocket=null;}
+ connectAdminCollaboration();
 }
 function stopAdminPresence(){
- if(adminPresenceTimer)clearInterval(adminPresenceTimer);
- adminPresenceTimer=null;
+ clearTimeout(adminCollaborationRetry);adminCollaborationRetry=null;
+ if(adminCollaborationSocket){const socket=adminCollaborationSocket;adminCollaborationSocket=null;socket.close();}
+ adminRemoteFields.clear();adminCollaborationRoom='';adminPublishedField='';renderRemoteAdminFields();
+ $('adminPresenceLabel').textContent='Admin aktif: —';
 }
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const ADMIN_TABLE_COLUMNS={
@@ -1440,11 +1505,11 @@ function updatePreviews(changedName=null){
  if(!changedName||changedName==='poster_reference_notes')renderPosterReferenceCandidates();
 }
 function previewSelectedFile(fileName,file){const nameBox=$('fn_'+fileName);if(nameBox)nameBox.textContent=file?file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB':'Belum ada file dipilih';const map={poster_file:'poster_url',logo_file:'logo_url',banner_file:'banner_url'};const target=map[fileName];if(!target||!file)return;const box=$('pv_'+target);if(!box)return;const url=URL.createObjectURL(file);box.innerHTML=`<img src="${url}" alt="Pratinjau file yang dipilih">`;}
-function closeEditor(){for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();imagePreviewStatus.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;}
+function closeEditor(){publishAdminActiveField('');sendAdminCollaboration({type:'watch',room:''});adminCollaborationRoom='';adminRemoteFields.clear();renderRemoteAdminFields();for(const timer of imagePreviewTimers.values())clearTimeout(timer);imagePreviewTimers.clear();imagePreviewStatus.clear();$('editorBackdrop').classList.add('hidden');document.body.classList.remove('modal-open');editing=null;}
 function openEditor(row=null){
  editing=row;$('editorTitle').textContent=(row?'Edit ':'Tambah ')+configs[kind].singular;
  $('formFields').innerHTML=configs[kind].fields.map(meta=>fieldMarkup(meta,row?.[meta[0]]??(meta[0]==='verification_status'?'needs_review':meta[0]==='publication_status'?'draft':meta[0]==='ticket_status'?'unknown':meta[0]==='status'?'needs_review':''))).join('');
- $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));
+ $('editorBackdrop').classList.remove('hidden');document.body.classList.add('modal-open');$('formFields').querySelectorAll('input,textarea').forEach(el=>{el.addEventListener('input',()=>updatePreviews(el.name));if(el.type==='file')el.addEventListener('change',()=>previewSelectedFile(el.name,el.files?.[0]));});$('formFields').querySelectorAll('[data-clear-field]').forEach(btn=>btn.addEventListener('click',()=>{const input=$('f_'+btn.dataset.clearField);if(input){input.value='__CLEAR__';updatePreviews();}}));updatePreviews();initArchiveSearchPickers();mountDatePickers($('formFields'));watchAdminFieldRoom();
 }
 function readPref(name){try{return localStorage.getItem('animasipar_admin_'+name);}catch{return null;}}
 function writePref(name,value){try{localStorage.setItem('animasipar_admin_'+name,value);}catch{}}
@@ -1523,6 +1588,18 @@ document.querySelectorAll('[data-dashboard-go]').forEach(button=>button.addEvent
 }));
 $('checkV6Btn').onclick=checkV6Schema;
 $('connectBtn').onclick=async()=>{const entered=$('apiKey').value.trim();if(!entered){status('Masukkan Admin API Key dahulu.','bad');return;}key=entered;try{const data=await request('/api/v1/admin/check');sessionStorage.setItem(ADMIN_SESSION_KEY,key);$('workspace').classList.remove('hidden');status(data.message||'Terhubung ke API admin.','ok');startAdminPresence();$('dashboardConnectionState').textContent='Terhubung';await checkV6Schema();$('dashboardSchemaState').textContent=$('v6SchemaStatus').textContent;showDashboard();await refreshReviewBadge(false);}catch(e){stopAdminPresence();key='';sessionStorage.removeItem(ADMIN_SESSION_KEY);$('workspace').classList.add('hidden');status('Gagal terhubung: '+e.message,'bad');}};
+$('formFields').addEventListener('focusin',event=>{
+ const el=event.target;
+ if(!el?.name||el.type==='hidden'||el.type==='file'||!adminCollaborationRoom)return;
+ publishAdminActiveField(el.name);
+});
+$('formFields').addEventListener('focusout',()=>{
+ queueMicrotask(()=>{
+  const active=$('formFields').contains(document.activeElement)?document.activeElement:null;
+  if(active?.name&&active.type!=='hidden'&&active.type!=='file')publishAdminActiveField(active.name);
+  else publishAdminActiveField('');
+ });
+});
 $('newBtn').onclick=()=>openEditor();$('cancelBtn').onclick=closeEditor;$('closeEditor').onclick=closeEditor;
 $('editorBackdrop').addEventListener('click',e=>{if(e.target===$('editorBackdrop'))closeEditor();});
 async function uploadAdminFile(file,metadata={}){
