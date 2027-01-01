@@ -55,7 +55,8 @@ jobs:
           if (!proxy.includes("return new Response") || !proxy.includes("status: 503") || proxy.includes("animasipar-api.augies270.workers.dev")) {
             throw new Error("Pages API proxy must fail closed and must not contain the production API origin.");
           }
-          if (/PREVIEW_READ_ONLY[^;]*pages\\.dev/.test(site)) {
+          const previewGuards = site.split("\n").filter(line => line.includes("const PREVIEW_READ_ONLY"));
+          if (previewGuards.some(line => line.includes("pages.dev"))) {
             throw new Error("Pages staging must be allowed to exercise its isolated API.");
           }
           console.log("Isolated Pages/API staging configuration checks passed.");
