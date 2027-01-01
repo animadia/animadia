@@ -34,6 +34,33 @@ jobs:
       - name: Check Wrangler Preview configuration
         run: node -e "const fs=require('fs'); for (const file of ['wrangler.jsonc','api/wrangler.jsonc']) { const config=JSON.parse(fs.readFileSync(file,'utf8')); if (!config.previews || typeof config.previews !== 'object') throw new Error(file + ' is missing a previews block'); if (config.preview_urls !== true) throw new Error(file + ' must enable preview_urls'); }"
 
+      - name: Check isolated Cloudflare Pages staging configuration
+        run: |
+          node --check 'functions/api/[[path]].js'
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const config = JSON.parse(fs.readFileSync("api/wrangler.staging.jsonc", "utf8"));
+          const proxy = fs.readFileSync("functions/api/[[path]].js", "utf8");
+          const site = fs.readFileSync("website/index.html", "utf8");
+          if (config.name !== "animasipar-api-staging" || config.vars?.ISOLATED_STAGING !== "true") {
+            throw new Error("Staging Worker must use its isolated staging identity.");
+          }
+          const d1 = config.d1_databases?.find(item => item.binding === "DB");
+          if (!d1 || d1.database_name !== "animasipar-staging" || d1.database_id === "f57550ac-a369-4c0e-9ff5-4c1a602f380c") {
+            throw new Error("Staging must never bind the production D1 database.");
+          }
+          const r2 = config.r2_buckets?.find(item => item.binding === "MEDIA");
+          if (!r2 || r2.bucket_name !== "animasipar-staging-media") throw new Error("Staging must use its dedicated R2 bucket.");
+          if (config.triggers?.crons?.length) throw new Error("Staging must not inherit production cron jobs.");
+          if (!proxy.includes("return new Response") || !proxy.includes("status: 503") || proxy.includes("animasipar-api.augies270.workers.dev")) {
+            throw new Error("Pages API proxy must fail closed and must not contain the production API origin.");
+          }
+          if (/PREVIEW_READ_ONLY[^;]*pages\\.dev/.test(site)) {
+            throw new Error("Pages staging must be allowed to exercise its isolated API.");
+          }
+          console.log("Isolated Pages/API staging configuration checks passed.");
+          NODE
+
       - name: Check API Worker syntax
         run: node --check api/animasipar-api-worker-system-v1.js
 
