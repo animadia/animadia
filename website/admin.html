@@ -1611,7 +1611,7 @@ document.querySelectorAll('[data-dashboard-go]').forEach(button=>button.addEvent
  if(target)target.click();
 }));
 $('adminRenameBtn').onclick=()=>{
- const input=$('adminDisplayNameInput'),next=String(input?.value||'').replace(/[\\u0000-\\u001f\\u007f]/g,'').trim().slice(0,24);
+ const input=$('adminDisplayNameInput'),next=String(input?.value||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,24);
  if(next.length<2){alert('Nama tampilan minimal 2 karakter.');updateAdminSelfIdentity();return;}
  adminDisplayName=next;try{localStorage.setItem(ADMIN_DISPLAY_NAME_KEY,next);}catch{}
  updateAdminSelfIdentity();publishAdminProfile();
