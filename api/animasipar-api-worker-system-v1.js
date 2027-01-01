@@ -1918,28 +1918,7 @@ async function handleAdmin(request, env, db, url, origin) {
     return await proxySiparalokaKnowledgeAdmin(request,env,url,origin);
   }
 
-  if(url.pathname==="/api/v1/admin/presence"){
-    if(request.method!=="GET"&&request.method!=="POST")return json({ok:false,error:"Metode presence tidak didukung."},405,origin);
-    try{
-      await db.prepare(`CREATE TABLE IF NOT EXISTS admin_live_presence (
-        session_id TEXT PRIMARY KEY,
-        last_seen TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-      )`).run();
-      if(request.method==="POST"){
-        const body=await request.json().catch(()=>null);
-        const sessionId=String(body?.session_id||"").trim();
-        if(!/^[A-Za-z0-9_-]{16,100}$/.test(sessionId))return json({ok:false,error:"ID sesi halaman tidak valid."},400,origin);
-        await db.prepare("INSERT INTO admin_live_presence (session_id,last_seen) VALUES (?,datetime('now')) ON CONFLICT(session_id) DO UPDATE SET last_seen=datetime('now')").bind(sessionId).run();
-      }
-      await db.prepare("DELETE FROM admin_live_presence WHERE last_seen < datetime('now','-2 minutes')").run();
-      const row=await db.prepare("SELECT COUNT(*) AS active_count FROM admin_live_presence WHERE last_seen >= datetime('now','-75 seconds')").first();
-      return json({ok:true,active_count:Number(row?.active_count||0),heartbeat_window_seconds:75},200,origin);
-    }catch(error){
-      console.error("Admin live presence failed:",String(error?.message||error).slice(0,180));
-      return json({ok:false,error:"Status koneksi admin belum dapat dihitung. Periksa kesiapan database D1."},503,origin);
-    }
-  }
+  // Presence is now derived from active WebSocket sessions in Durable Objects, not D1.
   if (request.method !== "GET") adminListCountCache.clear();
 
 
@@ -4470,6 +4449,72 @@ async function runScheduledPosterGithubBackup(env, db) {
 }
 
 
+const ADMIN_COLLAB_COLORS=["#2563eb","#9333ea","#0d9488","#d97706","#db2777","#4f46e5","#0891b2","#65a30d"];
+
+export class AdminCollaborationHub {
+  constructor(state,env){this.state=state;this.env=env;}
+  async fetch(request){
+    if(request.headers.get("Upgrade")!=="websocket")return new Response("WebSocket upgrade required.",{status:426});
+    const parts=(new URL(request.url).searchParams.get("ticket")||"").split(".");
+    if(parts.length!==2)return new Response("Invalid collaboration ticket.",{status:401});
+    try{
+      const secret=String(this.env.ADMIN_API_KEY||"");
+      if(!secret)return new Response("Collaboration authentication unavailable.",{status:503});
+      const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+      const sigText=parts[1].replace(/-/g,"+").replace(/_/g,"/");
+      const sig=Uint8Array.from(atob(sigText+"=".repeat((4-sigText.length%4)%4)),c=>c.charCodeAt(0));
+      if(!await crypto.subtle.verify("HMAC",key,sig,new TextEncoder().encode(parts[0])))return new Response("Invalid collaboration ticket.",{status:401});
+      const data=JSON.parse(atob(parts[0]));
+      if(!data.sid||!data.color||Number(data.exp)<Date.now())return new Response("Expired collaboration ticket.",{status:401});
+      const pair=new globalThis.WebSocketPair(),client=pair[0],server=pair[1];
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({sid:String(data.sid),color:String(data.color),room:"",field:""});
+      server.send(JSON.stringify({type:"ready",active_count:this.state.getWebSockets().length}));
+      this.broadcastPresence();
+      return new Response(null,{status:101,webSocket:client});
+    }catch(error){console.error("Admin collaboration websocket rejected:",String(error?.message||error).slice(0,140));return new Response("Unable to establish collaboration session.",{status:401});}
+  }
+  broadcast(message,room=null,except=null){
+    const payload=JSON.stringify(message);
+    for(const socket of this.state.getWebSockets()){
+      if(socket===except)continue;
+      const state=socket.deserializeAttachment()||{};
+      if(room!==null&&state.room!==room)continue;
+      try{socket.send(payload);}catch{}
+    }
+  }
+  broadcastPresence(){this.broadcast({type:"presence",active_count:this.state.getWebSockets().length});}
+  webSocketMessage(socket,message){
+    let data;try{data=JSON.parse(String(message));}catch{return;}
+    const state=socket.deserializeAttachment()||{};
+    if(data.type==="watch"){
+      if(state.room&&state.field)this.broadcast({type:"field-clear",sid:state.sid,room:state.room},state.room,socket);
+      const room=String(data.room||"").slice(0,220);
+      socket.serializeAttachment({...state,room,field:""});
+      const fields=[];
+      if(room)for(const peer of this.state.getWebSockets()){
+        if(peer===socket)continue;
+        const item=peer.deserializeAttachment()||{};
+        if(item.room===room&&item.field)fields.push({sid:item.sid,color:item.color,field:item.field});
+      }
+      socket.send(JSON.stringify({type:"snapshot",room,fields}));return;
+    }
+    if(data.type==="focus"||data.type==="blur"){
+      if(!state.room)return;
+      const field=data.type==="focus"?String(data.field||"").slice(0,100):"";
+      if(field&&!/^[A-Za-z0-9_.:-]+$/.test(field))return;
+      socket.serializeAttachment({...state,field});
+      this.broadcast({type:field?"field":"field-clear",sid:state.sid,color:state.color,room:state.room,field},state.room,socket);
+    }
+  }
+  webSocketClose(socket){
+    const state=socket.deserializeAttachment()||{};
+    if(state.room&&state.field)this.broadcast({type:"field-clear",sid:state.sid,room:state.room},state.room,socket);
+    this.broadcastPresence();
+  }
+  webSocketError(socket){this.webSocketClose(socket);}
+}
+
 export default {
   async scheduled(event, env, ctx) {
     const db = env.DB || env.ID; if (!db) return;
@@ -4512,6 +4557,22 @@ async function handleRequest(request, env) {
     const origin = request.headers.get("Origin") || "";
     if (request.method === "OPTIONS") return new Response(null,{status:204,headers:corsHeaders(origin)});
     const db = env.DB || env.ID;
+    if(url.pathname==="/api/v1/admin/collaboration-ticket"&&request.method==="POST"){
+      if(!authorized(request,env))return json({ok:false,error:"Unauthorized."},401,origin);
+      if(!env.ADMIN_COLLABORATION)return json({ok:false,error:"Layanan kolaborasi belum dikonfigurasi."},503,origin);
+      try{
+        const payload=btoa(JSON.stringify({sid:crypto.randomUUID(),color:ADMIN_COLLAB_COLORS[Math.floor(Math.random()*ADMIN_COLLAB_COLORS.length)],exp:Date.now()+60000}));
+        const signingKey=await crypto.subtle.importKey("raw",new TextEncoder().encode(String(env.ADMIN_API_KEY||"")),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+        const signature=new Uint8Array(await crypto.subtle.sign("HMAC",signingKey,new TextEncoder().encode(payload)));
+        const signatureText=btoa(String.fromCharCode(...signature)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+        return json({ok:true,ticket:payload+"."+signatureText},200,origin);
+      }catch(error){console.error("Admin collaboration ticket failed:",String(error?.message||error).slice(0,160));return json({ok:false,error:"Tiket koneksi kolaborasi tidak dapat dibuat."},503,origin);}
+    }
+    if(url.pathname==="/api/v1/admin/collaboration"&&request.method==="GET"){
+      if(!env.ADMIN_COLLABORATION)return json({ok:false,error:"Layanan kolaborasi belum dikonfigurasi."},503,origin);
+      const id=env.ADMIN_COLLABORATION.idFromName("animasipar-admin-workspace");
+      return env.ADMIN_COLLABORATION.get(id).fetch(request);
+    }
     if (url.pathname === "/" || url.pathname === "/health") {
       return json({
         ok:true,
