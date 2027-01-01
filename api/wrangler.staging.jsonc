@@ -31,8 +31,5 @@
   },
   "migrations": [
     { "tag": "v1-admin-collaboration-staging", "new_sqlite_classes": ["AdminCollaborationHub"] }
-  ],
-  "secrets": {
-    "required": ["ADMIN_API_KEY", "V8_PASSWORD_PEPPER", "V8_TOKEN_PEPPER", "V8_CSRF_PEPPER"]
-  }
+  ]
 }
