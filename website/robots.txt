@@ -1,4 +1,6 @@
 User-agent: *
 Allow: /
-Disallow: /admin
+
+# Halaman operasional tidak dicantumkan dalam sitemap.
+# Pengendalian indeks dilakukan melalui X-Robots-Tag pada respons halaman.
 Sitemap: https://animasipar.augies270.workers.dev/sitemap.xml
