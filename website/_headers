@@ -1,0 +1,12 @@
+# Keep operational pages out of search indexes and prevent shared caching.
+/admin.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
+
+/editor.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
+
+/home-curation.html
+  X-Robots-Tag: noindex, nofollow, noarchive
+  Cache-Control: no-store
