@@ -11,9 +11,19 @@ function configuredOrigin(value, fallback) {
   }
 }
 function publicSiteOrigin(env) {
+  if (env.ISOLATED_STAGING === "true") {
+    const origin = configuredOrigin(env.PUBLIC_SITE_ORIGIN, "");
+    if (!origin) throw new Error("PUBLIC_SITE_ORIGIN staging belum dikonfigurasi.");
+    return origin;
+  }
   return configuredOrigin(env.PUBLIC_SITE_ORIGIN, SITE_ORIGIN);
 }
 function publicApiOrigin(env) {
+  if (env.ISOLATED_STAGING === "true") {
+    const origin = configuredOrigin(env.PUBLIC_API_ORIGIN, "");
+    if (!origin) throw new Error("PUBLIC_API_ORIGIN staging belum dikonfigurasi.");
+    return origin;
+  }
   return configuredOrigin(env.PUBLIC_API_ORIGIN, API_ORIGIN);
 }
 
