@@ -16,6 +16,12 @@
       "database_id": "f57550ac-a369-4c0e-9ff5-4c1a602f380c"
     }
   ],
+  "durable_objects": {
+    "bindings": [{ "name": "ADMIN_COLLABORATION", "class_name": "AdminCollaborationHub" }]
+  },
+  "migrations": [
+    { "tag": "v1-admin-collaboration", "new_sqlite_classes": ["AdminCollaborationHub"] }
+  ],
   "triggers": {
     "crons": [
       "0 3 * * *"
