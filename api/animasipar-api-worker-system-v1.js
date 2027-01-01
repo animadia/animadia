@@ -1917,6 +1917,29 @@ async function handleAdmin(request, env, db, url, origin) {
   if(url.pathname.startsWith("/api/v1/admin/knowledge")){
     return await proxySiparalokaKnowledgeAdmin(request,env,url,origin);
   }
+
+  if(url.pathname==="/api/v1/admin/presence"){
+    if(request.method!=="GET"&&request.method!=="POST")return json({ok:false,error:"Metode presence tidak didukung."},405,origin);
+    try{
+      await db.prepare(`CREATE TABLE IF NOT EXISTS admin_live_presence (
+        session_id TEXT PRIMARY KEY,
+        last_seen TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`).run();
+      if(request.method==="POST"){
+        const body=await request.json().catch(()=>null);
+        const sessionId=String(body?.session_id||"").trim();
+        if(!/^[A-Za-z0-9_-]{16,100}$/.test(sessionId))return json({ok:false,error:"ID sesi halaman tidak valid."},400,origin);
+        await db.prepare("INSERT INTO admin_live_presence (session_id,last_seen) VALUES (?,datetime('now')) ON CONFLICT(session_id) DO UPDATE SET last_seen=datetime('now')").bind(sessionId).run();
+      }
+      await db.prepare("DELETE FROM admin_live_presence WHERE last_seen < datetime('now','-2 minutes')").run();
+      const row=await db.prepare("SELECT COUNT(*) AS active_count FROM admin_live_presence WHERE last_seen >= datetime('now','-75 seconds')").first();
+      return json({ok:true,active_count:Number(row?.active_count||0),heartbeat_window_seconds:75},200,origin);
+    }catch(error){
+      console.error("Admin live presence failed:",String(error?.message||error).slice(0,180));
+      return json({ok:false,error:"Status koneksi admin belum dapat dihitung. Periksa kesiapan database D1."},503,origin);
+    }
+  }
   if (request.method !== "GET") adminListCountCache.clear();
 
 
