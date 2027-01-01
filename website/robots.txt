@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Sitemap: https://animasipar.augies270.workers.dev/sitemap.xml
