@@ -1268,7 +1268,7 @@ async function uploadMedia(request, env, db, origin) {
   try{
     await bucket.put(objectKey,file.stream(),{
       httpMetadata:{contentType:mime,cacheControl:"public, max-age=31536000, immutable"},
-      customMetadata:{originalName:String(file.name||"file").replace(/[\\/\\\\\u0000-\u001f]/g,"_").slice(0,180),uploadedAt:new Date().toISOString()}
+      customMetadata:{originalName:String(file.name||"file").replace(/[\\/\\\\u0000-\u001f]/g,"_").slice(0,180),uploadedAt:new Date().toISOString()}
     });
   }catch(error){
     console.error("R2 media upload failed:",String(error?.message||"r2_put_failed").slice(0,140));
@@ -4478,11 +4478,11 @@ export class AdminCollaborationHub {
   webSocketMessage(socket,message){
     let data;try{data=JSON.parse(String(message));}catch{return;}const state=socket.deserializeAttachment()||{};
     if(data.type==="profile"){
-      const name=String(data.name||"").replace(/[\\u0000-\\u001f\\u007f]/g,"").trim().slice(0,24);if(name.length<2)return;
+      const name=String(data.name||"").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,24);if(name.length<2)return;
       const next={...state,name};socket.serializeAttachment(next);this.broadcast({type:"admin-update",sid:next.sid,name:next.name,color:next.color,page:next.page||"Dashboard"});return;
     }
     if(data.type==="navigate"){
-      const page=String(data.page||"Dashboard").replace(/[\\u0000-\\u001f\\u007f]/g,"").trim().slice(0,100)||"Dashboard";
+      const page=String(data.page||"Dashboard").replace(/[\u0000-\u001f\u007f]/g,"").trim().slice(0,100)||"Dashboard";
       const next={...state,page};socket.serializeAttachment(next);this.broadcast({type:"admin-update",sid:next.sid,name:next.name||"Admin",color:next.color||"#64748b",page});return;
     }
     if(data.type==="watch"){
