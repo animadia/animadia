@@ -38,6 +38,7 @@ jobs:
           const d1 = config.d1_databases?.find(item => item.binding === "DB");
           const media = config.r2_buckets?.find(item => item.binding === "MEDIA");
           if (config.name !== "animasipar-api-staging") throw new Error("Worker name must be animasipar-api-staging.");
+          if (config.vars?.ISOLATED_STAGING !== "true") throw new Error("ISOLATED_STAGING must be true; staging must never inherit production origin defaults.");
           if (!d1 || !/^[0-9a-f-]{36}$/i.test(d1.database_id) || d1.database_id === "f57550ac-a369-4c0e-9ff5-4c1a602f380c") {
             throw new Error("Set a valid, separate staging D1 database_id; production D1 is forbidden.");
           }
