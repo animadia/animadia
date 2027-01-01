@@ -5,6 +5,7 @@
   "compatibility_date": "2026-12-20",
   "workers_dev": true,
   "vars": {
+    "ISOLATED_STAGING": "true",
     "PUBLIC_SITE_ORIGIN": "https://animasipar.pages.dev",
     "PUBLIC_API_ORIGIN": "https://animasipar-api-staging.REPLACE_WITH_ACCOUNT_SUBDOMAIN.workers.dev",
     "GITHUB_REPOSITORY": "animadia/animadia",
