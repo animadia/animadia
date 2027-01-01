@@ -1066,7 +1066,6 @@ async function request(path,options={}){
  return data;
 }
 const ADMIN_PRESENCE_SESSION_ID=(crypto.randomUUID?crypto.randomUUID():('admin_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2)));
-let adminPresenceTimer=null;
 async function refreshAdminPresence(){
  if(!key)return;
  try{
@@ -1076,18 +1075,14 @@ async function refreshAdminPresence(){
  }catch(error){
   $('adminPresenceLabel').textContent='Admin aktif: —';
   $('adminPresenceStatus').classList.add('presence-error');
-  console.warn('Admin presence heartbeat unavailable:',error.message);
+  console.warn('Admin presence update unavailable:',error.message);
  }
 }
 function startAdminPresence(){
- if(adminPresenceTimer)clearInterval(adminPresenceTimer);
+ // Catat sesi hanya setelah koneksi Admin ke API berhasil. Tidak ada polling berkala.
  refreshAdminPresence();
- adminPresenceTimer=setInterval(refreshAdminPresence,5000);
 }
-function stopAdminPresence(){
- if(adminPresenceTimer)clearInterval(adminPresenceTimer);
- adminPresenceTimer=null;
-}
+function stopAdminPresence(){}
 function escapeHtml(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const ADMIN_TABLE_COLUMNS={
  films:[['title','Judul karya','title'],['release_year','Tahun','text'],['legacy_creator_text','Kreator','text'],['legacy_studio_text','Studio / institusi','text'],['publication_status','Publikasi','status'],['verification_status','Verifikasi','status']],
