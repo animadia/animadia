@@ -1,0 +1,5 @@
+# Legacy AMP paths are not real AMP documents on AnimaSipar.
+# Redirect them to the canonical responsive page instead of serving the SPA shell as invalid AMP.
+/amp / 301
+/amp/ / 301
+/amp.html / 301
