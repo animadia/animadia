@@ -1586,8 +1586,8 @@ html[data-theme="dark"][data-skin="ainaki"]{--bg:#141112;--panel:#1d191a;--panel
 .ip-cut{position:absolute;right:-4%;bottom:0;height:132%;max-width:108%;object-fit:contain;object-position:bottom right;pointer-events:none;opacity:0;transform:translate(-36%,22%) scale(.86);transform-origin:bottom center;filter:drop-shadow(0 8px 10px #0007);transition:opacity .35s ease-in,transform .55s cubic-bezier(.4,0,.2,1)}
 .ip-card:hover,.ip-card:focus-visible{z-index:3}
 .ip-card:hover .ip-cut,.ip-card:focus-visible .ip-cut{opacity:1;transform:none}
-.ip-peek{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;padding:18px;background:#000a}
-.ip-peek-box{position:relative;width:min(860px,100%);max-height:calc(100vh - 36px);overflow:auto;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;padding:24px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #0008}
+.ip-peek{display:contents}
+.ip-peek-box{position:absolute;z-index:15;box-sizing:border-box;max-height:min(600px,calc(100vh - 130px));overflow:auto;scroll-margin:90px 0 20px;display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:24px;padding:24px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 60px #0008}
 .ip-peek-owner{display:flex;align-items:center;gap:10px;margin-bottom:46px}
 .ip-peek-owner>span{display:grid;place-items:center;flex:0 0 52px;width:52px;height:52px;border-radius:50%!important;overflow:hidden;background:#fff;color:#222;font-weight:800}
 .ip-peek-owner img{width:100%;height:100%;object-fit:contain}
@@ -2576,6 +2576,7 @@ function App() {
     const [selectedIpSlug,setSelectedIpSlug]=useState(()=>readAppRoute().ipSlug||'');
     const [ipRecords,setIpRecords]=useState([]),[ipLoading,setIpLoading]=useState(false),[ipError,setIpError]=useState('');
     const [ipSearchTerm,setIpSearchTerm]=useState(''),[ipStageFilter,setIpStageFilter]=useState('Semua'),[ipCategoryFilter,setIpCategoryFilter]=useState('Semua'),[ipStatusFilter,setIpStatusFilter]=useState('Semua'),[ipSort,setIpSort]=useState('name'),[ipPeek,setIpPeek]=useState(null),[ipCols,setIpCols]=useState(()=>{try{return localStorage.getItem('animasipar_ip_cols')==='2'?2:3;}catch{return 3;}});
+  React.useEffect(()=>{if(!ipPeek)return;const close=()=>setIpPeek(null),down=event=>{if(!event.target.closest('.ip-peek-box'))close();},key=event=>{if(event.key==='Escape')close();},width=window.innerWidth,resize=()=>{if(window.innerWidth!==width)close();};document.addEventListener('pointerdown',down);document.addEventListener('keydown',key);window.addEventListener('resize',resize);return()=>{document.removeEventListener('pointerdown',down);document.removeEventListener('keydown',key);window.removeEventListener('resize',resize);};},[ipPeek]);
     const [activeFlashbackYear,setActiveFlashbackYear] = useState(null);
     const [filmVisibleCount,setFilmVisibleCount] = useState(48);
     const filmLoadMoreRef = useRef(null);
@@ -3111,11 +3112,18 @@ function App() {
       ip.banner_url?React.createElement("img",{className:"ip-cut",src:ip.banner_url,alt:"",loading:"lazy",decoding:"async",onError:event=>{event.currentTarget.style.display='none';}}):null);
     // Overlay membesar dari posisi kartu yang diklik menuju tengah layar.
     const openPeek=(ip,card)=>{setIpPeek({ip,from:card.getBoundingClientRect()});};
-    const growPeek=box=>{if(!box||box.dataset.grown||!ipPeek)return;box.dataset.grown='1';box.focus();if(!box.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;const to=box.getBoundingClientRect(),from=ipPeek.from;box.animate([{transformOrigin:'0 0',transform:'translate('+(from.left-to.left)+'px,'+(from.top-to.top)+'px) scale('+(from.width/to.width)+','+(from.height/to.height)+')',opacity:.3},{transformOrigin:'0 0',transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)'});};
+    const growPeek=box=>{if(!box||box.dataset.grown||!ipPeek)return;box.dataset.grown='1';
+      const from=ipPeek.from,grid=document.querySelector('.ip-grid').getBoundingClientRect(),parent=box.offsetParent,root=!parent||(parent===document.body&&getComputedStyle(parent).position==='static'),base=root?{left:-window.scrollX,top:-window.scrollY}:parent.getBoundingClientRect();
+      // Kartu kiri melebar ke kanan, kartu kanan melebar ke kiri: tetap di dalam grid.
+      const width=Math.min(860,grid.width),left=Math.max(grid.left,Math.min(from.left,grid.right-width))-base.left,top=from.top-base.top;
+      Object.assign(box.style,{width:width+'px',left:left+'px',top:top+'px'});box.focus({preventScroll:true});
+      const reveal=()=>box.scrollIntoView({block:'nearest',behavior:'smooth'});
+      if(!box.animate||window.matchMedia('(prefers-reduced-motion: reduce)').matches){reveal();return;}
+      const height=box.offsetHeight;box.animate([{left:(from.left-base.left)+'px',top:top+'px',width:from.width+'px',height:from.height+'px',overflow:'hidden'},{left:left+'px',top:top+'px',width:width+'px',height:height+'px',overflow:'hidden'}],{duration:420,easing:'cubic-bezier(.4,0,.2,1)'}).onfinish=reveal;};
     const renderPeek=()=>{const ip=ipPeek.ip,owner=[...(DB.studios||[]),...(DB.campuses||[]),...(DB.communities||[])].find(o=>ip.owner_organization_id&&String(o.organizationId||'')===String(ip.owner_organization_id)),ownerName=ip.owner_organization_name||ip.creator_name||'';
       const facts=[["Bentuk karya",ipWorkFormatLabels[ip.work_format]||ip.work_format],["Jenis",ip.ip_type],["Kategori",ip.ip_category],["Tahun rilis pertama",ip.first_release_year],["Kreator",ip.creator_name],["Pemegang hak (menurut sumber)",ip.rights_holder_name]].filter(([,value])=>value);
-      return React.createElement("div",{className:"ip-peek",onClick:event=>{if(event.target===event.currentTarget)setIpPeek(null);},onKeyDown:event=>{if(event.key==='Escape')setIpPeek(null);}},
-        React.createElement("div",{className:"ip-peek-box",role:"dialog","aria-modal":true,"aria-label":ip.ip_name,tabIndex:-1,ref:growPeek,key:ip.ip_id},
+      return React.createElement("div",{className:"ip-peek"},
+        React.createElement("div",{className:"ip-peek-box",role:"dialog","aria-label":ip.ip_name,tabIndex:-1,ref:growPeek,key:ip.ip_id},
           React.createElement("button",{type:"button",className:"ip-peek-close","aria-label":"Tutup",onClick:()=>setIpPeek(null)},"×"),
           React.createElement("div",null,
             ownerName?React.createElement("div",{className:"ip-peek-owner"},React.createElement("span",null,owner?.logoUrl?React.createElement("img",{src:owner.logoUrl,alt:""}):ownerName.slice(0,1).toUpperCase()),React.createElement("b",null,ownerName)):React.createElement("div",{className:"ip-peek-owner"}),
